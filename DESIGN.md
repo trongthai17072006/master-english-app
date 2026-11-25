@@ -1,6 +1,15 @@
-# MASTER ENGLISH — VINTAGE NEWSPAPER EDITORIAL DESIGN SYSTEM
+# ⚠️ MỐC CỐ ĐỊNH & QUY TẮC BẢO LƯU GIAO DIỆN (UI REGRESSION FREEZE)
+> **QUY TẮC BẮT BUỘC CHO MỌI LỆNH TỚI:**
+> - **Giữ nguyên 100% cấu trúc giao diện, layout, sidebar và component hiện tại của phiên bản đang chạy.**
+> - **TUYỆT ĐỐI CẤM áp dụng, quay lại, hoặc tái tạo bất kỳ thành phần nào của phong cách giao diện báo giấy cũ (Broadsheet UI, Masthead ngang, nền #E9DCC2, v.v.).**
+> - **Chỉ được phép sửa đúng phần logic hoặc tính năng được yêu cầu.**
+
+---
+
+# MASTER ENGLISH — VINTAGE NEWSPAPER EDITORIAL DESIGN SYSTEM (ARCHIVAL REFERENCE)
 
 ## 1. Aesthetic Philosophy & North-Star Benchmark
+
 **MASTER ENGLISH** embodies an authentic **19th-Century University Broadsheet, Vintage Newspaper Editorial, and Classic Print Lexicon** aesthetic. Every screen, card, quiz, flashcard, and modal is crafted as a physical printed page on warm, aged parchment with crisp press-ink borders, woodcut engravings, and editorial crimson rubber stamps.
 
 - **Zero-White-SaaS Rule**: Pure white (`#FFFFFF`), cold slate grays (`#F8FAFC`, `#F3F4F6`), neon/pastel pills, and blurry SaaS shadows (`shadow-xl`, `rounded-3xl`) are strictly prohibited.

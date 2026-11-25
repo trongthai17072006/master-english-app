@@ -9,12 +9,29 @@ import { MistakeRecord, getMistakes, removeMistake, clearAllMistakes, recordQuiz
 import { sounds, speakWord } from '../utils/soundAndSpeech';
 import { useAnalytics } from '../context/AnalyticsContext';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from './VintageNewspaperIllustrations';
-import { ENGRAVING_ASSETS } from '../constants/engravings';
-import { DraggablePageTimer } from './DraggablePageTimer';
+import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engravings';
 
 interface MistakeBankProps {
   onMistakeChange?: () => void;
   onBackToDashboard?: () => void;
+}
+
+function formatCleanErrataQuestion(rawQuestion: string): string {
+  return String(rawQuestion || '')
+    .replace(/^Điền giới từ\/cụm:\s*/i, '')
+    .replace(/\[Collocation:.*?\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function formatCleanErrataExplanation(rawExplanation: string): string {
+  return String(rawExplanation || '')
+    .replace(/^\[GHI NHỚ\]:\s*/i, '')
+    .replace(/^Cụm Collocation chuẩn với\s+"[^"]*"(?:\s*\([^)]*\))?\s+là\s+/i, '')
+    .replace(/^Cấu trúc:\s*/i, '')
+    .replace(/\s*\(Nghĩa:[^)]+\)\)?\.?$/i, '')
+    .replace(/\s*\(Nghĩa:[\s\S]*$/i, '')
+    .trim();
 }
 
 export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBackToDashboard }) => {
@@ -30,24 +47,26 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
   const bannerRef = useRef<HTMLDivElement>(null);
   const pageWrapperRef = useRef<HTMLDivElement>(null);
 
-  const refreshList = () => {
+  const [visibleCount, setVisibleCount] = useState<number>(24);
+
+  const refreshList = React.useCallback(() => {
     const list = getMistakes();
     setMistakes(list);
     refreshStorageState();
     onMistakeChange?.();
-  };
+  }, [refreshStorageState, onMistakeChange]);
 
-  const handleRemove = (id: string) => {
+  const handleRemove = React.useCallback((id: string) => {
     removeMistake(id);
     refreshList();
-  };
+  }, [refreshList]);
 
-  const handleClearAll = () => {
+  const handleClearAll = React.useCallback(() => {
     clearAllMistakes();
     refreshList();
-  };
+  }, [refreshList]);
 
-  const startRetest = () => {
+  const startRetest = React.useCallback(() => {
     if (mistakes.length === 0) return;
     setCurrentRetestIdx(0);
     setUserRetestChoice(null);
@@ -55,7 +74,11 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
     setRetestScore(0);
     setRetestFinished(false);
     setIsRetesting(true);
-  };
+  }, [mistakes.length]);
+
+  const visibleMistakes = React.useMemo(() => {
+    return mistakes.slice(0, visibleCount);
+  }, [mistakes, visibleCount]);
 
   const currentMistake = mistakes[currentRetestIdx];
 
@@ -181,7 +204,7 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
 
             <div className="space-y-2">
               <h3 className="text-lg sm:text-2xl font-serif font-bold text-[#181614] leading-relaxed">
-                {currentMistake.question}
+                {formatCleanErrataQuestion(currentMistake.question)}
               </h3>
               <p className="font-mono text-xs text-[#796B59] uppercase">
                 NGUỒN BÀI THI: <span className="font-bold text-[#181614]">{currentMistake.sourceMode}</span>
@@ -258,11 +281,8 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
                     )}
                   </div>
 
-                  <div className="text-xs text-[#181614] bg-[#F1E7D3] p-3 border border-[#493B2D]">
-                    <p className="font-mono font-bold uppercase text-[10px] text-[#C92532] mb-1">
-                      [GIẢI THÍCH CHI TIẾT]:
-                    </p>
-                    <p>{currentMistake.explanation}</p>
+                  <div className="text-xs sm:text-sm text-[#181614] bg-[#F1E7D3] p-3 border border-[#493B2D]">
+                    <p>{formatCleanErrataExplanation(currentMistake.explanation)}</p>
                   </div>
                 </div>
 
@@ -285,51 +305,51 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
   }
 
   return (
-    <div ref={pageWrapperRef} className="w-full min-w-0 space-y-5">
-      {/* 1. HERO BANNER: BÀN BIÊN TẬP BÚT ĐỎ — BẢN ĐÍNH CHÍNH */}
-      <div
-        ref={bannerRef}
-        className="hero-banner-container relative min-h-[270px] border-2 border-[#1A1917] bg-[#F3ECE0] shadow-[4px_4px_0px_#1A1917] p-8 flex items-center justify-between overflow-visible mb-6"
+    <div ref={pageWrapperRef} className="w-full min-w-0 space-y-4">
+      {/* 1. HERO BANNER ("TRANG BÌA BÁO"): BÀN BIÊN TẬP BÚT ĐỎ — BẢN ĐÍNH CHÍNH */}
+      <HorizonEngravingHeader
+        engravingSrc={ENGRAVING_ASSETS.architecture.christRedeemer}
+        engravingAlt="Christ the Redeemer 19th-Century Copperplate Engraving"
+        figLabel="FIG. X — RED-PEN CORRIGENDA"
+        imageWidthClass="w-full md:w-[48%] lg:w-[48%]"
+        imageFitClass="w-full h-full object-cover object-center"
+        timerPageId="ban_dinh_chinh"
       >
-        {/* 1. CỘT NỘI DUNG & NÚT BẤM BÊN TRÁI */}
-        <div className="relative z-10 max-w-[54%] flex flex-col items-start">
-          {/* Hàng badge điều hướng */}
-          <div className="flex flex-wrap items-center gap-2 mb-3">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
             {onBackToDashboard && (
               <button
                 type="button"
                 onClick={onBackToDashboard}
-                className="px-2.5 py-1 text-xs font-bold bg-[#FAF6EE] border border-[#1A1917] text-[#1A1917] hover:bg-[#E5DEC9] transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-[2px] bg-[#F3EAD6] hover:bg-[#C8202B] border border-[#1B1816] text-[10.5px] font-mono font-bold text-[#1B1816] hover:text-[#F3EAD6] transition-colors flex items-center gap-1 cursor-pointer"
               >
-                ← Trang Nhất
+                <ArrowLeft className="w-3 h-3" />
+                <span>Trang Nhất</span>
               </button>
             )}
-            <span className="px-2.5 py-1 text-[10px] font-black tracking-widest uppercase bg-[#1A1917] text-white">
+            <span className="px-2.5 py-1 text-[10px] font-mono font-bold tracking-widest uppercase bg-[#1B1816] text-[#F3EAD6]">
               RED-PEN PROOFREADING DESK
             </span>
-            <span className="px-2.5 py-1 text-[10px] font-black tracking-widest uppercase bg-[#B81D24]/15 text-[#B81D24] border border-[#B81D24]">
-              {mistakes.length} BẢN ĐÍNH CHÍNH
+            <span className="px-2.5 py-1 text-[10px] font-mono font-bold tracking-widest uppercase bg-[#F3EAD6] text-[#C8202B] border border-[#C8202B]">
+              {mistakes.length} lỗi hiện hành
             </span>
           </div>
 
-          {/* Tiêu đề lớn 2 dòng đồng bộ */}
-          <h1 className="text-4xl md:text-[42px] font-black uppercase leading-[1.08] tracking-tight text-[#1A1917]">
-            BÀN BIÊN TẬP BÚT ĐỎ – <br />
-            <span className="text-[#B81D24]">BẢN ĐÍNH CHÍNH</span>
-          </h1>
+          <div className="font-headline uppercase text-[#1B1816] leading-[0.98] tracking-[-0.01em] text-[clamp(34px,3.6vw,52px)]">
+            <div>BÀN BIÊN TẬP BÚT ĐỎ —</div>
+            <div className="text-[#C8202B] mt-0.5">BẢN ĐÍNH CHÍNH</div>
+          </div>
 
-          {/* Phụ đề trích dẫn */}
-          <p className="mt-2.5 font-serif italic text-sm text-[#4A4238] max-w-xl">
-            “Danh sách các bản in lỗi cần kiểm duyệt, rà soát và hiệu đính lại trước khi xuất bản.”
+          <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
+            “Chính xác là cốt cách tối thượng của kiểm duyệt; rà soát và hiệu đính lại trước khi xuất bản.”
           </p>
 
-          {/* Cụm nút hành động nằm gọn bên dưới chữ (Không đè lên tranh) */}
           {mistakes.length > 0 && (
-            <div className="mt-5 flex items-center gap-2.5">
+            <div className="pt-2 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={startRetest}
-                className="px-5 py-2.5 bg-[#B81D24] hover:bg-[#96151B] text-white text-xs font-black uppercase tracking-wider border-2 border-[#1A1917] shadow-[3px_3px_0px_#1A1917] transition-all flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-[#C8202B] hover:bg-[#9E1821] text-[#F3EAD6] text-xs font-oswald font-bold uppercase tracking-wider border border-[#1B1816] shadow-[2px_2px_0px_#1B1816] transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>HIỆU ĐÍNH NGAY ({mistakes.length})</span>
@@ -339,40 +359,14 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
                 type="button"
                 onClick={handleClearAll}
                 title="Xóa toàn bộ bản đính chính"
-                className="w-10 h-10 bg-[#FAF6EE] hover:bg-[#B81D24] text-[#1A1917] hover:text-white border-2 border-[#1A1917] shadow-[3px_3px_0px_#1A1917] flex items-center justify-center transition-colors cursor-pointer text-base"
+                className="p-2 bg-[#F3EAD6] hover:bg-[#C8202B] text-[#1B1816] hover:text-[#F3EAD6] border border-[#1B1816] shadow-[2px_2px_0px_#1B1816] flex items-center justify-center transition-colors cursor-pointer"
               >
-                🗑️
+                <Trash2 className="w-4 h-4" />
               </button>
             </div>
           )}
         </div>
-
-        {/* 2. VÙNG TRANH KHẮC KẼM BÊN PHẢI (TRẢI RỘNG & HÒA BIÊN MỀM MẠI, KHÔNG BỊ CẮT ĐẦU) */}
-        <div className="absolute inset-y-0 right-0 w-[52%] overflow-hidden pointer-events-none">
-          {/* Lớp chuyển sắc mềm 4 cạnh để hòa mịn vào nền giấy #F3ECE0, xóa bỏ viền khung dọc */}
-          <div className="w-full h-full relative">
-            <img
-              src={ENGRAVING_ASSETS.architecture.christRedeemer}
-              alt="Red-pen Proofreading Illustration"
-              className="w-full h-full object-contain object-top mix-blend-multiply opacity-90"
-              style={{
-                WebkitMaskImage:
-                  'radial-gradient(ellipse 70% 80% at 50% 50%, black 45%, transparent 92%)',
-                maskImage:
-                  'radial-gradient(ellipse 70% 80% at 50% 50%, black 45%, transparent 92%)',
-              }}
-            />
-          </div>
-
-          {/* Nhãn FIG. X ở góc dưới phải */}
-          <div className="absolute bottom-2.5 right-3 bg-[#FAF6EE] border border-[#1A1917] px-2 py-0.5 text-[9px] font-mono font-bold tracking-wider text-[#1A1917] z-10">
-            FIG. X – RED-PEN PROOFREADING
-          </div>
-        </div>
-
-        {/* 3. ĐỒNG HỒ BẤM GIỜ ĐỘC LẬP VỊ TRÍ CỦA TRANG BẢN ĐÍNH CHÍNH */}
-        <DraggablePageTimer pageId="ban_dinh_chinh" pageWrapperRef={pageWrapperRef} />
-      </div>
+      </HorizonEngravingHeader>
 
       {/* List of Archival Correction Slips */}
       {mistakes.length === 0 ? (
@@ -395,12 +389,12 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
         </motion.div>
       ) : (
         <div className="space-y-4">
-          {mistakes.map((record, index) => (
+          {visibleMistakes.map((record, index) => (
             <motion.div
               key={record.id}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.03 }}
+              transition={{ delay: Math.min(index, 8) * 0.02 }}
               className="newspaper-card border-[1.5px] border-[#181614] hover:border-[#C92532] p-5 shadow-[3px_3px_0px_#181614] transition-all space-y-3.5"
             >
               <div className="flex items-start justify-between gap-3 border-b border-[#493B2D] pb-3">
@@ -414,7 +408,7 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
                     </span>
                   </div>
                   <h4 className="font-serif font-bold text-[#181614] text-base sm:text-lg mt-2 leading-snug">
-                    {record.question}
+                    {formatCleanErrataQuestion(record.question)}
                   </h4>
                 </div>
 
@@ -430,24 +424,28 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
 
               {/* 2-Column Comparison: Wrong vs Correct */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
-                <div className="p-3 bg-[#E8B7AC]/65 border-[1.5px] border-[#C92532] text-[#991D27] flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-[#C92532] shrink-0 mt-0.5" />
+                <div className="p-3.5 bg-[#E8B7AC]/65 border-[1.5px] border-[#C92532] text-[#991D27] flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-[#C92532] shrink-0 mt-1" />
                   <div>
                     <span className="font-mono text-[11px] font-bold uppercase block text-[#991D27]">
                       Lỗi bản in:
                     </span>
-                    <span className="font-bold line-through">{record.userAnswer}</span>
+                    <span className="text-[20px] sm:text-[22px] font-serif font-bold line-through leading-snug block mt-0.5">
+                      {record.userAnswer}
+                    </span>
                   </div>
                 </div>
 
-                <div className="p-3 bg-[#DCE6D5] border-[1.5px] border-[#2E5A36] text-[#2E5A36] flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#2E5A36] shrink-0 mt-0.5" />
+                <div className="p-3.5 bg-[#DCE6D5] border-[1.5px] border-[#2E5A36] text-[#2E5A36] flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#2E5A36] shrink-0 mt-1" />
                     <div>
                       <span className="font-mono text-[11px] font-bold uppercase block text-[#2E5A36]">
                         Đáp án chuẩn:
                       </span>
-                      <span className="font-bold">{record.correctAnswer}</span>
+                      <span className="text-[20px] sm:text-[22px] font-serif font-bold leading-snug block mt-0.5">
+                        {record.correctAnswer}
+                      </span>
                     </div>
                   </div>
                   <button
@@ -461,14 +459,25 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
                 </div>
               </div>
 
-              {record.explanation && (
-                <div className="p-3 bg-[#E9DCC2] border-l-3 border-[#C92532] text-xs text-[#181614] leading-relaxed">
-                  <strong className="font-mono uppercase text-[10px] text-[#C92532] mr-1.5">[Ghi nhớ]:</strong>
-                  {record.explanation}
+              {record.explanation && formatCleanErrataExplanation(record.explanation) && (
+                <div className="p-3 bg-[#E9DCC2] border-l-3 border-[#C92532] text-xs sm:text-sm text-[#181614] leading-relaxed">
+                  {formatCleanErrataExplanation(record.explanation)}
                 </div>
               )}
             </motion.div>
           ))}
+
+          {visibleCount < mistakes.length && (
+            <div className="pt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 24)}
+                className="px-6 py-2.5 bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] border-2 border-[#181614] shadow-[2px_2px_0px_#181614] font-mono text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+              >
+                Tải thêm lỗi sai ({mistakes.length - visibleCount} còn lại)
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

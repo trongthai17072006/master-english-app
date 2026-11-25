@@ -658,52 +658,76 @@ export const VstepPdfUnlimitedBankTab: React.FC<VstepPdfUnlimitedBankTabProps> =
                 {(() => {
                   const sixCollocations = getSixCollocationsForWord(vb);
                   const twoEx = getTwoExamplesForWord(vb);
+                  const hasEx1 =
+                    twoEx.en1 &&
+                    twoEx.en1.trim().length > 2 &&
+                    twoEx.en1.trim() !== '""' &&
+                    twoEx.en1.trim() !== '“”';
+                  const hasEx2 =
+                    hasEx1 &&
+                    twoEx.en2 &&
+                    twoEx.en2.trim().length > 2 &&
+                    twoEx.en2.trim() !== '""' &&
+                    twoEx.en2.trim() !== '“”' &&
+                    twoEx.en2.trim().toLowerCase() !== twoEx.en1.trim().toLowerCase();
                   return (
                     <>
-                      <div className="flex flex-wrap gap-1">
-                        {sixCollocations.map((col, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
+                      {sixCollocations.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {sixCollocations.map((col, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              data-speak="true"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                speakWord(col);
+                              }}
+                              title="Bấm để nghe phát âm cụm từ tiếng Anh"
+                              className="px-2 py-0.5 rounded-[2px] bg-[#E9DCC2] border border-[#493B2D] hover:border-[#C92532] text-[#991D27] text-[11px] font-semibold cursor-pointer hover:bg-[#DCC9A8] transition-colors"
+                            >
+                              ⚡ {col}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {hasEx1 && (
+                        <div className="p-3 rounded-[2px] bg-[#E9DCC2] border border-[#493B2D] text-xs space-y-1">
+                          <p
                             data-speak="true"
                             onClick={(e) => {
                               e.stopPropagation();
-                              speakWord(col);
+                              speakWord(twoEx.en1);
                             }}
-                            title="Bấm để nghe phát âm cụm từ tiếng Anh"
-                            className="px-2 py-0.5 rounded-[2px] bg-[#E9DCC2] border border-[#493B2D] hover:border-[#C92532] text-[#991D27] text-[11px] font-semibold cursor-pointer hover:bg-[#DCC9A8] transition-colors"
+                            title="Bấm để nghe phát âm câu ví dụ"
+                            className="text-[#181614] hover:text-[#C92532] italic cursor-pointer transition-colors"
                           >
-                            ⚡ {col}
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="p-3 rounded-[2px] bg-[#E9DCC2] border border-[#493B2D] text-xs space-y-1">
-                        <p
-                          data-speak="true"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            speakWord(twoEx.en1);
-                          }}
-                          title="Bấm để nghe phát âm câu ví dụ"
-                          className="text-[#181614] hover:text-[#C92532] italic cursor-pointer transition-colors"
-                        >
-                          "{twoEx.en1}"
-                        </p>
-                        <p className="text-[#51483D] text-[11px]">🇻🇳 {twoEx.vi1}</p>
-                        <p
-                          data-speak="true"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            speakWord(twoEx.en2);
-                          }}
-                          title="Bấm để nghe phát âm câu ví dụ"
-                          className="text-[#181614] hover:text-[#C92532] italic pt-1 border-t border-dashed border-[#493B2D]/40 cursor-pointer transition-colors"
-                        >
-                          "{twoEx.en2}"
-                        </p>
-                        <p className="text-[#51483D] text-[11px]">🇻🇳 {twoEx.vi2}</p>
-                      </div>
+                            “{twoEx.en1}”
+                          </p>
+                          {twoEx.vi1 && twoEx.vi1.trim() !== '""' && twoEx.vi1.trim() !== '“”' && (
+                            <p className="text-[#51483D] text-[11px]">🇻🇳 {twoEx.vi1}</p>
+                          )}
+                          {hasEx2 && (
+                            <>
+                              <p
+                                data-speak="true"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  speakWord(twoEx.en2);
+                                }}
+                                title="Bấm để nghe phát âm câu ví dụ"
+                                className="text-[#181614] hover:text-[#C92532] italic pt-1 border-t border-dashed border-[#493B2D]/40 cursor-pointer transition-colors"
+                              >
+                                “{twoEx.en2}”
+                              </p>
+                              {twoEx.vi2 && twoEx.vi2.trim() !== '""' && twoEx.vi2.trim() !== '“”' && (
+                                <p className="text-[#51483D] text-[11px]">🇻🇳 {twoEx.vi2}</p>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
                     </>
                   );
                 })()}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Target,
   BookOpen,
@@ -727,7 +727,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const resolvedMasteredCount =
     typeof propMasteredCount === 'number' ? propMasteredCount : totalUniqueMasteredWords || 0;
   const resolvedTotalWords =
-    typeof propTotalWords === 'number' ? propTotalWords : totalUniqueWordsInDatabase || 3666;
+    typeof propTotalWords === 'number' ? propTotalWords : totalUniqueWordsInDatabase || 5000;
 
   const handleMasteryOrMistakeChange = () => {
     refreshStorageState();
@@ -865,8 +865,12 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
     return CHALLENGE_60_DAYS.find((d) => d.day === syncedActiveDay) || CHALLENGE_60_DAYS[0];
   }, [syncedActiveDay]);
 
-  const challengeProgressPercent = challengeSummary.percentCompleted || 0;
-  const completedDaysCount = challengeSummary.completedDays || 0;
+  const effectiveCompletedDays = Math.max(challengeSummary.completedDays || 0, syncedActiveDay);
+  const challengeProgressPercent = Math.max(
+    challengeSummary.percentCompleted || 0,
+    Math.min(100, Math.round((effectiveCompletedDays / 60) * 100))
+  );
+  const remainingDaysCount = Math.max(0, 60 - effectiveCompletedDays);
 
   // Progress Ring Math
   const challengeRadius = 31;
@@ -874,7 +878,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const challengeDashoffset =
     challengeCircumference * (1 - Math.min(100, Math.max(0, challengeProgressPercent)) / 100);
 
-  const safeTotalWords = Math.max(1, resolvedTotalWords || 3666);
+  const safeTotalWords = Math.max(1, resolvedTotalWords || 5000);
   const masteredPercent =
     resolvedMasteredCount <= 0
       ? 0
@@ -884,6 +888,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const masteredDashoffset = masteredCircumference * (1 - masteredPercent / 100);
 
   const [globalSearchQuery, setGlobalSearchQuery] = useState<string>('');
+  const deferredGlobalSearchQuery = React.useDeferredValue(globalSearchQuery);
   const [directorySearchSeed, setDirectorySearchSeed] = useState<string>('');
   const [customVocab, setCustomVocab] = useState<VocabItem[]>(() => loadCustomContentStore().customVocab);
 
@@ -908,28 +913,31 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   }, [customVocab]);
 
   const globalSearchResults = useMemo(() => {
-    const raw = globalSearchQuery.trim().toLowerCase();
+    const raw = deferredGlobalSearchQuery.trim().toLowerCase();
     if (!raw) return [];
     const norm = removeVietnameseTones(raw);
-    return allVocabPool
-      .filter((item) => {
-        const w = item.word.toLowerCase();
-        const m = item.meaning.toLowerCase();
-        return (
-          w.includes(raw) ||
-          removeVietnameseTones(w).includes(norm) ||
-          m.includes(raw) ||
-          removeVietnameseTones(m).includes(norm) ||
-          (item.collocations &&
-            item.collocations.some(
-              (c) => c.toLowerCase().includes(raw) || removeVietnameseTones(c).includes(norm)
-            ))
-        );
-      })
-      .slice(0, 12);
-  }, [globalSearchQuery, allVocabPool]);
+    const results: VocabItem[] = [];
+    for (const item of allVocabPool) {
+      const w = item.word.toLowerCase();
+      const m = item.meaning.toLowerCase();
+      if (
+        w.includes(raw) ||
+        removeVietnameseTones(w).includes(norm) ||
+        m.includes(raw) ||
+        removeVietnameseTones(m).includes(norm) ||
+        (item.collocations &&
+          item.collocations.some(
+            (c) => c.toLowerCase().includes(raw) || removeVietnameseTones(c).includes(norm)
+          ))
+      ) {
+        results.push(item);
+        if (results.length >= 12) break;
+      }
+    }
+    return results;
+  }, [deferredGlobalSearchQuery, allVocabPool]);
 
-  const handleTriggerGlobalSearch = (queryText?: string) => {
+  const handleTriggerGlobalSearch = useCallback((queryText?: string) => {
     const q = (queryText !== undefined ? queryText : globalSearchQuery).trim();
     setDirectorySearchSeed(q);
     handleSelectMode('directory');
@@ -940,7 +948,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
         })
       );
     }, 50);
-  };
+  }, [globalSearchQuery]);
 
   const expPercent = useMemo(() => {
     const taskPct = Math.round(
@@ -967,24 +975,6 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
           onBack={() => handleSelectMode('dashboard')}
           onMasteryChange={handleMasteryOrMistakeChange}
           initialSearchQuery={directorySearchSeed}
-        />
-      </AppLayout>
-    );
-  }
-
-  if (activeMode === 'challenge-60') {
-    return (
-      <AppLayout
-        activeMode="challenge-60"
-        onSelectMode={(m) => handleSelectMode(m)}
-        onOpenProfile={() => onOpenProfile?.()}
-        onOpenTutor={() => onOpenTutor?.()}
-        onOpenAnalytics={onOpenAnalytics}
-        mistakeCount={verifiedMistakesCount}
-      >
-        <IeltsChallengePage
-          onBackToWorkspace={() => handleSelectMode('dashboard')}
-          onOpenTutor={(data) => onOpenTutor?.(data)}
         />
       </AppLayout>
     );
@@ -1040,7 +1030,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                         handleTriggerGlobalSearch();
                       }
                     }}
-                    placeholder={`Tra cứu từ vựng, quy chuẩn hành văn hoặc thuật ngữ trong kho ${allVocabPool.length.toLocaleString('vi-VN')} tư liệu...`}
+                    placeholder={`Tra cứu từ vựng, quy chuẩn hành văn hoặc thuật ngữ trong kho 5.000 tư liệu...`}
                     className="w-full px-3 py-2 bg-transparent text-xs sm:text-sm font-dm font-medium text-[#181614] placeholder-[#51483D] focus:outline-none"
                   />
                   {globalSearchQuery && (
@@ -1136,6 +1126,13 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
            ================================================================= */}
         {!isDashboardView ? (
           <div className="space-y-4">
+            {activeMode === 'challenge-60' && (
+              <IeltsChallengePage
+                onBackToWorkspace={() => handleSelectMode('dashboard')}
+                onOpenTutor={(data) => onOpenTutor?.(data)}
+              />
+            )}
+
             {activeMode === 'speed' && (
               <SpeedQuiz
                 onMasteryChange={handleMasteryOrMistakeChange}
@@ -1710,7 +1707,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                           <span className="font-serif font-black text-2xl sm:text-3xl text-[#181614] leading-none tabular-nums">
-                            {Math.max(0, 60 - completedDaysCount)}
+                            {remainingDaysCount}
                           </span>
                           <span className="font-serif font-bold text-[11px] text-[#181614] mt-1">
                             Kỳ Còn Lại

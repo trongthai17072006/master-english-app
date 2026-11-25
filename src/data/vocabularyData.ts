@@ -1,12 +1,17 @@
+export type BasePosTag = 'noun' | 'verb' | 'adj' | 'adv' | 'prep' | 'phrase' | 'idiom' | 'grammar';
+export type CompositePosTag = `${BasePosTag} / ${BasePosTag}`;
+
 export interface VocabItem {
   id: string;
   word: string;
   ipa?: string;
-  pos: 'noun' | 'verb' | 'adj' | 'adv' | 'phrase' | 'idiom' | 'grammar';
+  pos: BasePosTag | CompositePosTag | (string & {});
   level?: 'B1' | 'B2' | 'C1' | 'C2' | 'IELTS 7.0+' | 'IELTS 8.0+';
   meaning: string;
   detailedNote?: string;
   collocations?: string[];
+  synonyms?: string[];
+  antonyms?: string[];
   exampleEn?: string;
   exampleVi?: string;
   distinctionNote?: string; // comparison note (e.g. doubt vs suspicion)
@@ -55,6 +60,16 @@ export interface ContextQuestion {
 
 import vocabDatabaseData from './vocabDatabase.json';
 import { VSTEP_PDF_VOCAB_BANK, VSTEP_PDF_GRAMMAR_BANK } from './vstepPdfKnowledgeBankData';
+import {
+  getAuthoritative600AsVocabItems,
+  mergeVocabItemFieldByField,
+  getMergedVocabularyPool,
+  sanitizeCollocations,
+  sanitizeNote,
+  sanitizeExamples,
+  readExamplePairs
+} from './academicLexiconEnrichment';
+import existingVocabJson from './existingVocab.json';
 
 const baseVocabList = vocabDatabaseData as VocabItem[];
 const existingWordsMap = new Map<string, VocabItem>();
@@ -64,15 +79,37 @@ for (const item of baseVocabList) {
   }
 }
 
+for (const exVoc of existingVocabJson as VocabItem[]) {
+  const key = exVoc.word.trim().toLowerCase();
+  const existing = existingWordsMap.get(key);
+  if (existing) {
+    existingWordsMap.set(key, {
+      ...existing,
+      ipa: existing.ipa || exVoc.ipa,
+      collocations:
+        existing.collocations && existing.collocations.length > 0
+          ? existing.collocations
+          : exVoc.collocations || [],
+      exampleEn: existing.exampleEn || exVoc.exampleEn || undefined,
+      exampleVi: existing.exampleVi || exVoc.exampleVi || undefined,
+      detailedNote: existing.detailedNote || exVoc.detailedNote || undefined
+    });
+  }
+}
+
 for (const pdfVoc of VSTEP_PDF_VOCAB_BANK) {
   const key = pdfVoc.word.trim().toLowerCase();
   const existing = existingWordsMap.get(key);
   if (existing) {
-    // Gộp ví dụ & collocations từ PDF 83 trang nếu từ đã tồn tại
     existingWordsMap.set(key, {
       ...existing,
-      collocations: Array.from(new Set([...(existing.collocations || []), ...(pdfVoc.collocations || [])])),
-      detailedNote: `${existing.detailedNote ? existing.detailedNote + ' | ' : ''}${pdfVoc.detailedNote || ''}`,
+      collocations:
+        existing.collocations && existing.collocations.length > 0
+          ? existing.collocations
+          : pdfVoc.collocations || [],
+      exampleEn: existing.exampleEn || pdfVoc.exampleEn || undefined,
+      exampleVi: existing.exampleVi || pdfVoc.exampleVi || undefined,
+      detailedNote: existing.detailedNote || pdfVoc.detailedNote || undefined,
       tags: Array.from(new Set([...(existing.tags || []), ...(pdfVoc.tags || []), 'vstep-pdf']))
     });
   } else {
@@ -83,16 +120,44 @@ for (const pdfVoc of VSTEP_PDF_VOCAB_BANK) {
       pos: pdfVoc.pos,
       level: pdfVoc.level,
       meaning: pdfVoc.meaning,
-      collocations: pdfVoc.collocations,
-      exampleEn: pdfVoc.exampleEn,
-      exampleVi: pdfVoc.exampleVi,
-      detailedNote: pdfVoc.detailedNote,
+      collocations: pdfVoc.collocations || [],
+      exampleEn: pdfVoc.exampleEn || undefined,
+      exampleVi: pdfVoc.exampleVi || undefined,
+      detailedNote: pdfVoc.detailedNote || undefined,
       tags: [...(pdfVoc.tags || []), 'vstep-pdf']
     });
   }
 }
 
+// Canonical Merge theo từng trường (D1: Oxford Curated 30 > VOCAB_DATABASE > Seed 600)
+// BẢO TOÀN 100% ID GỐC ĐỂ KHÔNG PHÁ VỠ LIÊN KẾT KHÓA NGOẠI
+const authoritativeItems = getAuthoritative600AsVocabItems();
+for (const auth of authoritativeItems) {
+  const key = auth.word.trim().toLowerCase();
+  const existing = existingWordsMap.get(key);
+  if (existing) {
+    existingWordsMap.set(key, {
+      ...existing,
+      ipa: existing.ipa || auth.ipa,
+      pos: existing.pos || auth.pos,
+      level: existing.level || auth.level,
+      meaning: existing.meaning || auth.meaning,
+      collocations:
+        existing.collocations && existing.collocations.length > 0
+          ? existing.collocations
+          : auth.collocations || [],
+      exampleEn: existing.exampleEn || auth.exampleEn,
+      exampleVi: existing.exampleVi || auth.exampleVi,
+      detailedNote: existing.detailedNote || auth.detailedNote,
+      tags: Array.from(new Set([...(existing.tags || []), ...(auth.tags || [])]))
+    });
+  }
+}
+
 export const VOCAB_DATABASE: VocabItem[] = Array.from(existingWordsMap.values());
+
+// Khởi tạo nguồn dữ liệu tĩnh cho getDisplayEntry (lazy-cached)
+getMergedVocabularyPool(VOCAB_DATABASE);
 
 export const TRICKY_DISTINCTIONS: DistinctionPair[] = [
   {

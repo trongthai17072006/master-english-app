@@ -67,10 +67,11 @@ function cleanMultiLine(str) {
 function normalizePos(rawPos) {
   const p = cleanSingleLine(rawPos).toLowerCase().replace(/\.$/, '');
   if (['n', 'noun'].includes(p)) return 'noun';
-  if (['v', 'verb'].includes(p)) return 'verb';
+  if (['v', 'verb', 'phrasal verb'].includes(p) || p.includes('verb')) return 'verb';
   if (['adj', 'adjective'].includes(p)) return 'adj';
   if (['adv', 'adverb'].includes(p)) return 'adv';
-  if (['phr', 'phrase', 'collocation'].includes(p)) return 'phrase';
+  if (['prep', 'preposition'].includes(p)) return 'prep';
+  if (['phr', 'phrase', 'collocation'].includes(p) || p.includes('phrase')) return 'phrase';
   if (['idiom'].includes(p)) return 'idiom';
   if (['grammar'].includes(p)) return 'grammar';
   return 'noun';
@@ -210,7 +211,7 @@ for (const v of VOCAB_DATABASE) {
       legacy_id: v.id,
       word: cleanWord,
       ipa: cleanSingleLine(v.ipa),
-      pos: normalizePos(v.type),
+      pos: normalizePos(v.pos || v.type),
       meaning_vi: cleanMeaning,
       issue_code: 'MEANING_IDENTICAL_TO_WORD',
       issue_detail: `Vietnamese meaning "${cleanMeaning}" is identical to English headword "${cleanWord}" (loanword/untranslated)`,
@@ -224,8 +225,8 @@ for (const v of VOCAB_DATABASE) {
     word: cleanWord,
     word_normalized: cleanWord.toLowerCase(),
     ipa: cleanSingleLine(v.ipa),
-    pos: normalizePos(v.type),
-    pos_raw: cleanSingleLine(v.type),
+    pos: normalizePos(v.pos || v.type),
+    pos_raw: cleanSingleLine(v.pos || v.type),
     cefr_level: normalizeCefr(v.level),
     meaning_vi: cleanMeaning,
     example_en: cleanSingleLine(v.exampleEn),

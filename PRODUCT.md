@@ -22,3 +22,10 @@
 ## 3. Architectural Invariants
 - **Shared Layout + Independent Pages:** Toàn bộ ứng dụng chỉ sử dụng **1 Global Header** và **1 Left Sidebar** dùng chung. Khi điều hướng sang `/dictionary` hoặc `/ielts-60-day`, trang con được render độc lập chiếm 100% chiều rộng `Main Content`, tuyệt đối không lồng bên trong Dashboard.
 - **Real Data Persistence:** Mọi thao tác đánh dấu thuộc từ, kết thúc phiên học, làm bài Writing hay hoàn thành nhiệm vụ 60 ngày đều đồng bộ trực tiếp vào bộ nhớ lưu trữ và giữ nguyên khi tải lại trang (`F5`).
+
+## 4. QUY TẮC BẮT BUỘC & BẢO LƯU GIAO DIỆN (MỐC CỐ ĐỊNH)
+⚠️ **QUY TẮC BẮT BUỘC CHO MỌI LỆNH TỚI:**
+1. **Giữ nguyên 100% cấu trúc giao diện, layout, sidebar và component hiện tại của phiên bản đang chạy.**
+2. **TUYỆT ĐỐI CẤM áp dụng, quay lại, hoặc tái tạo bất kỳ thành phần nào của phong cách giao diện báo giấy cũ (Broadsheet UI, Masthead ngang, nền #E9DCC2, v.v.).**
+3. **Chỉ được phép sửa đúng phần logic hoặc tính năng được yêu cầu.**
+

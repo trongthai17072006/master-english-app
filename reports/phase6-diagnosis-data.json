@@ -1,0 +1,3249 @@
+{
+  "hashes": {
+    "baselinePrePhase3Sha256": "bf3d58aa4b504df4e203499ed1989361a8c492d78ef0be0ec87f4ac91b3ccee1",
+    "postPhase3Sha256": "6929579e0beb76895a448449dfac2ba1514b598e9954e2b3137c492392e02794",
+    "phase6RejectedSha256": "b858828953a233da3fc06536093c0cc1d598bc28ba9eb3a8f3601d998adaba45"
+  },
+  "provenanceBreakdown": {
+    "examples": {
+      "a_unchangedFromPhase3": 742,
+      "a_restoredFromPreApplyOrCurated": 734,
+      "b_scriptCombinatoric": 3508,
+      "c_llmTopUp16": 16,
+      "total": 5000
+    },
+    "collocations": {
+      "a_unchangedFromPhase3": 1025,
+      "a_restoredFromSources": 2073,
+      "b_scriptCombinatoric": 1886,
+      "c_llmTopUp16": 16,
+      "total": 5000
+    },
+    "detailedNoteChangedInPhase6": 0,
+    "lexicalUpgradeChangedInPhase6": 0
+  },
+  "diversity": {
+    "top30Openers": [
+      [
+        "Public health officers",
+        34
+      ],
+      [
+        "During press briefings,",
+        18
+      ],
+      [
+        "Among university faculties,",
+        16
+      ],
+      [
+        "During editorial meetings,",
+        15
+      ],
+      [
+        "Following environmental assessments,",
+        15
+      ],
+      [
+        "During diplomatic summits,",
+        15
+      ],
+      [
+        "Beyond commercial harbors,",
+        15
+      ],
+      [
+        "Following technological breakthroughs,",
+        14
+      ],
+      [
+        "Across island archipelagos,",
+        14
+      ],
+      [
+        "After budgetary reforms,",
+        14
+      ],
+      [
+        "After structural upgrades,",
+        14
+      ],
+      [
+        "Across northern provinces,",
+        14
+      ],
+      [
+        "Across tropical savannas,",
+        13
+      ],
+      [
+        "Under strict regulations,",
+        13
+      ],
+      [
+        "Across mountain villages,",
+        13
+      ],
+      [
+        "Within rural townships,",
+        13
+      ],
+      [
+        "Among legal scholars,",
+        13
+      ],
+      [
+        "Inside textile workshops,",
+        13
+      ],
+      [
+        "Across agricultural valleys,",
+        13
+      ],
+      [
+        "Beyond national borders,",
+        12
+      ],
+      [
+        "During quarterly reviews,",
+        12
+      ],
+      [
+        "Inside archive vaults,",
+        12
+      ],
+      [
+        "Before product launches,",
+        12
+      ],
+      [
+        "After independent inspections,",
+        12
+      ],
+      [
+        "Within pharmaceutical firms,",
+        12
+      ],
+      [
+        "Before surgical procedures,",
+        12
+      ],
+      [
+        "After regulatory changes,",
+        12
+      ],
+      [
+        "Before academic semesters,",
+        11
+      ],
+      [
+        "Beyond railway terminals,",
+        11
+      ],
+      [
+        "Under maritime conventions,",
+        11
+      ]
+    ],
+    "top30Closers": [
+      [
+        "to uphold professional ethics.",
+        62
+      ],
+      [
+        "to reduce workplace accidents.",
+        62
+      ],
+      [
+        "to stabilize supply chains.",
+        62
+      ],
+      [
+        "to safeguard marine biodiversity.",
+        61
+      ],
+      [
+        "to coordinate relief efforts.",
+        61
+      ],
+      [
+        "to eliminate administrative overlap.",
+        61
+      ],
+      [
+        "to clarify contractual obligations.",
+        61
+      ],
+      [
+        "to prevent soil erosion.",
+        60
+      ],
+      [
+        "to guide junior trainees.",
+        58
+      ],
+      [
+        "to improve dietary standards.",
+        55
+      ],
+      [
+        "to enhance digital resilience.",
+        55
+      ],
+      [
+        "to enhance service reliability.",
+        54
+      ],
+      [
+        "to upgrade laboratory instruments.",
+        54
+      ],
+      [
+        "to prevent market manipulation.",
+        54
+      ],
+      [
+        "to accelerate project delivery.",
+        54
+      ],
+      [
+        "to protect intellectual property.",
+        54
+      ],
+      [
+        "to prevent costly delays.",
+        54
+      ],
+      [
+        "to secure external funding.",
+        53
+      ],
+      [
+        "to strengthen flood defenses.",
+        53
+      ],
+      [
+        "to boost export competitiveness.",
+        53
+      ],
+      [
+        "to promote workplace harmony.",
+        51
+      ],
+      [
+        "to upgrade outdated infrastructure.",
+        48
+      ],
+      [
+        "to satisfy audit requirements.",
+        43
+      ],
+      [
+        "to reduce maintenance expenses.",
+        43
+      ],
+      [
+        "to modernize archival records.",
+        41
+      ],
+      [
+        "to streamline customs clearance.",
+        37
+      ],
+      [
+        "across timberlands and forests.",
+        27
+      ],
+      [
+        "to validate diagnostic procedures.",
+        24
+      ],
+      [
+        "to balance regional budgets.",
+        22
+      ],
+      [
+        "to ensure fair allocation.",
+        21
+      ]
+    ],
+    "top30CollSkels": [
+      [
+        "right to {w}",
+        6
+      ],
+      [
+        "chance to {w}",
+        6
+      ],
+      [
+        "avoid {w}",
+        5
+      ],
+      [
+        "{w} completely",
+        5
+      ],
+      [
+        "practice {w}",
+        5
+      ],
+      [
+        "to be in {w}",
+        5
+      ],
+      [
+        "to be on the {w}",
+        5
+      ],
+      [
+        "natural {w}",
+        4
+      ],
+      [
+        "personal {w}",
+        4
+      ],
+      [
+        "urban {w}",
+        4
+      ],
+      [
+        "growing {w}",
+        4
+      ],
+      [
+        "in the {w}",
+        4
+      ],
+      [
+        "{w} cautiously",
+        4
+      ],
+      [
+        "artificial {w}",
+        4
+      ],
+      [
+        "declining {w}",
+        4
+      ],
+      [
+        "modern {w}",
+        4
+      ],
+      [
+        "chronic {w}",
+        4
+      ],
+      [
+        "subtle {w}",
+        4
+      ],
+      [
+        "{w} gradually",
+        4
+      ],
+      [
+        "excessive {w}",
+        4
+      ],
+      [
+        "intense {w}",
+        4
+      ],
+      [
+        "{w} occasionally",
+        4
+      ],
+      [
+        "{w} rarely",
+        4
+      ],
+      [
+        "{w} entirely",
+        4
+      ],
+      [
+        "domestic {w}",
+        4
+      ],
+      [
+        "{w} eagerly",
+        4
+      ],
+      [
+        "{w} reluctantly",
+        4
+      ],
+      [
+        "collective {w}",
+        4
+      ],
+      [
+        "complex {w}",
+        4
+      ],
+      [
+        "simple {w}",
+        4
+      ]
+    ]
+  },
+  "detectors": {
+    "posSlotCount": 721,
+    "posSlotSamples30": [
+      {
+        "id": "deviant",
+        "word": "deviant",
+        "pos": "adj",
+        "meaning": "Lệch chuẩn, lệch khỏi quy tắc/tiêu chuẩn xã hội thông thường",
+        "exampleEn": "Senior engineers remained remarkably deviant in practice to protect local livelihoods.",
+        "issues": [
+          "copula_adv_adj_slot: \"Senior engineers remained remarkably deviant in practice to protect local livelihoods.\" (word=\"deviant\", pos=\"adj\", meaning=\"Lệch chuẩn, lệch khỏi quy tắc/tiêu chuẩn xã hội thông thường\")"
+        ]
+      },
+      {
+        "id": "abnormal",
+        "word": "abnormal",
+        "pos": "adj",
+        "meaning": "không bình thường, khác thường; dị thường",
+        "exampleEn": "Museum curators seemed surprisingly abnormal on stage to prevent market manipulation.",
+        "issues": [
+          "copula_adv_adj_slot: \"Museum curators seemed surprisingly abnormal on stage to prevent market manipulation.\" (word=\"abnormal\", pos=\"adj\", meaning=\"không bình thường, khác thường; dị thường\")"
+        ]
+      },
+      {
+        "id": "absolute",
+        "word": "absolute",
+        "pos": "adj",
+        "meaning": "tuyệt đối, hoàn toàn; thuần tuý, nguyên chất; chuyên chế, độc đoán",
+        "exampleEn": "Agricultural advisors grew steadily absolute for residents to secure external funding.",
+        "issues": [
+          "copula_adv_adj_slot: \"Agricultural advisors grew steadily absolute for residents to secure external funding.\" (word=\"absolute\", pos=\"adj\", meaning=\"tuyệt đối, hoàn toàn; thuần tuý, nguyên chất; chuyên chế, độc đoán\")"
+        ]
+      },
+      {
+        "id": "absurd",
+        "word": "absurd",
+        "pos": "adj",
+        "meaning": "vô lý; ngu xuẩn, ngớ ngẩn; buồn cười, lố bịch",
+        "exampleEn": "Clinical nurses remained fundamentally absurd under pressure to accelerate project delivery.",
+        "issues": [
+          "copula_adv_adj_slot: \"Clinical nurses remained fundamentally absurd under pressure to accelerate project delivery.\" (word=\"absurd\", pos=\"adj\", meaning=\"vô lý; ngu xuẩn, ngớ ngẩn; buồn cười, lố bịch\")"
+        ]
+      },
+      {
+        "id": "abundant",
+        "word": "abundant",
+        "pos": "adj",
+        "meaning": "phong phú, nhiều, chan chứa; thừa thãi, dư dật",
+        "exampleEn": "Safety auditors remained remarkably abundant for planners to secure external funding.",
+        "issues": [
+          "copula_adv_adj_slot: \"Safety auditors remained remarkably abundant for planners to secure external funding.\" (word=\"abundant\", pos=\"adj\", meaning=\"phong phú, nhiều, chan chứa; thừa thãi, dư dật\")"
+        ]
+      },
+      {
+        "id": "accessory",
+        "word": "accessory",
+        "pos": "adj",
+        "meaning": "đồ phụ tùng; vật phụ thuộc; đồ thêm vào; kẻ tòng phạm, kẻ a tòng, kẻ đồng loã",
+        "exampleEn": "Marine ecologists appeared genuinely accessory in laboratories to upgrade laboratory instruments.",
+        "issues": [
+          "copula_adv_adj_slot: \"Marine ecologists appeared genuinely accessory in laboratories to upgrade laboratory instruments.\" (word=\"accessory\", pos=\"adj\", meaning=\"đồ phụ tùng; vật phụ thuộc; đồ thêm vào; kẻ tòng phạm, kẻ a tòng, kẻ đồng loã\")"
+        ]
+      },
+      {
+        "id": "acid",
+        "word": "acid",
+        "pos": "adj",
+        "meaning": "Axit; chất chua",
+        "exampleEn": "Railway dispatchers acted remarkably acid in public to accelerate project delivery.",
+        "issues": [
+          "copula_adv_adj_slot: \"Railway dispatchers acted remarkably acid in public to accelerate project delivery.\" (word=\"acid\", pos=\"adj\", meaning=\"Axit; chất chua\")"
+        ]
+      },
+      {
+        "id": "across",
+        "word": "across",
+        "pos": "adv",
+        "meaning": "qua, ngang, ngang qua; bắt chéo, chéo nhau, chéo chữ thập",
+        "exampleEn": "Tax commissioners guided the expedition across in summer to secure external funding.",
+        "issues": [
+          "adv_slot_after_object: \"Tax commissioners guided the expedition across in summer to secure external funding.\" (word=\"across\", pos=\"adv\")"
+        ]
+      },
+      {
+        "id": "actual",
+        "word": "actual",
+        "pos": "adj",
+        "meaning": "thật sự, thật, thực tế, có thật; hiện tại, hiện thời; hiện nay",
+        "exampleEn": "Patent examiners proved exceptionally actual over time to prevent market manipulation.",
+        "issues": [
+          "copula_adv_adj_slot: \"Patent examiners proved exceptionally actual over time to prevent market manipulation.\" (word=\"actual\", pos=\"adj\", meaning=\"thật sự, thật, thực tế, có thật; hiện tại, hiện thời; hiện nay\")"
+        ]
+      },
+      {
+        "id": "additional",
+        "word": "additional",
+        "pos": "adj",
+        "meaning": "thêm vào, phụ vào, tăng thêm",
+        "exampleEn": "Forensic pathologists felt deeply additional in laboratories after curriculum revisions.",
+        "issues": [
+          "copula_adv_adj_slot: \"Forensic pathologists felt deeply additional in laboratories after curriculum revisions.\" (word=\"additional\", pos=\"adj\", meaning=\"thêm vào, phụ vào, tăng thêm\")"
+        ]
+      },
+      {
+        "id": "advanced",
+        "word": "advanced",
+        "pos": "adj",
+        "meaning": "tiên tiến, tiến bộ, cấp tiến; cao, cấp cao",
+        "exampleEn": "Coastal guards stayed thoroughly advanced in debates to prevent market manipulation.",
+        "issues": [
+          "copula_adv_adj_slot: \"Coastal guards stayed thoroughly advanced in debates to prevent market manipulation.\" (word=\"advanced\", pos=\"adj\", meaning=\"tiên tiến, tiến bộ, cấp tiến; cao, cấp cao\")"
+        ]
+      },
+      {
+        "id": "adventurous",
+        "word": "adventurous",
+        "pos": "adj",
+        "meaning": "thích phiêu lưu, thích mạo hiểm, phiêu lưu, mạo hiểm; liều lĩnh",
+        "exampleEn": "Monitoring units stayed consistently adventurous in practice before annual audits.",
+        "issues": [
+          "copula_adv_adj_slot: \"Monitoring units stayed consistently adventurous in practice before annual audits.\" (word=\"adventurous\", pos=\"adj\", meaning=\"thích phiêu lưu, thích mạo hiểm, phiêu lưu, mạo hiểm; liều lĩnh\")"
+        ]
+      },
+      {
+        "id": "advertise",
+        "word": "advertise",
+        "pos": "verb",
+        "meaning": "báo cho biết, báo cho ai biết trước; quảng cáo (hàng)",
+        "exampleEn": "Labor mediators opted to advertise funding requests to secure external funding.",
+        "issues": [
+          "infinitive_to_slot_with_noun_meaning: \"Labor mediators opted to advertise funding requests to secure external funding.\" (meaning=\"báo cho biết, báo cho ai biết trước; quảng cáo (hàng)\")"
+        ]
+      },
+      {
+        "id": "affectionate",
+        "word": "affectionate",
+        "pos": "adj",
+        "meaning": "thương yêu, yêu mến, âu yếm; trìu mến",
+        "exampleEn": "Social workers seemed surprisingly affectionate upon inspection to upgrade laboratory instruments.",
+        "issues": [
+          "copula_adv_adj_slot: \"Social workers seemed surprisingly affectionate upon inspection to upgrade laboratory instruments.\" (word=\"affectionate\", pos=\"adj\", meaning=\"thương yêu, yêu mến, âu yếm; trìu mến\")"
+        ]
+      },
+      {
+        "id": "alike",
+        "word": "alike",
+        "pos": "adv",
+        "meaning": "giống, tương tự; giống nhau, như nhau, đều nhau",
+        "exampleEn": "School principals executed the maneuver alike during trials to safeguard marine biodiversity.",
+        "issues": [
+          "adv_slot_after_object: \"School principals executed the maneuver alike during trials to safeguard marine biodiversity.\" (word=\"alike\", pos=\"adv\")"
+        ]
+      },
+      {
+        "id": "allergic",
+        "word": "allergic",
+        "pos": "adj",
+        "meaning": "dị ứng; dễ có ác cảm",
+        "exampleEn": "Agricultural advisors turned noticeably allergic after review to secure external funding.",
+        "issues": [
+          "copula_adv_adj_slot: \"Agricultural advisors turned noticeably allergic after review to secure external funding.\" (word=\"allergic\", pos=\"adj\", meaning=\"dị ứng; dễ có ác cảm\")"
+        ]
+      },
+      {
+        "id": "alone",
+        "word": "alone",
+        "pos": "adj",
+        "meaning": "một mình, trơ trọi, cô độc, đơn độc; riêng, chỉ có",
+        "exampleEn": "Weather forecasters stayed thoroughly alone in public under strict regulations.",
+        "issues": [
+          "copula_adv_adj_slot: \"Weather forecasters stayed thoroughly alone in public under strict regulations.\" (word=\"alone\", pos=\"adj\", meaning=\"một mình, trơ trọi, cô độc, đơn độc; riêng, chỉ có\")"
+        ]
+      },
+      {
+        "id": "ambitious",
+        "word": "ambitious",
+        "pos": "adj",
+        "meaning": "có nhiều hoài bão, có nhiều khát vọng; có nhiều tham vọng",
+        "exampleEn": "Financial regulators felt deeply ambitious in clinics to secure external funding.",
+        "issues": [
+          "copula_adv_adj_slot: \"Financial regulators felt deeply ambitious in clinics to secure external funding.\" (word=\"ambitious\", pos=\"adj\", meaning=\"có nhiều hoài bão, có nhiều khát vọng; có nhiều tham vọng\")"
+        ]
+      },
+      {
+        "id": "ample",
+        "word": "ample",
+        "pos": "adj",
+        "meaning": "rộng, lụng thụng; nhiều, phong phú, dư dật",
+        "exampleEn": "Weather forecasters grew steadily ample for patients to prevent market manipulation.",
+        "issues": [
+          "copula_adv_adj_slot: \"Weather forecasters grew steadily ample for patients to prevent market manipulation.\" (word=\"ample\", pos=\"adj\", meaning=\"rộng, lụng thụng; nhiều, phong phú, dư dật\")"
+        ]
+      },
+      {
+        "id": "analytical",
+        "word": "analytical",
+        "pos": "adj",
+        "meaning": "dùng phép phân tích; dùng phép giải tích",
+        "exampleEn": "Tax commissioners remained fundamentally analytical for auditors to secure external funding.",
+        "issues": [
+          "copula_adv_adj_slot: \"Tax commissioners remained fundamentally analytical for auditors to secure external funding.\" (word=\"analytical\", pos=\"adj\", meaning=\"dùng phép phân tích; dùng phép giải tích\")"
+        ]
+      },
+      {
+        "id": "anchor",
+        "word": "anchor",
+        "pos": "verb",
+        "meaning": "cái neo, mỏ neo; neo sắt, mấu neo",
+        "exampleEn": "Energy consultants intended to anchor customs checks to upgrade laboratory instruments.",
+        "issues": [
+          "infinitive_to_slot_with_noun_meaning: \"Energy consultants intended to anchor customs checks to upgrade laboratory instruments.\" (meaning=\"cái neo, mỏ neo; neo sắt, mấu neo\")",
+          "collocation_to_verb_slot_on_noun: \"volunteer to anchor (tình nguyện cái neo)\"",
+          "collocation_to_verb_slot_on_noun: \"intend to anchor (có ý định cái neo)\""
+        ]
+      },
+      {
+        "id": "angular",
+        "word": "angular",
+        "pos": "adj",
+        "meaning": "góc; có góc, có góc cạnh",
+        "exampleEn": "Fishery wardens proved exceptionally angular over time to accelerate project delivery.",
+        "issues": [
+          "copula_adv_adj_slot: \"Fishery wardens proved exceptionally angular over time to accelerate project delivery.\" (word=\"angular\", pos=\"adj\", meaning=\"góc; có góc, có góc cạnh\")"
+        ]
+      },
+      {
+        "id": "announce",
+        "word": "announce",
+        "pos": "verb",
+        "meaning": "báo, loan báo, thông tri; công bố, tuyên bố",
+        "exampleEn": "Economic historians prepared to announce key procedures to prevent market manipulation.",
+        "issues": [
+          "infinitive_to_slot_with_noun_meaning: \"Economic historians prepared to announce key procedures to prevent market manipulation.\" (meaning=\"báo, loan báo, thông tri; công bố, tuyên bố\")",
+          "collocation_to_verb_slot_on_noun: \"choose to announce (lựa chọn báo)\"",
+          "collocation_to_verb_slot_on_noun: \"opt to announce (chọn phương án báo)\""
+        ]
+      },
+      {
+        "id": "antarctic",
+        "word": "antarctic",
+        "pos": "adj",
+        "meaning": "Nam cực; (thuộc) phương nam; ở về phía Nam cực",
+        "exampleEn": "Ethics committees stayed thoroughly antarctic in public beyond alpine pastures.",
+        "issues": [
+          "copula_adv_adj_slot: \"Ethics committees stayed thoroughly antarctic in public beyond alpine pastures.\" (word=\"antarctic\", pos=\"adj\", meaning=\"Nam cực; (thuộc) phương nam; ở về phía Nam cực\")"
+        ]
+      },
+      {
+        "id": "anxious",
+        "word": "anxious",
+        "pos": "adj",
+        "meaning": "áy náy, lo âu, lo lắng, băn khoăn; ước ao, khao khát; khắc khoải",
+        "exampleEn": "Monitoring units became increasingly anxious at ports across desert oases.",
+        "issues": [
+          "copula_adv_adj_slot: \"Monitoring units became increasingly anxious at ports across desert oases.\" (word=\"anxious\", pos=\"adj\", meaning=\"áy náy, lo âu, lo lắng, băn khoăn; ước ao, khao khát; khắc khoải\")"
+        ]
+      },
+      {
+        "id": "apart",
+        "word": "apart",
+        "pos": "adv",
+        "meaning": "về một bên, qua một bên; riêng ra, xa ra; apart from ngoài... ra",
+        "exampleEn": "Water hydrologists completed the inspection apart in winter to safeguard marine biodiversity.",
+        "issues": [
+          "adv_slot_after_object: \"Water hydrologists completed the inspection apart in winter to safeguard marine biodiversity.\" (word=\"apart\", pos=\"adv\")"
+        ]
+      },
+      {
+        "id": "appealing",
+        "word": "appealing",
+        "pos": "adj",
+        "meaning": "van lơn, cầu khẩn; cảm động, thương tâm, làm mủi lòng",
+        "exampleEn": "Pediatric specialists felt deeply appealing in clinics to accelerate project delivery.",
+        "issues": [
+          "copula_adv_adj_slot: \"Pediatric specialists felt deeply appealing in clinics to accelerate project delivery.\" (word=\"appealing\", pos=\"adj\", meaning=\"van lơn, cầu khẩn; cảm động, thương tâm, làm mủi lòng\")"
+        ]
+      },
+      {
+        "id": "appreciable",
+        "word": "appreciable",
+        "pos": "adj",
+        "meaning": "có thể đánh giá được; thấy rõ được",
+        "exampleEn": "Factory supervisors proved exceptionally appreciable under pressure under emergency protocols.",
+        "issues": [
+          "copula_adv_adj_slot: \"Factory supervisors proved exceptionally appreciable under pressure under emergency protocols.\" (word=\"appreciable\", pos=\"adj\", meaning=\"có thể đánh giá được; thấy rõ được\")"
+        ]
+      },
+      {
+        "id": "appreciative",
+        "word": "appreciative",
+        "pos": "adj",
+        "meaning": "biết đánh giá, biết thưởng thức; khen ngợi, đánh giá cao, tán thưởng",
+        "exampleEn": "Local magistrates stayed thoroughly appreciative at ports to safeguard marine biodiversity.",
+        "issues": [
+          "copula_adv_adj_slot: \"Local magistrates stayed thoroughly appreciative at ports to safeguard marine biodiversity.\" (word=\"appreciative\", pos=\"adj\", meaning=\"biết đánh giá, biết thưởng thức; khen ngợi, đánh giá cao, tán thưởng\")"
+        ]
+      },
+      {
+        "id": "apt",
+        "word": "apt",
+        "pos": "adj",
+        "meaning": "có khuynh hướng hay, dễ; có khả năng, có thể",
+        "exampleEn": "Hospital surgeons proved exceptionally apt over time to enhance service reliability.",
+        "issues": [
+          "copula_adv_adj_slot: \"Hospital surgeons proved exceptionally apt over time to enhance service reliability.\" (word=\"apt\", pos=\"adj\", meaning=\"có khuynh hướng hay, dễ; có khả năng, có thể\")"
+        ]
+      }
+    ],
+    "nghiaPosCount": 264,
+    "nghiaPosByPair": {
+      "verb->noun_meaning": 211,
+      "adj->noun_meaning": 39,
+      "adv->noun_meaning": 5,
+      "adv->non_adv_meaning": 9
+    },
+    "nghiaPosSamples30": [
+      {
+        "id": "administer",
+        "word": "administer",
+        "pos": "verb",
+        "meaning": "quản trị, thi hành, cấp phát",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"quản trị\")"
+      },
+      {
+        "id": "adult",
+        "word": "adult",
+        "pos": "adj",
+        "meaning": "người lớn, người đã trưởng thành; trưởng thành",
+        "type": "adj->noun_meaning",
+        "reason": "pos=\"adj\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"người lớn\")"
+      },
+      {
+        "id": "advertise",
+        "word": "advertise",
+        "pos": "verb",
+        "meaning": "báo cho biết, báo cho ai biết trước; quảng cáo (hàng)",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"báo cho biết\")"
+      },
+      {
+        "id": "anchor",
+        "word": "anchor",
+        "pos": "verb",
+        "meaning": "cái neo, mỏ neo; neo sắt, mấu neo",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"cái neo\")"
+      },
+      {
+        "id": "announce",
+        "word": "announce",
+        "pos": "verb",
+        "meaning": "báo, loan báo, thông tri; công bố, tuyên bố",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"báo\")"
+      },
+      {
+        "id": "article",
+        "word": "article",
+        "pos": "verb",
+        "meaning": "bài báo; điều khoản, mục",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"bài báo\")"
+      },
+      {
+        "id": "bead",
+        "word": "bead",
+        "pos": "verb",
+        "meaning": "hạt hột (của chuỗi hạt); giọt, hạt",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"hạt hột (của chuỗi hạt)\")"
+      },
+      {
+        "id": "bill",
+        "word": "bill",
+        "pos": "verb",
+        "meaning": "cái kéo liềm (để tỉa cành cây trên cao); cái kích (một thứ vũ khí)",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"cái kéo liềm (để tỉa cành cây trên cao)\")"
+      },
+      {
+        "id": "blink",
+        "word": "blink",
+        "pos": "verb",
+        "meaning": "cái nháy mắt, cái chớp mắt; ánh lửa chập chờn, ánh lửa lung linh, ánh sáng nhấp nháy",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"cái nháy mắt\")"
+      },
+      {
+        "id": "bloom",
+        "word": "bloom",
+        "pos": "verb",
+        "meaning": "hoa; sự ra hoa",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"hoa\")"
+      },
+      {
+        "id": "blossom",
+        "word": "blossom",
+        "pos": "verb",
+        "meaning": "hoa (của cây ăn quả); sự hứa hẹn, niềm hy vọng",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"hoa (của cây ăn quả)\")"
+      },
+      {
+        "id": "bolt",
+        "word": "bolt",
+        "pos": "adv",
+        "meaning": "cái sàng, máy sàng; cái rây; sàng; rây",
+        "type": "adv->noun_meaning",
+        "reason": "pos=\"adv\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"cái sàng\")"
+      },
+      {
+        "id": "bourgeois",
+        "word": "bourgeois",
+        "pos": "adj",
+        "meaning": "người tư sản; giai cấp tư sản",
+        "type": "adj->noun_meaning",
+        "reason": "pos=\"adj\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"người tư sản\")"
+      },
+      {
+        "id": "bowl",
+        "word": "bowl",
+        "pos": "verb",
+        "meaning": "cái bát; bát (đầy)",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"cái bát\")"
+      },
+      {
+        "id": "brace",
+        "word": "brace",
+        "pos": "verb",
+        "meaning": "vật (để) nối; trụ chống, thanh giằng",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"vật (để) nối\")"
+      },
+      {
+        "id": "bump",
+        "word": "bump",
+        "pos": "adv",
+        "meaning": "tiếng vạc kêu; kêu (vạc); kêu như vạc",
+        "type": "adv->noun_meaning",
+        "reason": "pos=\"adv\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"tiếng vạc kêu\")"
+      },
+      {
+        "id": "butter",
+        "word": "butter",
+        "pos": "verb",
+        "meaning": "lời nịnh hót; sự bợ đỡ, sự nịnh nọt đê tiện; làm ra bộ đoan trang; màu mè",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"lời nịnh hót\")"
+      },
+      {
+        "id": "buzz",
+        "word": "buzz",
+        "pos": "verb",
+        "meaning": "tiếng vo vo (sâu bọ); tiếng vù vù (máy bay); tiếng rì rầm; tiêng ồn ào; tin đồn",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"tiếng vo vo (sâu bọ)\")"
+      },
+      {
+        "id": "bypass",
+        "word": "bypass",
+        "pos": "verb",
+        "meaning": "đường vòng (để tránh một vị trí nào trên đường chính, để tránh ùn xe lại...); đường rẽ, sun",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"đường vòng (để tránh một vị trí nào trên đường chính\")"
+      },
+      {
+        "id": "cane",
+        "word": "cane",
+        "pos": "verb",
+        "meaning": "cây trúc, cây mía ((cũng) sugar cane); cây lau; cây mây, sợi mây (để đan mặt ghế...)",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"cây trúc\")"
+      },
+      {
+        "id": "carol",
+        "word": "carol",
+        "pos": "verb",
+        "meaning": "bài hát mừng ((thường) vào dịp lễ Nô-en); tiếng hót ríu rít (chim)",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"bài hát mừng ((thường) vào dịp lễ nô-en)\")"
+      },
+      {
+        "id": "champion",
+        "word": "champion",
+        "pos": "adj",
+        "meaning": "người vô địch, nhà quán quân; được giải nhất; vô địch, quán quân",
+        "type": "adj->noun_meaning",
+        "reason": "pos=\"adj\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"người vô địch\")"
+      },
+      {
+        "id": "circle",
+        "word": "circle",
+        "pos": "verb",
+        "meaning": "đường tròn, hình tròn; sự tuần hoàn",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"đường tròn\")"
+      },
+      {
+        "id": "clap",
+        "word": "clap",
+        "pos": "verb",
+        "meaning": "tiếng vỗ, tiếng kêu vang, tiếng nổ vang (sét đánh); sự vỗ; cái vỗ",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"tiếng vỗ\")"
+      },
+      {
+        "id": "clash",
+        "word": "clash",
+        "pos": "verb",
+        "meaning": "tiếng chan chát, tiếng loảng xoảng; sự xung đột, sự va chạm, sự mâu thuẫn, sự bất đồng",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"tiếng chan chát\")"
+      },
+      {
+        "id": "clasp",
+        "word": "clasp",
+        "pos": "verb",
+        "meaning": "cái móc, cái gài; sự siết chặt (tay), sự ôm chặt (ai)",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"cái móc\")"
+      },
+      {
+        "id": "clip",
+        "word": "clip",
+        "pos": "verb",
+        "meaning": "cái ghim, cái cặp, cái kẹp; cái nạp đạn",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"cái ghim\")"
+      },
+      {
+        "id": "cluster",
+        "word": "cluster",
+        "pos": "verb",
+        "meaning": "đám, bó, cụm; đàn, bầy; mọc thành đám, mọc thành cụm (cây cối); ra thành cụm (hoa quả)",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"đám\")"
+      },
+      {
+        "id": "combat",
+        "word": "combat",
+        "pos": "verb",
+        "meaning": "trận, trận đấu, trận đánh, trận chiến đấu; đánh nhau, chiến đấu",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"trận\")"
+      },
+      {
+        "id": "comment",
+        "word": "comment",
+        "pos": "verb",
+        "meaning": "lời bình luận; lời chú giải, lời chú thích, lời dẫn giải",
+        "type": "verb->noun_meaning",
+        "reason": "pos=\"verb\" nhưng nghĩa bắt đầu bằng dấu hiệu danh từ (\"lời bình luận\")"
+      }
+    ],
+    "viVoNghiaCount": 70,
+    "viVoNghiaSamples30": [
+      {
+        "id": "slender",
+        "word": "slender",
+        "pos": "adj",
+        "meaning": "Thon thả, thanh mảnh, uyển chuyển duyên dáng (khen ngợi)",
+        "exampleVi": "Nữ vũ công ba-lê có một vóc dáng thanh mảnh và duyên dáng một cách đáng kinh ngạc.",
+        "issues": [
+          "exampleVi_mot_cach_noun: \"Nữ vũ công ba-lê có một vóc dáng thanh mảnh và duyên dáng một cách đáng kinh ngạc.\""
+        ]
+      },
+      {
+        "id": "cognitive",
+        "word": "cognitive",
+        "pos": "adj",
+        "meaning": "thuộc về nhận thức, trí tuệ tư duy",
+        "exampleVi": "Việc chuyển qua lại giữa mười tab trình duyệt trong lúc học khiến tôi bị quá tải nhận thức nghiêm trọng.",
+        "issues": [
+          "coll_mot_cach_noun: \"remarkably cognitive (thuộc về nhận thức một cách đáng ngạc nhiên)\""
+        ]
+      },
+      {
+        "id": "bloom",
+        "word": "bloom",
+        "pos": "verb",
+        "meaning": "hoa; sự ra hoa",
+        "exampleVi": "Các chuyên viên dự báo thời tiết đã nỗ lực hoa đối với bản thảo thiết kế trong các khu phố cổ lịch sử.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"bloom thoroughly (hoa một cách kỹ lưỡng)\" (meaning=\"hoa; sự ra hoa\")"
+        ]
+      },
+      {
+        "id": "blossom",
+        "word": "blossom",
+        "pos": "verb",
+        "meaning": "hoa (của cây ăn quả); sự hứa hẹn, niềm hy vọng",
+        "exampleVi": "Các giám sát viên nhà máy đã cam kết hoa đối với dịch vụ công cộng để đẩy nhanh tiến độ bàn giao dự án.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"blossom accurately (hoa một cách chính xác)\" (meaning=\"hoa (của cây ăn quả); sự hứa hẹn, niềm hy vọng\")",
+          "coll_verb_frame_with_noun_meaning: \"blossom promptly (hoa một cách nhanh chóng)\" (meaning=\"hoa (của cây ăn quả); sự hứa hẹn, niềm hy vọng\")"
+        ]
+      },
+      {
+        "id": "bolt",
+        "word": "bolt",
+        "pos": "adv",
+        "meaning": "cái sàng, máy sàng; cái rây; sàng; rây",
+        "exampleVi": "Các chuyên gia thực vật học đã tổ chức buổi lễ một cách cái sàng trong tình huống khẩn để đảm bảo nguồn vốn tài trợ bên ngoài.",
+        "issues": [
+          "exampleVi_mot_cach_noun: \"Các chuyên gia thực vật học đã tổ chức buổi lễ một cách cái sàng trong tình huống khẩn để đảm bảo nguồn vốn tài trợ bên ngoài.\""
+        ]
+      },
+      {
+        "id": "bowl",
+        "word": "bowl",
+        "pos": "verb",
+        "meaning": "cái bát; bát (đầy)",
+        "exampleVi": "Các nhà thủy văn học đã chọn phương án cái bát đối với điều khoản hợp đồng phía ngoài các nhà ga đường sắt.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"bowl privately (cái bát một cách riêng tư)\" (meaning=\"cái bát; bát (đầy)\")"
+        ]
+      },
+      {
+        "id": "clasp",
+        "word": "clasp",
+        "pos": "verb",
+        "meaning": "cái móc, cái gài; sự siết chặt (tay), sự ôm chặt (ai)",
+        "exampleVi": "Các luật sư chống độc quyền đã chọn phương án cái móc đối với điều khoản hợp đồng để nâng cấp các thiết bị phòng thí nghiệm.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"clasp openly (cái móc một cách công khai)\" (meaning=\"cái móc, cái gài; sự siết chặt (tay), sự ôm chặt (ai)\")",
+          "coll_verb_frame_with_noun_meaning: \"clasp quietly (cái móc một cách lặng lẽ)\" (meaning=\"cái móc, cái gài; sự siết chặt (tay), sự ôm chặt (ai)\")"
+        ]
+      },
+      {
+        "id": "considerably",
+        "word": "considerably",
+        "pos": "adv",
+        "meaning": "đáng kể, lớn lao, nhiều",
+        "exampleVi": "Các chuyên gia thiết kế chương trình học đã trả lời chất vấn một cách đáng kể sau đợt rà soát trong giới chuyên gia giàu kinh nghiệm.",
+        "issues": [
+          "exampleVi_mot_cach_noun: \"Các chuyên gia thiết kế chương trình học đã trả lời chất vấn một cách đáng kể sau đợt rà soát trong giới chuyên gia giàu kinh nghiệm.\""
+        ]
+      },
+      {
+        "id": "countless",
+        "word": "countless",
+        "pos": "adj",
+        "meaning": "vô số, vô kể, không đếm xuể",
+        "exampleVi": "Bên trong các khán phòng nhạc viện, các nghệ sĩ dương cầm cổ điển dường như khá vô số dưới áp lực nhằm giữ vững đạo đức nghề nghiệp.",
+        "issues": [
+          "coll_mot_cach_noun: \"remarkably countless (vô số một cách đáng ngạc nhiên)\""
+        ]
+      },
+      {
+        "id": "courteous",
+        "word": "courteous",
+        "pos": "adj",
+        "meaning": "lịch sự, nhã nhặn",
+        "exampleVi": "Các nhà sử học kinh tế luôn duy trì trạng thái lịch sự trên thực tế trong các buổi họp báo thông tin.",
+        "issues": [
+          "coll_mot_cach_noun: \"remarkably courteous (lịch sự một cách đáng ngạc nhiên)\""
+        ]
+      },
+      {
+        "id": "currently",
+        "word": "currently",
+        "pos": "adv",
+        "meaning": "hiện thời, hiện nay",
+        "exampleVi": "Bên ngoài các thủ phủ cấp tỉnh, các ủy viên hội đồng thị trấn đã điều hành quá trình chuyển đổi một cách hiện thời đối với học viên nhằm giảm thiểu tai nạn lao động.",
+        "issues": [
+          "exampleVi_adv_slot_with_non_adv_meaning: \"Bên ngoài các thủ phủ cấp tỉnh, các ủy viên hội đồng thị trấn đã điều hành quá trình chuyển đổi một cách hiện thời đối với học viên nhằm giảm thiểu tai nạn lao động.\" (meaning=\"hiện thời, hiện nay\")"
+        ]
+      },
+      {
+        "id": "digest",
+        "word": "digest",
+        "pos": "verb",
+        "meaning": "sách tóm tắt (chủ yếu là luật); tập san văn học, tập san thời sự[di'dʤest]",
+        "exampleVi": "Các chuyên viên dự báo thời tiết đã tình nguyện sách tóm tắt đối với tiêu chuẩn an toàn trong giới học giả pháp lý.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"offer to digest publicly (đề nghị sách tóm tắt một cách trước công chúng)\" (meaning=\"sách tóm tắt (chủ yếu là luật); tập san văn học, tập san thời sự[di'dʤest]\")",
+          "coll_verb_frame_with_noun_meaning: \"hope to digest publicly (hy vọng sách tóm tắt một cách trước công chúng)\" (meaning=\"sách tóm tắt (chủ yếu là luật); tập san văn học, tập san thời sự[di'dʤest]\")"
+        ]
+      },
+      {
+        "id": "discourse",
+        "word": "discourse",
+        "pos": "verb",
+        "meaning": "bài thuyết trình, bài diễn thuyết; bài nghị luận, bài luận văn; bài giảng đạo; cuộc nói chuyện, cuộc đàm luận",
+        "exampleVi": "Các luật sư chống độc quyền đã quyết tâm bài thuyết trình đối với xu hướng thị trường sau các đợt thắt chặt tài khóa.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"decide to discourse honestly (quyết định bài thuyết trình một cách trung thực)\" (meaning=\"bài thuyết trình, bài diễn thuyết; bài nghị luận, bài luận văn; bài giảng đạo; cuộc nói chuyện, cuộc đàm luận\")",
+          "coll_verb_frame_with_noun_meaning: \"offer to discourse honestly (đề nghị bài thuyết trình một cách trung thực)\" (meaning=\"bài thuyết trình, bài diễn thuyết; bài nghị luận, bài luận văn; bài giảng đạo; cuộc nói chuyện, cuộc đàm luận\")",
+          "coll_verb_frame_with_noun_meaning: \"hope to discourse honestly (hy vọng bài thuyết trình một cách trung thực)\" (meaning=\"bài thuyết trình, bài diễn thuyết; bài nghị luận, bài luận văn; bài giảng đạo; cuộc nói chuyện, cuộc đàm luận\")"
+        ]
+      },
+      {
+        "id": "dizzy",
+        "word": "dizzy",
+        "pos": "verb",
+        "meaning": "hoa mắt, choáng váng, chóng mặt; làm hoa mắt, làm choáng váng, làm chóng mặt; cao ngất (làm chóng mặt...)",
+        "exampleVi": "Các bác sĩ thú y đã quyết tâm hoa mắt đối với công tác sửa chữa nhằm ngăn chặn hành vi thao túng thị trường.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"learn to dizzy frequently (học cách hoa mắt một cách thường xuyên)\" (meaning=\"hoa mắt, choáng váng, chóng mặt; làm hoa mắt, làm choáng váng, làm chóng mặt; cao ngất (làm chóng mặt...)\")",
+          "coll_verb_frame_with_noun_meaning: \"volunteer to dizzy frequently (tình nguyện hoa mắt một cách thường xuyên)\" (meaning=\"hoa mắt, choáng váng, chóng mặt; làm hoa mắt, làm choáng váng, làm chóng mặt; cao ngất (làm chóng mặt...)\")",
+          "coll_verb_frame_with_noun_meaning: \"struggle to dizzy completely (nỗ lực hoa mắt một cách hoàn toàn)\" (meaning=\"hoa mắt, choáng váng, chóng mặt; làm hoa mắt, làm choáng váng, làm chóng mặt; cao ngất (làm chóng mặt...)\")"
+        ]
+      },
+      {
+        "id": "echo",
+        "word": "echo",
+        "pos": "verb",
+        "meaning": "tiếng dội, tiếng vang; sự bắt chước mù quáng",
+        "exampleVi": "Các giám tuyển bảo tàng đã cam kết tiếng dội đối với hồ sơ nội bộ nhằm nâng cao độ tin cậy của dịch vụ.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"manage to echo promptly (xoay xở tiếng dội một cách nhanh chóng)\" (meaning=\"tiếng dội, tiếng vang; sự bắt chước mù quáng\")",
+          "coll_verb_frame_with_noun_meaning: \"learn to echo promptly (học cách tiếng dội một cách nhanh chóng)\" (meaning=\"tiếng dội, tiếng vang; sự bắt chước mù quáng\")",
+          "coll_verb_frame_with_noun_meaning: \"volunteer to echo promptly (tình nguyện tiếng dội một cách nhanh chóng)\" (meaning=\"tiếng dội, tiếng vang; sự bắt chước mù quáng\")"
+        ]
+      },
+      {
+        "id": "filter",
+        "word": "filter",
+        "pos": "verb",
+        "meaning": "cái lọc, máy lọc (xăng, không khí); cái lọc (ánh sáng)",
+        "exampleVi": "Sau các cuộc khảo sát địa chất, các bác sĩ chuyên khoa nhi đã dự định cái lọc đối với hệ thống phòng hộ bờ biển để loại bỏ sự chồng chéo hành chính.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"offer to filter closely (đề nghị cái lọc một cách chặt chẽ)\" (meaning=\"cái lọc, máy lọc (xăng, không khí); cái lọc (ánh sáng)\")",
+          "coll_verb_frame_with_noun_meaning: \"hope to filter closely (hy vọng cái lọc một cách chặt chẽ)\" (meaning=\"cái lọc, máy lọc (xăng, không khí); cái lọc (ánh sáng)\")",
+          "coll_verb_frame_with_noun_meaning: \"agree to filter actively (đồng ý cái lọc một cách tích cực)\" (meaning=\"cái lọc, máy lọc (xăng, không khí); cái lọc (ánh sáng)\")"
+        ]
+      },
+      {
+        "id": "flare",
+        "word": "flare",
+        "pos": "verb",
+        "meaning": "ngọn lửa bừng sáng, lửa léo sáng; ánh sáng loé; ánh sáng báo hiệu (ở biển)",
+        "exampleVi": "Các kỹ sư âm thanh đã đề nghị ngọn lửa bừng sáng đối với hệ thống kỹ thuật nhằm làm rõ các nghĩa vụ hợp đồng.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"promise to flare directly (cam kết ngọn lửa bừng sáng một cách trực tiếp)\" (meaning=\"ngọn lửa bừng sáng, lửa léo sáng; ánh sáng loé; ánh sáng báo hiệu (ở biển)\")",
+          "coll_verb_frame_with_noun_meaning: \"expect to flare directly (kỳ vọng ngọn lửa bừng sáng một cách trực tiếp)\" (meaning=\"ngọn lửa bừng sáng, lửa léo sáng; ánh sáng loé; ánh sáng báo hiệu (ở biển)\")",
+          "coll_verb_frame_with_noun_meaning: \"decide to flare formally (quyết định ngọn lửa bừng sáng một cách chính thức)\" (meaning=\"ngọn lửa bừng sáng, lửa léo sáng; ánh sáng loé; ánh sáng báo hiệu (ở biển)\")"
+        ]
+      },
+      {
+        "id": "fuel",
+        "word": "fuel",
+        "pos": "verb",
+        "meaning": "chất đốt, nhiên liệu; cái khích động",
+        "exampleVi": "Trong giới phân tích tài chính, các trưởng khoa đại học đã góp sức chất đốt đối với hồ sơ nội bộ nhằm giữ vững đạo đức nghề nghiệp.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"refuse to fuel quietly (từ chối chất đốt một cách lặng lẽ)\" (meaning=\"chất đốt, nhiên liệu; cái khích động\")",
+          "coll_verb_frame_with_noun_meaning: \"dare to fuel quietly (dám chất đốt một cách lặng lẽ)\" (meaning=\"chất đốt, nhiên liệu; cái khích động\")"
+        ]
+      },
+      {
+        "id": "fuse",
+        "word": "fuse",
+        "pos": "verb",
+        "meaning": "cầu chì; ngòi, kíp, mồi nổ (bom, mìn...)",
+        "exampleVi": "Theo các hiệp ước quốc tế, các chuyên viên dự báo thời tiết đã chọn phương án cầu chì đối với hệ thống phòng hộ bờ biển nhằm giữ vững đạo đức nghề nghiệp.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"intend to fuse actively (dự định cầu chì một cách tích cực)\" (meaning=\"cầu chì; ngòi, kíp, mồi nổ (bom, mìn...)\")",
+          "coll_verb_frame_with_noun_meaning: \"prepare to fuse directly (chuẩn bị cầu chì một cách trực tiếp)\" (meaning=\"cầu chì; ngòi, kíp, mồi nổ (bom, mìn...)\")",
+          "coll_verb_frame_with_noun_meaning: \"hesitate to fuse directly (ngần ngại cầu chì một cách trực tiếp)\" (meaning=\"cầu chì; ngòi, kíp, mồi nổ (bom, mìn...)\")"
+        ]
+      },
+      {
+        "id": "gallery",
+        "word": "gallery",
+        "pos": "verb",
+        "meaning": "phòng trưng bày tranh tượng; nhà cầu, hành lang",
+        "exampleVi": "Các nhà thiết kế kết cấu đã kiên quyết phòng trưng bày tranh tượng đối với chương trình đào tạo nhằm bảo vệ đa dạng sinh học biển.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"learn to gallery formally (học cách phòng trưng bày tranh tượng một cách chính thức)\" (meaning=\"phòng trưng bày tranh tượng; nhà cầu, hành lang\")",
+          "coll_verb_frame_with_noun_meaning: \"volunteer to gallery formally (tình nguyện phòng trưng bày tranh tượng một cách chính thức)\" (meaning=\"phòng trưng bày tranh tượng; nhà cầu, hành lang\")"
+        ]
+      },
+      {
+        "id": "gauge",
+        "word": "gauge",
+        "pos": "verb",
+        "meaning": "máy đo (sức gió, chiều cao của thuỷ triều, lượng nước mưa...); cái đo cỡ (dây...)",
+        "exampleVi": "Các chuyên gia thực vật học đã kiên quyết máy đo đối với các quy trình chính trong đội ngũ giảng viên đại học.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"begin to gauge properly (bắt đầu máy đo một cách đúng cách)\" (meaning=\"máy đo (sức gió, chiều cao của thuỷ triều, lượng nước mưa...); cái đo cỡ (dây...)\")",
+          "coll_verb_frame_with_noun_meaning: \"refuse to gauge properly (từ chối máy đo một cách đúng cách)\" (meaning=\"máy đo (sức gió, chiều cao của thuỷ triều, lượng nước mưa...); cái đo cỡ (dây...)\")"
+        ]
+      },
+      {
+        "id": "gaze",
+        "word": "gaze",
+        "pos": "verb",
+        "meaning": "cái nhìn chằm chằm; nhìn chằm chằm",
+        "exampleVi": "Các thợ máy hàng không đã lựa chọn cái nhìn chằm chằm đối với công tác sửa chữa nhằm làm rõ các nghĩa vụ hợp đồng.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"prepare to gaze smoothly (chuẩn bị cái nhìn chằm chằm một cách suôn sẻ)\" (meaning=\"cái nhìn chằm chằm; nhìn chằm chằm\")",
+          "coll_verb_frame_with_noun_meaning: \"hesitate to gaze smoothly (ngần ngại cái nhìn chằm chằm một cách suôn sẻ)\" (meaning=\"cái nhìn chằm chằm; nhìn chằm chằm\")"
+        ]
+      },
+      {
+        "id": "ginger",
+        "word": "ginger",
+        "pos": "verb",
+        "meaning": "cây gừng; củ gừng; sự hăng hái; sự hào hứng; dũng khí",
+        "exampleVi": "Trong các cộng đồng cư dân ven biển, các giám sát viên nhà máy đã tình nguyện cây gừng đối với các sáng kiến địa phương nhằm điều phối các nỗ lực cứu trợ.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"opt to ginger gradually (chọn cách cây gừng một cách từ từ)\" (meaning=\"cây gừng; củ gừng; sự hăng hái; sự hào hứng; dũng khí\")",
+          "coll_verb_frame_with_noun_meaning: \"begin to ginger deliberately (bắt đầu cây gừng một cách có chủ đích)\" (meaning=\"cây gừng; củ gừng; sự hăng hái; sự hào hứng; dũng khí\")",
+          "coll_verb_frame_with_noun_meaning: \"refuse to ginger deliberately (từ chối cây gừng một cách có chủ đích)\" (meaning=\"cây gừng; củ gừng; sự hăng hái; sự hào hứng; dũng khí\")"
+        ]
+      },
+      {
+        "id": "glare",
+        "word": "glare",
+        "pos": "verb",
+        "meaning": "ánh sáng, ánh chói; vẻ hào nhoáng loè loẹt",
+        "exampleVi": "Sau những cải cách ngân sách, các nhạc trưởng dàn nhạc đã chọn phương án ánh sáng đối với việc phân bổ ngân sách để hướng dẫn các thực tập sinh mới.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"prepare to glare independently (chuẩn bị ánh sáng một cách độc lập)\" (meaning=\"ánh sáng, ánh chói; vẻ hào nhoáng loè loẹt\")",
+          "coll_verb_frame_with_noun_meaning: \"hesitate to glare independently (ngần ngại ánh sáng một cách độc lập)\" (meaning=\"ánh sáng, ánh chói; vẻ hào nhoáng loè loẹt\")"
+        ]
+      },
+      {
+        "id": "glimpse",
+        "word": "glimpse",
+        "pos": "verb",
+        "meaning": "cái nhìn lướt qua, cái nhìn thoáng qua; sự thoáng hiện",
+        "exampleVi": "Các chuyên gia bảo tồn di sản đã tiến hành cái nhìn lướt qua đối với dịch vụ công cộng bên ngoài các khu dân cư ngoại ô.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"prefer to glimpse firmly (ưu tiên cái nhìn lướt qua một cách kiên quyết)\" (meaning=\"cái nhìn lướt qua, cái nhìn thoáng qua; sự thoáng hiện\")",
+          "coll_verb_frame_with_noun_meaning: \"manage to glimpse strictly (xoay xở cái nhìn lướt qua một cách nghiêm ngặt)\" (meaning=\"cái nhìn lướt qua, cái nhìn thoáng qua; sự thoáng hiện\")",
+          "coll_verb_frame_with_noun_meaning: \"learn to glimpse strictly (học cách cái nhìn lướt qua một cách nghiêm ngặt)\" (meaning=\"cái nhìn lướt qua, cái nhìn thoáng qua; sự thoáng hiện\")"
+        ]
+      },
+      {
+        "id": "grab",
+        "word": "grab",
+        "pos": "verb",
+        "meaning": "cái chộp; sự túm lấy, sự vồ lấy, sự tóm, sự cố tóm lấy; sự tước đoạt, sự chiếm đoạt",
+        "exampleVi": "Các chuyên gia thực vật học đã đồng ý cái chộp đối với dịch vụ công cộng nhằm làm rõ các nghĩa vụ hợp đồng.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"choose to grab safely (lựa chọn cái chộp một cách an toàn)\" (meaning=\"cái chộp; sự túm lấy, sự vồ lấy, sự tóm, sự cố tóm lấy; sự tước đoạt, sự chiếm đoạt\")",
+          "coll_verb_frame_with_noun_meaning: \"prefer to grab safely (ưu tiên cái chộp một cách an toàn)\" (meaning=\"cái chộp; sự túm lấy, sự vồ lấy, sự tóm, sự cố tóm lấy; sự tước đoạt, sự chiếm đoạt\")"
+        ]
+      },
+      {
+        "id": "grin",
+        "word": "grin",
+        "pos": "verb",
+        "meaning": "cái nhăn mặt nhe cả răng ra; cái cười xếch đến mang tai; cái cười toe toét",
+        "exampleVi": "Theo các hướng dẫn của liên bang, các bác sĩ chuyên khoa nhi đã học cách cái nhăn mặt nhe cả răng ra đối với báo cáo kiểm toán nhằm điều phối các nỗ lực cứu trợ.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"agree to grin voluntarily (đồng ý cái nhăn mặt nhe cả răng ra một cách tự nguyện)\" (meaning=\"cái nhăn mặt nhe cả răng ra; cái cười xếch đến mang tai; cái cười toe toét\")",
+          "coll_verb_frame_with_noun_meaning: \"choose to grin voluntarily (lựa chọn cái nhăn mặt nhe cả răng ra một cách tự nguyện)\" (meaning=\"cái nhăn mặt nhe cả răng ra; cái cười xếch đến mang tai; cái cười toe toét\")"
+        ]
+      },
+      {
+        "id": "groove",
+        "word": "groove",
+        "pos": "verb",
+        "meaning": "đường xoi, đường rânh (đục trên tấm ván; trên đĩa hát...), đường rạch khía (trong nòng súng...); nếp sông đều đều, thói quen, thói cũ, đường mòn",
+        "exampleVi": "sườn núi bị những thác nước xói thành khe.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"dare to groove quietly (dám đường xoi một cách lặng lẽ)\" (meaning=\"đường xoi, đường rânh (đục trên tấm ván; trên đĩa hát...), đường rạch khía (trong nòng súng...); nếp sông đều đều, thói quen, thói cũ, đường mòn\")",
+          "coll_verb_frame_with_noun_meaning: \"promise to groove firmly (cam kết đường xoi một cách kiên quyết)\" (meaning=\"đường xoi, đường rânh (đục trên tấm ván; trên đĩa hát...), đường rạch khía (trong nòng súng...); nếp sông đều đều, thói quen, thói cũ, đường mòn\")"
+        ]
+      },
+      {
+        "id": "growl",
+        "word": "growl",
+        "pos": "verb",
+        "meaning": "tiếng gầm, tiếng gầm gừ; tiếng càu nhàu, tiếng lẩm bẩm (giận dữ), tiếng làu bàu",
+        "exampleVi": "Các thanh tra hải quan đã tìm cách tiếng gầm đối với mạng lưới cung ứng trong các đợt rà soát hàng quý.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"opt to growl strictly (chọn cách tiếng gầm một cách nghiêm ngặt)\" (meaning=\"tiếng gầm, tiếng gầm gừ; tiếng càu nhàu, tiếng lẩm bẩm (giận dữ), tiếng làu bàu\")",
+          "coll_verb_frame_with_noun_meaning: \"begin to growl closely (bắt đầu tiếng gầm một cách chặt chẽ)\" (meaning=\"tiếng gầm, tiếng gầm gừ; tiếng càu nhàu, tiếng lẩm bẩm (giận dữ), tiếng làu bàu\")"
+        ]
+      },
+      {
+        "id": "hamper",
+        "word": "hamper",
+        "pos": "verb",
+        "meaning": "cái hòm mây (để đựng thức ăn); thức (ăn, uống) đựng trong hòm mây",
+        "exampleVi": "Các nhà khoa học cây trồng đã chuẩn bị để cái hòm mây đối với việc phân bổ ngân sách bên trong các bệnh viện khu vực.",
+        "issues": [
+          "coll_verb_frame_with_noun_meaning: \"expect to hamper successfully (kỳ vọng cái hòm mây một cách thành công)\" (meaning=\"cái hòm mây (để đựng thức ăn); thức (ăn, uống) đựng trong hòm mây\")",
+          "coll_verb_frame_with_noun_meaning: \"decide to hamper efficiently (quyết định cái hòm mây một cách hiệu quả)\" (meaning=\"cái hòm mây (để đựng thức ăn); thức (ăn, uống) đựng trong hòm mây\")",
+          "coll_verb_frame_with_noun_meaning: \"offer to hamper efficiently (đề nghị cái hòm mây một cách hiệu quả)\" (meaning=\"cái hòm mây (để đựng thức ăn); thức (ăn, uống) đựng trong hòm mây\")"
+        ]
+      }
+    ],
+    "spacePunctCount": 316,
+    "spacePunctSamples30": [
+      {
+        "id": "coincide",
+        "word": "coincide",
+        "exampleEn": "Today might be the only time that these two things coincide , such that we can afford the aid that we 've always aspired to give .",
+        "exampleVi": "Ngày nay có lẽ là thời gian duy nhất mà hai thứ này trùng khớp nhau , mà chúng ta có thể có đủ viện trợ mà mình hằng mong muốn cho đi .",
+        "issues": [
+          "exampleEn_space_before_punct: \"Today might be the only time that these two things coincide , such that we can afford the aid that we 've always aspired to give .\"",
+          "exampleVi_space_before_punct: \"Ngày nay có lẽ là thời gian duy nhất mà hai thứ này trùng khớp nhau , mà chúng ta có thể có đủ viện trợ mà mình hằng mong muốn cho đi .\""
+        ]
+      },
+      {
+        "id": "abolish",
+        "word": "abolish",
+        "exampleEn": "Now none of this is to say that social skills are unimportant , and I 'm also not calling for the abolishing of teamwork at all .",
+        "exampleVi": "Ý tôi không phải là kĩ năng xã hội là không quan trọng và tôi cũng không kêu gọi việc huỷ bỏ việc làm nhóm.",
+        "issues": [
+          "exampleEn_space_before_punct: \"Now none of this is to say that social skills are unimportant , and I 'm also not calling for the abolishing of teamwork at all .\""
+        ]
+      },
+      {
+        "id": "adult",
+        "word": "adult",
+        "exampleEn": "Hundreds of people died -- children as well as adults .",
+        "exampleVi": "Hàng trăm người chết Trẻ con cũng như người lớn.",
+        "issues": [
+          "exampleEn_space_before_punct: \"Hundreds of people died -- children as well as adults .\""
+        ]
+      },
+      {
+        "id": "affect",
+        "word": "affect",
+        "exampleEn": "And they also have to dodge bullets , because we have got to operate during shaky cease-fires and truces to try and vaccinate children , even in areas affected by conflict .",
+        "exampleVi": "và họ cũng phải tìm cách tránh đạn vì chúng tôi làm việc hợp tác với nhau dưới những lệnh ngừng bắn và sự ngừng bắn không ổn định để tìm cách tiêm vắc xin cho trẻ em ngay cả ở những nơi bị ảnh hưởng bởi chiến tranh.",
+        "issues": [
+          "exampleEn_space_before_punct: \"And they also have to dodge bullets , because we have got to operate during shaky cease-fires and truces to try and vaccinate children , even in areas affected by conflict .\""
+        ]
+      },
+      {
+        "id": "aid",
+        "word": "aid",
+        "exampleEn": "They have a skill , which makes them much less dependent on foreign aid .",
+        "exampleVi": "Họ có một kỹ năng , làm họ giảm bớt rất nhiều sự phụ thuộc vào cứu trợ nước ngoài .",
+        "issues": [
+          "exampleEn_space_before_punct: \"They have a skill , which makes them much less dependent on foreign aid .\"",
+          "exampleVi_space_before_punct: \"Họ có một kỹ năng , làm họ giảm bớt rất nhiều sự phụ thuộc vào cứu trợ nước ngoài .\""
+        ]
+      },
+      {
+        "id": "ally",
+        "word": "ally",
+        "exampleEn": "They don 't know who was an ally of America in World War II .",
+        "exampleVi": "Họ không biết ai đã là đồng minh của Mỹ trong chiến tranh thế giới thứ hai .",
+        "issues": [
+          "exampleEn_space_before_punct: \"They don 't know who was an ally of America in World War II .\"",
+          "exampleVi_space_before_punct: \"Họ không biết ai đã là đồng minh của Mỹ trong chiến tranh thế giới thứ hai .\""
+        ]
+      },
+      {
+        "id": "amicable",
+        "word": "amicable",
+        "exampleEn": "And therefore it has to have amicable relations with them .",
+        "exampleVi": "Và vì thế Kurdistan phải có mối quan hệ thân mật với các nước đó .",
+        "issues": [
+          "exampleEn_space_before_punct: \"And therefore it has to have amicable relations with them .\"",
+          "exampleVi_space_before_punct: \"Và vì thế Kurdistan phải có mối quan hệ thân mật với các nước đó .\""
+        ]
+      },
+      {
+        "id": "amplify",
+        "word": "amplify",
+        "exampleEn": "The important point is that these same amplifying feedbacks will occur today .",
+        "exampleVi": "Vấn đề quan trọng là những phản ứng phóng đại tương tự sẽ diễn ra ngày nay .",
+        "issues": [
+          "exampleEn_space_before_punct: \"The important point is that these same amplifying feedbacks will occur today .\"",
+          "exampleVi_space_before_punct: \"Vấn đề quan trọng là những phản ứng phóng đại tương tự sẽ diễn ra ngày nay .\""
+        ]
+      },
+      {
+        "id": "apparatus",
+        "word": "apparatus",
+        "exampleEn": "The wiring from your sensory apparatus to those bits is shorter than the bits that have to pass through the thinky bit , the cortex .",
+        "exampleVi": "Các dây kết nối từ bộ máy giác quan tới trung tâm khoái cảm thì ngắn hơn những dây phải đi qua vỏ não nơi suy nghĩ hình thành .",
+        "issues": [
+          "exampleEn_space_before_punct: \"The wiring from your sensory apparatus to those bits is shorter than the bits that have to pass through the thinky bit , the cortex .\"",
+          "exampleVi_space_before_punct: \"Các dây kết nối từ bộ máy giác quan tới trung tâm khoái cảm thì ngắn hơn những dây phải đi qua vỏ não nơi suy nghĩ hình thành .\""
+        ]
+      },
+      {
+        "id": "applicable",
+        "word": "applicable",
+        "exampleEn": "But they are not applicable in all situations .",
+        "exampleVi": "Nhưng không phải áp dụng được cho mọi trường hợp .",
+        "issues": [
+          "exampleEn_space_before_punct: \"But they are not applicable in all situations .\"",
+          "exampleVi_space_before_punct: \"Nhưng không phải áp dụng được cho mọi trường hợp .\""
+        ]
+      },
+      {
+        "id": "arduous",
+        "word": "arduous",
+        "exampleEn": "It 's an arduous , difficult sport , and I don 't remember smiling at any time during this sport .",
+        "exampleVi": "Đây là một môn thể thao khó khăn , gian khổ và tôi không nhớ để cười vào bất cứ lúc nào khi tập luyện .",
+        "issues": [
+          "exampleEn_space_before_punct: \"It 's an arduous , difficult sport , and I don 't remember smiling at any time during this sport .\"",
+          "exampleVi_space_before_punct: \"Đây là một môn thể thao khó khăn , gian khổ và tôi không nhớ để cười vào bất cứ lúc nào khi tập luyện .\""
+        ]
+      },
+      {
+        "id": "area",
+        "word": "area",
+        "exampleEn": "Soon , you 'll be able to look inside your brain and program , control the hundreds of brain areas that you see there .",
+        "exampleVi": "Bạn sẽ sớm nhìn được vào bên trong não bộ , điều khiển hàng trăm vùng trên não mà bạn thấy đó .",
+        "issues": [
+          "exampleEn_space_before_punct: \"Soon , you 'll be able to look inside your brain and program , control the hundreds of brain areas that you see there .\"",
+          "exampleVi_space_before_punct: \"Bạn sẽ sớm nhìn được vào bên trong não bộ , điều khiển hàng trăm vùng trên não mà bạn thấy đó .\""
+        ]
+      },
+      {
+        "id": "ascertain",
+        "word": "ascertain",
+        "exampleEn": "The emergency room ascertained that the kid had no alcohol in his blood .",
+        "exampleVi": "Phòng cấp cứu khẩn cấp đã chắc chắn rằng trong máu đứa trẻ không hề có cồn .",
+        "issues": [
+          "exampleEn_space_before_punct: \"The emergency room ascertained that the kid had no alcohol in his blood .\"",
+          "exampleVi_space_before_punct: \"Phòng cấp cứu khẩn cấp đã chắc chắn rằng trong máu đứa trẻ không hề có cồn .\""
+        ]
+      },
+      {
+        "id": "ascribe",
+        "word": "ascribe",
+        "exampleEn": "Now if you ascribe to the God complex , what you do is you find yourself a little God .",
+        "exampleVi": "Bây giờ nếu bạn đổ tại cho God complex , cái mà bạn làm là bạn thấy mình là một vị thần nhỏ .",
+        "issues": [
+          "exampleEn_space_before_punct: \"Now if you ascribe to the God complex , what you do is you find yourself a little God .\"",
+          "exampleVi_space_before_punct: \"Bây giờ nếu bạn đổ tại cho God complex , cái mà bạn làm là bạn thấy mình là một vị thần nhỏ .\""
+        ]
+      },
+      {
+        "id": "assert",
+        "word": "assert",
+        "exampleEn": "Maybe you 've encountered the Zero-to-Three movement , which asserts that the most important years for learning are the earliest ones .",
+        "exampleVi": "Hoặc có thể chúng ta sẽ nghĩ ngay đến giai đoạn từ 1 đến 3 tuổi , thời kỳ quan trọng nhất của quá trình nhận thức là những năm tháng đầu đời .",
+        "issues": [
+          "exampleEn_space_before_punct: \"Maybe you 've encountered the Zero-to-Three movement , which asserts that the most important years for learning are the earliest ones .\"",
+          "exampleVi_space_before_punct: \"Hoặc có thể chúng ta sẽ nghĩ ngay đến giai đoạn từ 1 đến 3 tuổi , thời kỳ quan trọng nhất của quá trình nhận thức là những năm tháng đầu đời .\""
+        ]
+      },
+      {
+        "id": "author",
+        "word": "author",
+        "exampleEn": "I collect autograph books , and those of you authors in the audience know I hound you for them -- and CDs too , Tracy .",
+        "exampleVi": "Tôi thu thập những cuốn sách viết tay , những cuốn của các bạn- những khán giả biết tôi săn tìm họ vì điều đó- và cả đĩa CD nữa , Tracy .",
+        "issues": [
+          "exampleEn_space_before_punct: \"I collect autograph books , and those of you authors in the audience know I hound you for them -- and CDs too , Tracy .\"",
+          "exampleVi_space_before_punct: \"Tôi thu thập những cuốn sách viết tay , những cuốn của các bạn- những khán giả biết tôi săn tìm họ vì điều đó- và cả đĩa CD nữa , Tracy .\""
+        ]
+      },
+      {
+        "id": "aware",
+        "word": "aware",
+        "exampleEn": "And I made these self-negating choices so reflexively , that I wasn 't even aware that I was making them .",
+        "exampleVi": "và tôi lựa chọn những hành động tự phủ định bản thân mình như thế một một phản xạ tự nhiên , đến nỗi tôi không phát hiện ra mình đang làm như thế .",
+        "issues": [
+          "exampleEn_space_before_punct: \"And I made these self-negating choices so reflexively , that I wasn 't even aware that I was making them .\"",
+          "exampleVi_space_before_punct: \"và tôi lựa chọn những hành động tự phủ định bản thân mình như thế một một phản xạ tự nhiên , đến nỗi tôi không phát hiện ra mình đang làm như thế .\""
+        ]
+      },
+      {
+        "id": "baffle",
+        "word": "baffle",
+        "exampleEn": "But to me , what 's most baffling and most tragic about this is that it misses the whole point of being human .",
+        "exampleVi": "Nhưng đối với tôi , điều khó hiểu nhất và điền đáng buồn nhất trong việc này là chúng ta đã quên đi điều quan trọng nhất về con người .",
+        "issues": [
+          "exampleEn_space_before_punct: \"But to me , what 's most baffling and most tragic about this is that it misses the whole point of being human .\"",
+          "exampleVi_space_before_punct: \"Nhưng đối với tôi , điều khó hiểu nhất và điền đáng buồn nhất trong việc này là chúng ta đã quên đi điều quan trọng nhất về con người .\""
+        ]
+      },
+      {
+        "id": "benefit",
+        "word": "benefit",
+        "exampleEn": "The first place this vaccine was used was in southern Afghanistan , because it 's in places like that where kids are going to benefit the most from technologies like this .",
+        "exampleVi": "nơi đầu tiên mà vắc xin được sử dụng là phía bắc Afghanistan vì ở những nơi như thế thì những em nhỏ mới được hưởng lợi ích nhiều nhất từ những công nghệ như thế này.",
+        "issues": [
+          "exampleEn_space_before_punct: \"The first place this vaccine was used was in southern Afghanistan , because it 's in places like that where kids are going to benefit the most from technologies like this .\""
+        ]
+      },
+      {
+        "id": "benevolent",
+        "word": "benevolent",
+        "exampleEn": "So if you look at most of the major free software projects , they have one single person in charge who everyone agrees is the benevolent dictator .",
+        "exampleVi": "Vì vậy , nếu các bạn biết phần lớn các dự án phần mềm miễn phí , chỉ có một người duy nhất phụ trách mọi người đều đồng ý đó là kẻ độc tài nhân từ .",
+        "issues": [
+          "exampleEn_space_before_punct: \"So if you look at most of the major free software projects , they have one single person in charge who everyone agrees is the benevolent dictator .\"",
+          "exampleVi_space_before_punct: \"Vì vậy , nếu các bạn biết phần lớn các dự án phần mềm miễn phí , chỉ có một người duy nhất phụ trách mọi người đều đồng ý đó là kẻ độc tài nhân từ .\""
+        ]
+      },
+      {
+        "id": "bestow",
+        "word": "bestow",
+        "exampleEn": "Is the gift of songwriting taken away as easily as it seems to have been bestowed ?",
+        "exampleVi": "Chẳng lẽ cảm hứng sáng tác dễ dàng ra đi như khi đến hay sao ?",
+        "issues": [
+          "exampleEn_space_before_punct: \"Is the gift of songwriting taken away as easily as it seems to have been bestowed ?\"",
+          "exampleVi_space_before_punct: \"Chẳng lẽ cảm hứng sáng tác dễ dàng ra đi như khi đến hay sao ?\""
+        ]
+      },
+      {
+        "id": "bond",
+        "word": "bond",
+        "exampleEn": "And speaking of physical connection , you guys know I love the hormone oxytocin , you release oxytocin , you feel bonded to everyone in the room .",
+        "exampleVi": "Và nói về kết nối cơ thể , các bạn biết tôi thích nội tiết tố oxytocin , bạn tiết ra oxytocin , bạn cảm thấy được kết nối với tất cả mọi người trong phòng .",
+        "issues": [
+          "exampleEn_space_before_punct: \"And speaking of physical connection , you guys know I love the hormone oxytocin , you release oxytocin , you feel bonded to everyone in the room .\"",
+          "exampleVi_space_before_punct: \"Và nói về kết nối cơ thể , các bạn biết tôi thích nội tiết tố oxytocin , bạn tiết ra oxytocin , bạn cảm thấy được kết nối với tất cả mọi người trong phòng .\""
+        ]
+      },
+      {
+        "id": "brief",
+        "word": "brief",
+        "exampleEn": "Now we 've shown that a brief activation of these is enough , indeed , to drive learning .",
+        "exampleVi": "Chúng tôi đã chỉ ra rằng một hành động ngắn này thực chất là đủ để kích thích việc học .",
+        "issues": [
+          "exampleEn_space_before_punct: \"Now we 've shown that a brief activation of these is enough , indeed , to drive learning .\"",
+          "exampleVi_space_before_punct: \"Chúng tôi đã chỉ ra rằng một hành động ngắn này thực chất là đủ để kích thích việc học .\""
+        ]
+      },
+      {
+        "id": "champion",
+        "word": "champion",
+        "exampleEn": "Second , in play -- he 's a national champion bridge player .",
+        "exampleVi": "Thứ hai là về chơi bời : ông ta là nhà vô địch quốc gia về trò bridge .",
+        "issues": [
+          "exampleEn_space_before_punct: \"Second , in play -- he 's a national champion bridge player .\"",
+          "exampleVi_space_before_punct: \"Thứ hai là về chơi bời : ông ta là nhà vô địch quốc gia về trò bridge .\""
+        ]
+      },
+      {
+        "id": "chapter",
+        "word": "chapter",
+        "exampleEn": "And each one of the 11 chapters of the IPCC has six to ten subsections .",
+        "exampleVi": "Mỗi một chương trong 11 chương của IPCC có từ 6 đến 10 tiểu mục như thế .",
+        "issues": [
+          "exampleEn_space_before_punct: \"And each one of the 11 chapters of the IPCC has six to ten subsections .\"",
+          "exampleVi_space_before_punct: \"Mỗi một chương trong 11 chương của IPCC có từ 6 đến 10 tiểu mục như thế .\""
+        ]
+      },
+      {
+        "id": "chart",
+        "word": "chart",
+        "exampleEn": "We maintain that , put that together as a project to really chart the universe across all scales .",
+        "exampleVi": "Chúng tôi duy trì nó , lắp ráp chúng lại với nhau như 1 dự án nhằm vẽ biểu đồ vũ trụ ở mọi tỉ lệ xích .",
+        "issues": [
+          "exampleEn_space_before_punct: \"We maintain that , put that together as a project to really chart the universe across all scales .\"",
+          "exampleVi_space_before_punct: \"Chúng tôi duy trì nó , lắp ráp chúng lại với nhau như 1 dự án nhằm vẽ biểu đồ vũ trụ ở mọi tỉ lệ xích .\""
+        ]
+      },
+      {
+        "id": "classical",
+        "word": "classical",
+        "exampleEn": "This has happened in the Netherlands in the 1990s during the classical swine fever outbreak .",
+        "exampleVi": "Điều này đã xảy ra ở Hà Lan năm 1990 trong suốt thời kỳ dịch lợn bùng phát .",
+        "issues": [
+          "exampleEn_space_before_punct: \"This has happened in the Netherlands in the 1990s during the classical swine fever outbreak .\"",
+          "exampleVi_space_before_punct: \"Điều này đã xảy ra ở Hà Lan năm 1990 trong suốt thời kỳ dịch lợn bùng phát .\""
+        ]
+      },
+      {
+        "id": "clientele",
+        "word": "clientele",
+        "exampleEn": "The clientele behavior was very much the same too .",
+        "exampleVi": "Hành xử của người nghe cũng khá giống .",
+        "issues": [
+          "exampleEn_space_before_punct: \"The clientele behavior was very much the same too .\"",
+          "exampleVi_space_before_punct: \"Hành xử của người nghe cũng khá giống .\""
+        ]
+      },
+      {
+        "id": "code",
+        "word": "code",
+        "exampleEn": "And what narrative , what history , what identity , what moral code are we imparting to our young ?",
+        "exampleVi": "Và chuyện tường thuật nào , lịch sử nào , bản sắc nào , qui tắc đạo đức nào mà chúng ta đang truyền đạt lại cho thế hệ trẻ của chúng ta ?",
+        "issues": [
+          "exampleEn_space_before_punct: \"And what narrative , what history , what identity , what moral code are we imparting to our young ?\"",
+          "exampleVi_space_before_punct: \"Và chuyện tường thuật nào , lịch sử nào , bản sắc nào , qui tắc đạo đức nào mà chúng ta đang truyền đạt lại cho thế hệ trẻ của chúng ta ?\""
+        ]
+      },
+      {
+        "id": "cohesion",
+        "word": "cohesion",
+        "exampleEn": "In fact , the dominant female is extremely important for the cohesion of the group .",
+        "exampleVi": "Thực chất , con cái đầu đàn là vô cùng quan trọng cho sự gắn kết của cả đàn .",
+        "issues": [
+          "exampleEn_space_before_punct: \"In fact , the dominant female is extremely important for the cohesion of the group .\"",
+          "exampleVi_space_before_punct: \"Thực chất , con cái đầu đàn là vô cùng quan trọng cho sự gắn kết của cả đàn .\""
+        ]
+      }
+    ],
+    "meaningStubCount": 1898,
+    "meaningStubSamples30": [
+      {
+        "id": "deviant",
+        "word": "deviant",
+        "meaning": "Lệch chuẩn, lệch khỏi quy tắc/tiêu chuẩn xã hội thông thường",
+        "collocations": [
+          "deviant actions",
+          "social deviance",
+          "deviant behavior"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"deviant actions\"",
+          "missing_vi_gloss: \"social deviance\"",
+          "missing_vi_gloss: \"deviant behavior\""
+        ]
+      },
+      {
+        "id": "delegate",
+        "word": "delegate",
+        "meaning": "Giao quyền, ủy thác công việc/trách nhiệm cho ai",
+        "collocations": [
+          "delegate authority",
+          "delegate the task to his assistant",
+          "delegate responsibilities"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"delegate authority\"",
+          "missing_vi_gloss: \"delegate the task to his assistant\"",
+          "missing_vi_gloss: \"delegate responsibilities\""
+        ]
+      },
+      {
+        "id": "tolerate",
+        "word": "tolerate",
+        "meaning": "Bao dung, dung thứ, chấp nhận chịu đựng điều gì",
+        "collocations": [
+          "tolerate misconduct",
+          "tolerate noise",
+          "zero tolerance"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"tolerate misconduct\"",
+          "missing_vi_gloss: \"tolerate noise\"",
+          "missing_vi_gloss: \"zero tolerance\""
+        ]
+      },
+      {
+        "id": "portable",
+        "word": "portable",
+        "meaning": "Cầm tay được, xách tay, dễ dàng mang theo di động",
+        "collocations": [
+          "portable charger",
+          "portable speaker",
+          "portable device"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"portable charger\"",
+          "missing_vi_gloss: \"portable speaker\"",
+          "missing_vi_gloss: \"portable device\""
+        ]
+      },
+      {
+        "id": "apparently",
+        "word": "apparently",
+        "meaning": "Dường như, hình như, theo như nghe nói / bề ngoài có vẻ",
+        "collocations": [
+          "apparently true",
+          "apparently not",
+          "it is apparently..."
+        ],
+        "issues": [
+          "missing_vi_gloss: \"apparently true\"",
+          "missing_vi_gloss: \"apparently not\"",
+          "missing_vi_gloss: \"it is apparently...\""
+        ]
+      },
+      {
+        "id": "crispy",
+        "word": "crispy",
+        "meaning": "Giòn rụm (chuyên dùng miêu tả đồ ăn)",
+        "collocations": [
+          "crispy chicken",
+          "crispy skin",
+          "crispy texture"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"crispy chicken\"",
+          "missing_vi_gloss: \"crispy skin\"",
+          "missing_vi_gloss: \"crispy texture\""
+        ]
+      },
+      {
+        "id": "flavourful",
+        "word": "flavourful",
+        "meaning": "Đậm đà, tràn ngập hương vị thơm ngon",
+        "collocations": [
+          "flavourful broth",
+          "rich and flavourful",
+          "flavourful sauce"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"flavourful broth\"",
+          "missing_vi_gloss: \"rich and flavourful\"",
+          "missing_vi_gloss: \"flavourful sauce\""
+        ]
+      },
+      {
+        "id": "inability",
+        "word": "inability",
+        "meaning": "Sự bất lực, không có khả năng, thiếu quyền lực/phương tiện để làm gì",
+        "collocations": [
+          "inability to focus",
+          "inability to sleep",
+          "inability to adapt"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"inability to focus\"",
+          "missing_vi_gloss: \"inability to sleep\"",
+          "missing_vi_gloss: \"inability to adapt\""
+        ]
+      },
+      {
+        "id": "circadian",
+        "word": "circadian",
+        "meaning": "Thuộc về chu kỳ sinh học 24 giờ (giấc ngủ, cơ thể)",
+        "collocations": [
+          "circadian rhythm (nhịp sinh học)",
+          "circadian preference",
+          "circadian disruption"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"circadian preference\"",
+          "missing_vi_gloss: \"circadian disruption\""
+        ]
+      },
+      {
+        "id": "shortcut-to",
+        "word": "shortcut to",
+        "meaning": "Đường tắt dẫn đến điều gì / lối đi tắt",
+        "collocations": [
+          "no shortcut to success",
+          "shortcut to mastering a language"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"no shortcut to success\"",
+          "missing_vi_gloss: \"shortcut to mastering a language\""
+        ]
+      },
+      {
+        "id": "speechless",
+        "word": "speechless",
+        "meaning": "Lặng người, không thốt nên lời (vì kinh ngạc, sốc hoặc xúc động)",
+        "collocations": [
+          "leave me speechless",
+          "utterly speechless",
+          "stand speechless"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"leave me speechless\"",
+          "missing_vi_gloss: \"utterly speechless\"",
+          "missing_vi_gloss: \"stand speechless\""
+        ]
+      },
+      {
+        "id": "nurture",
+        "word": "nurture",
+        "meaning": "Bồi dưỡng, nuôi dưỡng (con cái, cây cối, ý tưởng, tài năng, trí tuệ, tham vọng)",
+        "collocations": [
+          "nurture talent/skill",
+          "nurture a dream/ambition",
+          "nurture creativity"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"nurture talent/skill\"",
+          "missing_vi_gloss: \"nurture a dream/ambition\"",
+          "missing_vi_gloss: \"nurture creativity\""
+        ]
+      },
+      {
+        "id": "proficiency",
+        "word": "proficiency",
+        "meaning": "Khả năng thành thạo, trình độ năng lực cao",
+        "collocations": [
+          "language proficiency",
+          "technical proficiency",
+          "demonstrate proficiency in"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"language proficiency\"",
+          "missing_vi_gloss: \"technical proficiency\"",
+          "missing_vi_gloss: \"demonstrate proficiency in\""
+        ]
+      },
+      {
+        "id": "skilled-tradespeople",
+        "word": "skilled tradespeople",
+        "meaning": "Những người thợ lành nghề (thợ điện, thợ mộc, thợ sửa ống nước, v.v.)",
+        "collocations": [
+          "shortage of skilled tradespeople",
+          "demand for skilled tradespeople"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"shortage of skilled tradespeople\"",
+          "missing_vi_gloss: \"demand for skilled tradespeople\""
+        ]
+      },
+      {
+        "id": "charge",
+        "word": "charge",
+        "meaning": "Thu tiền, tính phí; nạp sạc pin; giao phó trách nhiệm",
+        "collocations": [
+          "free of charge",
+          "service charge",
+          "charge lower tuition fees"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"free of charge\"",
+          "missing_vi_gloss: \"service charge\"",
+          "missing_vi_gloss: \"charge lower tuition fees\""
+        ]
+      },
+      {
+        "id": "adapt-and-thrive",
+        "word": "adapt and thrive",
+        "meaning": "Thích nghi và phát triển mạnh mẽ vượt bậc",
+        "collocations": [
+          "adapt and thrive in the modern economy",
+          "long-term adapt and thrive in business (Thích nghi và phát triển mạnh mẽ vượt bậc dài hạn trong lĩnh vực business)"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"adapt and thrive in the modern economy\""
+        ]
+      },
+      {
+        "id": "archaic",
+        "word": "archaic",
+        "meaning": "Cổ xưa, lỗi thời = extremely old-fashioned",
+        "collocations": [
+          "archaic ideas (Cổ xưa)",
+          "archaic laws (Cổ xưa)",
+          "archaic system (Cổ xưa)"
+        ],
+        "issues": [
+          "gloss_equals_headword_meaning: \"archaic ideas (Cổ xưa)\" (meaning=\"Cổ xưa, lỗi thời = extremely old-fashioned\")",
+          "gloss_equals_headword_meaning: \"archaic laws (Cổ xưa)\" (meaning=\"Cổ xưa, lỗi thời = extremely old-fashioned\")",
+          "gloss_equals_headword_meaning: \"archaic system (Cổ xưa)\" (meaning=\"Cổ xưa, lỗi thời = extremely old-fashioned\")"
+        ]
+      },
+      {
+        "id": "acquire",
+        "word": "acquire",
+        "meaning": "Đạt được, thu nạp được (kiến thức/kỹ năng qua nỗ lực); mua lại/sáp nhập (công ty, đất đai)",
+        "collocations": [
+          "acquire knowledge/skills (Tiếp thu tri thức)",
+          "acquire land (Tiếp thu tri thức)",
+          "mergers and acquisitions (M&A)"
+        ],
+        "issues": [
+          "single_word_gloss: \"mergers and acquisitions (M&A)\""
+        ]
+      },
+      {
+        "id": "impoverished",
+        "word": "impoverished",
+        "meaning": "Siêu nghèo khó, khốn cùng = very poor",
+        "collocations": [
+          "impoverished area",
+          "impoverished community",
+          "impoverished family"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"impoverished area\"",
+          "missing_vi_gloss: \"impoverished community\"",
+          "missing_vi_gloss: \"impoverished family\""
+        ]
+      },
+      {
+        "id": "clarify",
+        "word": "clarify",
+        "meaning": "Làm rõ, gỡ rối thông tin đã có sẵn nhưng bị mơ hồ, khó hiểu",
+        "collocations": [
+          "clarify the situation (Làm sáng tỏ)",
+          "clarify this point (Làm sáng tỏ)",
+          "seek clarification"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"seek clarification\""
+        ]
+      },
+      {
+        "id": "obsolete",
+        "word": "obsolete",
+        "meaning": "Lỗi thời, cổ hủ, không còn sử dụng vì đã bị thay thế bởi cái mới tốt hơn",
+        "collocations": [
+          "technologically obsolete",
+          "planned obsolescence",
+          "obsolete machinery"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"technologically obsolete\"",
+          "missing_vi_gloss: \"planned obsolescence\"",
+          "missing_vi_gloss: \"obsolete machinery\""
+        ]
+      },
+      {
+        "id": "accountability",
+        "word": "accountability",
+        "meaning": "Trách nhiệm giải trình (phải giải thích và chịu trách nhiệm khi được hỏi)",
+        "collocations": [
+          "corporate accountability (Trách nhiệm giải trình minh bạch trước công chúng)",
+          "ensure accountability (Trách nhiệm giải trình minh bạch trước công chúng)",
+          "hold someone accountable"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"hold someone accountable\""
+        ]
+      },
+      {
+        "id": "equivalent-to",
+        "word": "equivalent to",
+        "meaning": "Tương đương với cái gì (về giá trị, ý nghĩa, số lượng)",
+        "collocations": [
+          "be equivalent to",
+          "the equivalent in cash",
+          "rough equivalent"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"be equivalent to\"",
+          "missing_vi_gloss: \"the equivalent in cash\"",
+          "missing_vi_gloss: \"rough equivalent\""
+        ]
+      },
+      {
+        "id": "undeniable",
+        "word": "undeniable",
+        "meaning": "Không thể phủ nhận, hiển nhiên đúng",
+        "collocations": [
+          "undeniable fact",
+          "undeniable truth",
+          "undeniable benefit"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"undeniable fact\"",
+          "missing_vi_gloss: \"undeniable truth\"",
+          "missing_vi_gloss: \"undeniable benefit\""
+        ]
+      },
+      {
+        "id": "widespread-adoption",
+        "word": "widespread adoption",
+        "meaning": "Sự tiếp nhận / áp dụng rộng rãi (công nghệ, chính sách, thói quen)",
+        "collocations": [
+          "gain/achieve widespread adoption",
+          "widespread adoption of electric vehicles"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"gain/achieve widespread adoption\"",
+          "missing_vi_gloss: \"widespread adoption of electric vehicles\""
+        ]
+      },
+      {
+        "id": "feasible",
+        "word": "feasible",
+        "meaning": "Khả thi (nhấn mạnh về CÔNG CỤ: đủ tiền, đủ nguồn lực/sức lực để làm)",
+        "collocations": [
+          "technically feasible",
+          "economically feasible",
+          "feasible within the current budget"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"technically feasible\"",
+          "missing_vi_gloss: \"economically feasible\"",
+          "missing_vi_gloss: \"feasible within the current budget\""
+        ]
+      },
+      {
+        "id": "vanish",
+        "word": "vanish",
+        "meaning": "Biến mất hoàn toàn, tan biến",
+        "collocations": [
+          "entirely vanish",
+          "vanish without a trace",
+          "vanish into thin air"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"entirely vanish\"",
+          "missing_vi_gloss: \"vanish without a trace\"",
+          "missing_vi_gloss: \"vanish into thin air\""
+        ]
+      },
+      {
+        "id": "unparalleled",
+        "word": "unparalleled",
+        "meaning": "Vô song, không gì sánh bằng (nhấn mạnh không có cái nào khác bằng)",
+        "collocations": [
+          "unparalleled convenience",
+          "unparalleled luxury",
+          "unparalleled impact on"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"unparalleled convenience\"",
+          "missing_vi_gloss: \"unparalleled luxury\"",
+          "missing_vi_gloss: \"unparalleled impact on\""
+        ]
+      },
+      {
+        "id": "minimize",
+        "word": "minimize",
+        "meaning": "Giảm thiểu đến mức tối thiểu, thu nhỏ lại hết mức",
+        "collocations": [
+          "minimize risks",
+          "minimize costs",
+          "minimize structural reforms (Giảm thiểu đến mức tối thiểu các cải cách cấu trúc)"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"minimize risks\"",
+          "missing_vi_gloss: \"minimize costs\""
+        ]
+      },
+      {
+        "id": "tactile-experience",
+        "word": "tactile experience",
+        "meaning": "Trải nghiệm xúc giác (cảm giác chạm vào, cầm nắm thực tế bằng tay)",
+        "collocations": [
+          "offer a tactile experience",
+          "rich tactile feedback"
+        ],
+        "issues": [
+          "missing_vi_gloss: \"offer a tactile experience\"",
+          "missing_vi_gloss: \"rich tactile feedback\""
+        ]
+      }
+    ]
+  },
+  "validatorSummary": {
+    "totalRecords": 5000,
+    "totalFailingRecords": 4651,
+    "failRatePercent": "93.02%",
+    "byErrorCode": {
+      "EX5_COMBINATORIC_SCRIPT_TEMPLATE": {
+        "count": 3508,
+        "rate": "70.16%"
+      },
+      "MEANING_STUB": {
+        "count": 1898,
+        "rate": "37.96%"
+      },
+      "CO2_MISSING_VI_TRANSLATION": {
+        "count": 1824,
+        "rate": "36.48%"
+      },
+      "POS_SLOT": {
+        "count": 721,
+        "rate": "14.42%"
+      },
+      "SPACE_PUNCT": {
+        "count": 316,
+        "rate": "6.32%"
+      },
+      "EX2_PUNCT_OR_CASE": {
+        "count": 314,
+        "rate": "6.28%"
+      },
+      "CO3_GENERIC_TEMPLATE_FRAME": {
+        "count": 272,
+        "rate": "5.44%"
+      },
+      "NGHIA_POS": {
+        "count": 264,
+        "rate": "5.28%"
+      },
+      "CO1_MISSING_HEADWORD": {
+        "count": 236,
+        "rate": "4.72%"
+      },
+      "EX2_LENGTH_OUT_OF_RANGE": {
+        "count": 167,
+        "rate": "3.34%"
+      },
+      "VI_VO_NGHIA": {
+        "count": 70,
+        "rate": "1.40%"
+      },
+      "EX1_MISSING_HEADWORD": {
+        "count": 53,
+        "rate": "1.06%"
+      },
+      "EX3_BAD_VI": {
+        "count": 46,
+        "rate": "0.92%"
+      },
+      "CO2_SINGLE_WORD_GLOSS": {
+        "count": 14,
+        "rate": "0.28%"
+      }
+    }
+  },
+  "target15Comparison": [
+    {
+      "word": "aristocracy",
+      "id": "aristocracy",
+      "pos": "noun",
+      "meaning": "tầng lớp quý tộc; chế độ quý tộc; nước do tầng lớp quý tộc thống trị; chính phủ của tầng lớp quý tộc thống trị",
+      "preSanPos": "noun",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": []
+      },
+      "afterPhase6": {
+        "exampleEn": "Civil planners decisively resolved the danger of aristocracy in workshops to prevent market manipulation.",
+        "exampleVi": "Các nhà quy hoạch dân dụng đã giải quyết dứt khoát sự nguy hiểm của tầng lớp quý tộc tại phân xưởng nhằm ngăn chặn hành vi thao túng thị trường.",
+        "collocations": [
+          "danger of aristocracy (sự nguy hiểm của tầng lớp quý tộc)",
+          "benefit of aristocracy (lợi ích của tầng lớp quý tộc)",
+          "value of aristocracy (giá trị của tầng lớp quý tộc)"
+        ]
+      },
+      "exSource": "(b) Sinh tự động bằng script ghép bảng trong phase6-backfill-and-finalize-5000.mjs",
+      "collSource": "(b) Ghép khung tự động / bổ sung từ NOUN/VERB/ADJ/ADV_COLL_FRAMES trong phase6-backfill-and-finalize-5000.mjs",
+      "validatorErrors": [
+        "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+        "CO3_GENERIC_TEMPLATE_FRAME"
+      ]
+    },
+    {
+      "word": "addle",
+      "id": "modern_lex_1159",
+      "pos": "adj",
+      "topic": "High-Frequency Idioms & Phrasal Verbs",
+      "meaning": "Lẫn, quẫn, rối trí",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": []
+      },
+      "afterPhase6": {
+        "exampleEn": "Heritage conservators stayed thoroughly addle in emergencies following parliamentary debates.",
+        "exampleVi": "Các chuyên gia bảo tồn di sản vẫn hoàn toàn lẫn trong tình huống khẩn sau các cuộc tranh luận tại nghị viện.",
+        "collocations": [
+          "to addle one's brain (head) (làm rối óc, làm quẫn trí)",
+          "hot weather addles eggs (trời nóng làm trứng bị hỏng)"
+        ]
+      },
+      "exSource": "(b) Sinh tự động bằng script ghép bảng trong phase6-backfill-and-finalize-5000.mjs",
+      "collSource": "(b) Ghép khung tự động / bổ sung từ NOUN/VERB/ADJ/ADV_COLL_FRAMES trong phase6-backfill-and-finalize-5000.mjs",
+      "validatorErrors": [
+        "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+        "POS_SLOT"
+      ]
+    },
+    {
+      "word": "deliberation",
+      "id": "modern_lex_1331",
+      "pos": "noun",
+      "topic": "Digital, AI & Creator Economy",
+      "meaning": "Sự suy nghĩ cân nhắc kỹ, sự suy tính thiệt hơn; sự thận trọng",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": []
+      },
+      "afterPhase6": {
+        "exampleEn": "Gallery directors carefully documented the deliberation at sea to resolve technical bottlenecks.",
+        "exampleVi": "Các giám đốc phòng trưng bày đã ghi chép cẩn thận về hành động thận trọng trên biển để giải quyết các điểm nghẽn kỹ thuật.",
+        "collocations": [
+          "to act with deliberation (hành động thận trọng)",
+          "to speak with deliberation (nói thong thả)"
+        ]
+      },
+      "exSource": "(b) Sinh tự động bằng script ghép bảng trong phase6-backfill-and-finalize-5000.mjs",
+      "collSource": "(b) Ghép khung tự động / bổ sung từ NOUN/VERB/ADJ/ADV_COLL_FRAMES trong phase6-backfill-and-finalize-5000.mjs",
+      "validatorErrors": [
+        "EX5_COMBINATORIC_SCRIPT_TEMPLATE"
+      ]
+    },
+    {
+      "word": "compliance",
+      "id": "compliance",
+      "pos": "noun",
+      "meaning": "sự bằng lòng, sự ưng thuận, sự chiều theo, sự làm đúng theo (một yêu cầu, một lệnh...); sự phục tùng đê tiện, sự khúm núm",
+      "preSanPos": "noun",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": []
+      },
+      "afterPhase6": {
+        "exampleEn": "It was done in compliance with your wish.",
+        "exampleVi": "việc đó đã làm đúng theo ý muốn của anh.",
+        "collocations": [
+          "weak compliance (sự bằng lòng yếu ớt)",
+          "low compliance (sự bằng lòng ở mức thấp)",
+          "rising compliance (sự bằng lòng đang gia tăng)"
+        ]
+      },
+      "exSource": "(a) Khôi phục từ backup/pre-apply-vocabDatabase-4984.json (bị Gate 3b lọc trước đó)",
+      "collSource": "(b) Ghép khung tự động / bổ sung từ NOUN/VERB/ADJ/ADV_COLL_FRAMES trong phase6-backfill-and-finalize-5000.mjs",
+      "validatorErrors": [
+        "CO3_GENERIC_TEMPLATE_FRAME"
+      ]
+    },
+    {
+      "word": "constant",
+      "id": "constant",
+      "pos": "adj",
+      "meaning": "bền lòng, kiên trì; kiên định, trung kiên; trung thành, chung thuỷ",
+      "preSanPos": "adj",
+      "beforePhase6_Phase3": {
+        "exampleEn": "Now , most of us work in open plan offices , without walls , where we are subject to the constant noise and gaze of our coworkers .",
+        "exampleVi": "Hầu hết chúng ta làm việc trong những văn phòng mở , không có những bức tường , nơi mà chúng ta luôn phải nghe những tiếng ồn và chịu sự dòm ngó của đồng nghiệp .",
+        "collocations": [
+          "constant rain (Liên tục)",
+          "constant chatter (Liên tục)",
+          "require constant algorithmic recalibration (đòi hỏi sự hiệu chỉnh thuật toán liên tục)",
+          "constant noise (Liên tục)"
+        ]
+      },
+      "afterPhase6": {
+        "exampleEn": "Now , most of us work in open plan offices , without walls , where we are subject to the constant noise and gaze of our coworkers .",
+        "exampleVi": "Hầu hết chúng ta làm việc trong những văn phòng mở , không có những bức tường , nơi mà chúng ta luôn phải nghe những tiếng ồn và chịu sự dòm ngó của đồng nghiệp .",
+        "collocations": [
+          "constant rain (Liên tục)",
+          "constant chatter (Liên tục)",
+          "require constant algorithmic recalibration (đòi hỏi sự hiệu chỉnh thuật toán liên tục)"
+        ]
+      },
+      "exSource": "(a) Giữ nguyên từ mốc sau Phase 3 (nguồn gốc: pre_sanitization_backup / ev_dict)",
+      "collSource": "(b) Ghép khung tự động / bổ sung từ NOUN/VERB/ADJ/ADV_COLL_FRAMES trong phase6-backfill-and-finalize-5000.mjs",
+      "validatorErrors": [
+        "EX2_PUNCT_OR_CASE",
+        "CO3_GENERIC_TEMPLATE_FRAME",
+        "SPACE_PUNCT"
+      ]
+    },
+    {
+      "word": "omen",
+      "id": "omen",
+      "pos": "verb",
+      "meaning": "điềm; báo hiệu, chỉ điểm, là điểm",
+      "preSanPos": "verb",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": [
+          "a bad omen"
+        ]
+      },
+      "afterPhase6": {
+        "exampleEn": "Airline captains preferred to omen pending cases after lengthy negotiations.",
+        "exampleVi": "Các cơ trưởng hàng không đã ưu tiên điềm đối với các hồ sơ tồn đọng sau những cuộc đàm phán kéo dài.",
+        "collocations": [
+          "a bad omen",
+          "opt to omen successfully (chọn cách điềm một cách thành công)",
+          "begin to omen efficiently (bắt đầu điềm một cách hiệu quả)"
+        ]
+      },
+      "exSource": "(b) Sinh tự động bằng script ghép bảng trong phase6-backfill-and-finalize-5000.mjs",
+      "collSource": "(b) Ghép khung tự động / bổ sung từ NOUN/VERB/ADJ/ADV_COLL_FRAMES trong phase6-backfill-and-finalize-5000.mjs",
+      "validatorErrors": [
+        "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+        "CO2_MISSING_VI_TRANSLATION",
+        "POS_SLOT",
+        "NGHIA_POS",
+        "VI_VO_NGHIA",
+        "MEANING_STUB"
+      ]
+    },
+    {
+      "word": "attentive",
+      "id": "attentive",
+      "pos": "adj",
+      "meaning": "chăm chú; chú ý, lưu tâm",
+      "preSanPos": "adj",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": []
+      },
+      "afterPhase6": {
+        "exampleEn": "Good medical practitioners remain deeply attentive to subtle changes in a patient's physical symptoms.",
+        "exampleVi": "Những y bác sĩ giỏi luôn hết sức lưu tâm và chú ý đến những thay đổi nhỏ nhất trong triệu chứng thể chất của bệnh nhân.",
+        "collocations": [
+          "attentive audience (khán giả chăm chú lắng nghe)",
+          "attentive to customer needs (chu đáo với nhu cầu khách hàng)"
+        ]
+      },
+      "exSource": "UNKNOWN",
+      "collSource": "(b) Ghép khung tự động / bổ sung từ NOUN/VERB/ADJ/ADV_COLL_FRAMES trong phase6-backfill-and-finalize-5000.mjs",
+      "validatorErrors": []
+    },
+    {
+      "word": "amid",
+      "id": "amid",
+      "pos": "prep",
+      "meaning": "ở giữa, giữa lúc, trong bối cảnh",
+      "preSanPos": "noun",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": []
+      },
+      "afterPhase6": {
+        "exampleEn": "The central bank announced an emergency liquidity package amid growing fears of a credit crunch.",
+        "exampleVi": "Ngân hàng trung ương đã công bố gói thanh khoản khẩn cấp giữa bối cảnh lo ngại ngày càng tăng về cuộc khủng hoảng tín dụng.",
+        "collocations": [
+          "amid growing economic uncertainty",
+          "amid fierce public debate",
+          "amid mounting pressure"
+        ]
+      },
+      "exSource": "UNKNOWN",
+      "collSource": "(b) Ghép khung tự động / bổ sung từ NOUN/VERB/ADJ/ADV_COLL_FRAMES trong phase6-backfill-and-finalize-5000.mjs",
+      "validatorErrors": [
+        "CO2_MISSING_VI_TRANSLATION",
+        "MEANING_STUB"
+      ]
+    },
+    {
+      "word": "light",
+      "id": "light",
+      "pos": "adv",
+      "meaning": "ánh sáng, ánh sáng mặt trời, ánh sáng ban ngày; nguồn ánh sáng, đèn đuốc",
+      "preSanPos": "adv",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": [
+          "to see the light",
+          "to bring to light",
+          "to come to light"
+        ]
+      },
+      "afterPhase6": {
+        "exampleEn": "Labor mediators operated the machinery light during trials under safety mandates.",
+        "exampleVi": "Các hòa giải viên lao động đã vận hành máy móc một cách ánh sáng qua đợt thử nghiệm theo các quy định bắt buộc về an toàn.",
+        "collocations": [
+          "to see the light",
+          "to bring to light",
+          "to come to light"
+        ]
+      },
+      "exSource": "(b) Sinh tự động bằng script ghép bảng trong phase6-backfill-and-finalize-5000.mjs",
+      "collSource": "(a) Giữ nguyên từ mốc sau Phase 3",
+      "validatorErrors": [
+        "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+        "CO2_MISSING_VI_TRANSLATION",
+        "POS_SLOT",
+        "NGHIA_POS",
+        "VI_VO_NGHIA",
+        "MEANING_STUB"
+      ]
+    },
+    {
+      "word": "lame",
+      "id": "lame",
+      "pos": "noun",
+      "meaning": "què, khập khiễng; không chỉnh, không thoả đáng; què quặt không ra đâu vào đâu",
+      "preSanPos": "noun",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": [
+          "a lame argument",
+          "lame verses",
+          "a lame excuse"
+        ]
+      },
+      "afterPhase6": {
+        "exampleEn": "Beyond provincial capitals, weather forecasters carefully documented the lame argument for planners to enhance digital resilience.",
+        "exampleVi": "Bên ngoài các thủ phủ cấp tỉnh, các chuyên viên dự báo thời tiết đã ghi chép cẩn thận về què với nhà quy hoạch để nâng cao khả năng chống chịu số.",
+        "collocations": [
+          "a lame argument",
+          "lame verses",
+          "a lame excuse"
+        ]
+      },
+      "exSource": "(b) Sinh tự động bằng script ghép bảng trong phase6-backfill-and-finalize-5000.mjs",
+      "collSource": "(a) Giữ nguyên từ mốc sau Phase 3",
+      "validatorErrors": [
+        "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+        "CO2_MISSING_VI_TRANSLATION",
+        "MEANING_STUB"
+      ]
+    },
+    {
+      "word": "blame",
+      "id": "blame",
+      "pos": "noun",
+      "meaning": "sự khiển trách; lời trách mắng; lỗi; trách nhiệm",
+      "preSanPos": "noun",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": [
+          "to deserve blame",
+          "to bear the blame"
+        ]
+      },
+      "afterPhase6": {
+        "exampleEn": "Where does the blame lie for this failure?",
+        "exampleVi": "ai chịu trách nhiệm về sự thất bại này?, trách nhiệm về sự thất bại này là ở đâu?.",
+        "collocations": [
+          "to deserve blame",
+          "to bear the blame"
+        ]
+      },
+      "exSource": "(a) Khôi phục từ backup/pre-apply-vocabDatabase-4984.json (bị Gate 3b lọc trước đó)",
+      "collSource": "(a) Giữ nguyên từ mốc sau Phase 3",
+      "validatorErrors": [
+        "CO2_MISSING_VI_TRANSLATION",
+        "MEANING_STUB"
+      ]
+    },
+    {
+      "word": "flame",
+      "id": "flame",
+      "pos": "verb",
+      "meaning": "ngọn lửa; ánh hồng",
+      "preSanPos": "verb",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": [
+          "to burst into flames",
+          "the flames of sunset"
+        ]
+      },
+      "afterPhase6": {
+        "exampleEn": "Software architects opted to flame key procedures to secure external funding.",
+        "exampleVi": "Các kiến trúc sư phần mềm đã chọn phương án ngọn lửa đối với các quy trình chính để đảm bảo nguồn vốn tài trợ bên ngoài.",
+        "collocations": [
+          "to burst into flames",
+          "the flames of sunset",
+          "to be in flames"
+        ]
+      },
+      "exSource": "(b) Sinh tự động bằng script ghép bảng trong phase6-backfill-and-finalize-5000.mjs",
+      "collSource": "(b) Ghép khung tự động / bổ sung từ NOUN/VERB/ADJ/ADV_COLL_FRAMES trong phase6-backfill-and-finalize-5000.mjs",
+      "validatorErrors": [
+        "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+        "CO2_MISSING_VI_TRANSLATION",
+        "POS_SLOT",
+        "NGHIA_POS",
+        "MEANING_STUB"
+      ]
+    },
+    {
+      "word": "flicker",
+      "id": "flicker",
+      "pos": "verb",
+      "meaning": "ánh sáng lung linh, ánh lửa bập bùng; sự rung rinh",
+      "preSanPos": "verb",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": [
+          "a flicker of fear",
+          "candle flickers",
+          "flickering flame"
+        ]
+      },
+      "afterPhase6": {
+        "exampleEn": "Factory supervisors promised to flicker legal statutes to upgrade laboratory instruments.",
+        "exampleVi": "Các giám sát viên nhà máy đã cam kết ánh sáng lung linh đối với các văn bản luật để nâng cấp các thiết bị phòng thí nghiệm.",
+        "collocations": [
+          "a flicker of fear",
+          "candle flickers",
+          "flickering flame"
+        ]
+      },
+      "exSource": "(b) Sinh tự động bằng script ghép bảng trong phase6-backfill-and-finalize-5000.mjs",
+      "collSource": "(a) Giữ nguyên từ mốc sau Phase 3",
+      "validatorErrors": [
+        "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+        "CO2_MISSING_VI_TRANSLATION",
+        "POS_SLOT",
+        "NGHIA_POS",
+        "MEANING_STUB"
+      ]
+    },
+    {
+      "word": "concurrence",
+      "id": "modern_lex_1292",
+      "pos": "noun",
+      "topic": "High-Frequency Idioms & Phrasal Verbs",
+      "meaning": "Sự trùng nhau, sự xảy ra đồng thời",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": []
+      },
+      "afterPhase6": {
+        "exampleEn": "Public defenders carefully documented the concurrence of ideas by comparison inside textile workshops.",
+        "exampleVi": "Các luật sư bào chữa công đã ghi chép cẩn thận về sự nhất trí về tư tưởng khi đối chiếu bên trong các xưởng dệt may.",
+        "collocations": [
+          "concurrence of ideas (sự nhất trí về tư tưởng)",
+          "supervise steady concurrence (giám sát sự trùng nhau ổn định)",
+          "monitor strict concurrence (giám sát sự trùng nhau nghiêm ngặt)"
+        ]
+      },
+      "exSource": "(b) Sinh tự động bằng script ghép bảng trong phase6-backfill-and-finalize-5000.mjs",
+      "collSource": "(b) Ghép khung tự động / bổ sung từ NOUN/VERB/ADJ/ADV_COLL_FRAMES trong phase6-backfill-and-finalize-5000.mjs",
+      "validatorErrors": [
+        "EX5_COMBINATORIC_SCRIPT_TEMPLATE"
+      ]
+    },
+    {
+      "word": "employee",
+      "id": "employee",
+      "pos": "noun",
+      "meaning": "người làm, người làm công",
+      "preSanPos": "noun",
+      "beforePhase6_Phase3": {
+        "exampleEn": "",
+        "exampleVi": "",
+        "collocations": []
+      },
+      "afterPhase6": {
+        "exampleEn": "Classical pianists independently verified the improve widespread employee for residents throughout winter months.",
+        "exampleVi": "Các nghệ sĩ dương cầm cổ điển đã kiểm chứng độc lập cải thiện người làm rộng rãi đối với cư dân trong suốt những tháng mùa đông.",
+        "collocations": [
+          "improve widespread employee (cải thiện người làm rộng rãi)",
+          "detect widespread employee (phát hiện sớm người làm rộng rãi)",
+          "record chronic employee (ghi nhận người làm kéo dài)"
+        ]
+      },
+      "exSource": "(b) Sinh tự động bằng script ghép bảng trong phase6-backfill-and-finalize-5000.mjs",
+      "collSource": "(b) Ghép khung tự động / bổ sung từ NOUN/VERB/ADJ/ADV_COLL_FRAMES trong phase6-backfill-and-finalize-5000.mjs",
+      "validatorErrors": [
+        "EX5_COMBINATORIC_SCRIPT_TEMPLATE"
+      ]
+    }
+  ],
+  "r2RollbackPlanStats": {
+    "baseRecordCount": 4984,
+    "pendingNewWordsMovedOut": 16,
+    "examplesKeptFromPhase6Recovery": 209,
+    "examplesRevertedFromPhase6Script": 4033,
+    "collocationsKeptAtPhase3": 1025,
+    "collocationsRevertedFromPhase6Script": 3959,
+    "postRollbackNonEmptyExamples": 977,
+    "postRollbackEmptyExamples": 4007,
+    "postRollbackNonEmptyCollocations": 2193,
+    "postRollbackEmptyCollocations": 2791,
+    "keptSamples30": [
+      {
+        "id": "acclaim",
+        "word": "acclaim",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "She gained international acclaim for her ground-breaking research.",
+        "phase6Val": "She gained international acclaim for her ground-breaking research.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "incorporate",
+        "word": "incorporate",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "The company decided to incorporate advanced AI features into the app.",
+        "phase6Val": "The company decided to incorporate advanced AI features into the app.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "compelling",
+        "word": "compelling",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "The scientist presented compelling evidence that human activity accelerates climate change.",
+        "phase6Val": "The scientist presented compelling evidence that human activity accelerates climate change.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "criteria",
+        "word": "criteria",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "What are the main criteria for selecting the scholarship winner?",
+        "phase6Val": "What are the main criteria for selecting the scholarship winner?",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "eliminate",
+        "word": "eliminate",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Digital documentation helps eliminate the need for massive paper storage.",
+        "phase6Val": "Digital documentation helps eliminate the need for massive paper storage.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "mitigate",
+        "word": "mitigate",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Planting more trees along city streets is a simple way to mitigate the summer heat.",
+        "phase6Val": "Planting more trees along city streets is a simple way to mitigate the summer heat.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "accommodate",
+        "word": "accommodate",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "The conference venue was carefully chosen because it can comfortably accommodate 500 delegates.",
+        "phase6Val": "The conference venue was carefully chosen because it can comfortably accommodate 500 delegates.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "specify",
+        "word": "specify",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Please specify the exact delivery address and preferred time slot when placing your order.",
+        "phase6Val": "Please specify the exact delivery address and preferred time slot when placing your order.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "abandon",
+        "word": "abandon",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "The committee voted to abandon the obsolete policy.",
+        "phase6Val": "The committee voted to abandon the obsolete policy.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "accentuate",
+        "word": "accentuate",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "The report accentuated the urgent necessity of transitioning to clean energy.",
+        "phase6Val": "The report accentuated the urgent necessity of transitioning to clean energy.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "access",
+        "word": "access",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "All students should have equal access to digital library resources.",
+        "phase6Val": "All students should have equal access to digital library resources.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "accumulate",
+        "word": "accumulate",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Over decades of fieldwork, anthropologists accumulated priceless cultural artifacts.",
+        "phase6Val": "Over decades of fieldwork, anthropologists accumulated priceless cultural artifacts.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "achieve",
+        "word": "achieve",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Dedicated language learners can achieve fluency through consistent daily practice.",
+        "phase6Val": "Dedicated language learners can achieve fluency through consistent daily practice.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "acknowledge",
+        "word": "acknowledge",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Policymakers must acknowledge that income disparity impedes economic growth.",
+        "phase6Val": "Policymakers must acknowledge that income disparity impedes economic growth.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "adapt",
+        "word": "adapt",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Species that fail to adapt to rapid environmental shifts face extinction.",
+        "phase6Val": "Species that fail to adapt to rapid environmental shifts face extinction.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "adhere",
+        "word": "adhere",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Laboratory personnel must adhere strictly to established biohazard protocols.",
+        "phase6Val": "Laboratory personnel must adhere strictly to established biohazard protocols.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "adjust",
+        "word": "adjust",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Central banks adjust interest rates to prevent runaway consumer inflation.",
+        "phase6Val": "Central banks adjust interest rates to prevent runaway consumer inflation.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "advocate",
+        "word": "advocate",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Public health specialists advocate imposing prohibitive levies on sugary drinks.",
+        "phase6Val": "Public health specialists advocate imposing prohibitive levies on sugary drinks.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "alienate",
+        "word": "alienate",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Excessive authoritarian policing can alienate marginalized neighborhood communities.",
+        "phase6Val": "Excessive authoritarian policing can alienate marginalized neighborhood communities.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "allocate",
+        "word": "allocate",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "The government must allocate generous funding to renewable energy research.",
+        "phase6Val": "The government must allocate generous funding to renewable energy research.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "alter",
+        "word": "alter",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Industrial emissions have fundamentally altered the chemical composition of the troposphere.",
+        "phase6Val": "Industrial emissions have fundamentally altered the chemical composition of the troposphere.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "alternative",
+        "word": "alternative",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Electric automobiles are emerging as a viable alternative to petroleum vehicles.",
+        "phase6Val": "Electric automobiles are emerging as a viable alternative to petroleum vehicles.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "analogous",
+        "word": "analogous",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "The biological function of chloroplasts is analogous to miniature solar batteries.",
+        "phase6Val": "The biological function of chloroplasts is analogous to miniature solar batteries.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "anomaly",
+        "word": "anomaly",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Meteorologists recorded a severe thermal anomaly across the southern hemisphere.",
+        "phase6Val": "Meteorologists recorded a severe thermal anomaly across the southern hemisphere.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "apparent",
+        "word": "apparent",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "The detrimental impacts of sleep deprivation become readily apparent in exam scores.",
+        "phase6Val": "The detrimental impacts of sleep deprivation become readily apparent in exam scores.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "appreciate",
+        "word": "appreciate",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Economists note that residential real estate tends to appreciate over decades.",
+        "phase6Val": "Economists note that residential real estate tends to appreciate over decades.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "appropriate",
+        "word": "appropriate",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Teachers must adopt pedagogical approaches appropriate to student cognitive levels.",
+        "phase6Val": "Teachers must adopt pedagogical approaches appropriate to student cognitive levels.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "assign",
+        "word": "assign",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "The project manager assigned complex analytical modules to seasoned programmers.",
+        "phase6Val": "The project manager assigned complex analytical modules to seasoned programmers.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "assist",
+        "word": "assist",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Robotic exoskeletons assist physically impaired individuals in regaining mobility.",
+        "phase6Val": "Robotic exoskeletons assist physically impaired individuals in regaining mobility.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      },
+      {
+        "id": "asymmetry",
+        "word": "asymmetry",
+        "field": "exampleEn/Vi (từ mốc Phase 3)",
+        "phase3Val": "Financial markets frequently experience information asymmetry between retail traders and corporate insiders.",
+        "phase6Val": "Financial markets frequently experience information asymmetry between retail traders and corporate insiders.",
+        "source": "(a) Mốc Phase 3 (pre_sanitization_backup)"
+      }
+    ],
+    "revertedSamples30": [
+      {
+        "id": "deviant",
+        "word": "deviant",
+        "pos": "adj",
+        "meaning": "Lệch chuẩn, lệch khỏi quy tắc/tiêu chuẩn xã hội thông thường",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Senior engineers remained remarkably deviant in practice to protect local livelihoods.",
+        "phase6BadColl": "deviant actions; social deviance; deviant behavior",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "deviant actions; social deviance",
+        "failCodes": [
+          "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+          "CO2_MISSING_VI_TRANSLATION",
+          "CO3_GENERIC_TEMPLATE_FRAME",
+          "POS_SLOT",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "portable",
+        "word": "portable",
+        "pos": "adj",
+        "meaning": "Cầm tay được, xách tay, dễ dàng mang theo di động",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "I always carry a portable charger when traveling.",
+        "phase6BadColl": "portable charger; portable speaker; portable device",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "portable charger; portable speaker; portable device",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "enduring",
+        "word": "enduring",
+        "pos": "adj",
+        "meaning": "Lâu dài, trường tồn, bền vững qua năm tháng",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "The traditional values of perseverance and honesty hold enduring importance.",
+        "phase6BadColl": "enduring value; enduring love/friendship; enduring socioeconomic consequences (hệ quả kinh tế - xã hội mang tính Lâu dài)",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "enduring value; enduring love/friendship",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "strain",
+        "word": "the strains",
+        "pos": "noun",
+        "meaning": "Sự căng thẳng, áp lực quá tải đè nặng lên hệ thống hoặc tinh thần",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "A rapidly aging demographic puts an enormous strain on public healthcare systems.",
+        "phase6BadColl": "strain on the public health system; urban strain; economic strain",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "strain on the public health system; urban strain; economic strain; put a strain on",
+        "failCodes": [
+          "EX1_MISSING_HEADWORD",
+          "CO1_MISSING_HEADWORD",
+          "CO2_MISSING_VI_TRANSLATION",
+          "CO3_GENERIC_TEMPLATE_FRAME",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "implement-vs-execute",
+        "word": "implement vs execute",
+        "pos": "verb",
+        "meaning": "Implement: đưa ý tưởng thành hiện thực; Execute: thực thi dứt khoát hoàn tất kế hoạch/động tác",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "The team practiced the routine for weeks to execute every move perfectly in the final.",
+        "phase6BadColl": "implement a policy/system/changes; execute a dance routine; execute a plan flawlessly",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "implement a policy/system/changes; execute a dance routine; execute a plan flawlessly",
+        "failCodes": [
+          "EX1_MISSING_HEADWORD",
+          "CO1_MISSING_HEADWORD",
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "doubt-vs-suspicion",
+        "word": "doubt vs suspicion",
+        "pos": "noun",
+        "meaning": "Doubt: nghi ngờ tính đúng/sai logic; Suspicion: nghi ngờ ai đó làm điều xấu/phạm pháp",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "The police arrested the suspect because there was a strong suspicion of embezzlement.",
+        "phase6BadColl": "lingering doubt; under suspicion of murder; cast doubt on",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "lingering doubt; under suspicion of murder; cast doubt on",
+        "failCodes": [
+          "EX1_MISSING_HEADWORD",
+          "CO1_MISSING_HEADWORD",
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "defy",
+        "word": "defy",
+        "pos": "verb",
+        "meaning": "Thách thức, bất chấp, vượt qua mọi giới hạn/kỳ vọng hoặc quy luật",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "The team defied the odds to defeat the reigning champions in the final tournament.",
+        "phase6BadColl": "defy expectations; defy the odds; defy explanation",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "defy expectations; defy the odds; defy explanation; defy orders",
+        "failCodes": [
+          "EX1_MISSING_HEADWORD",
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "forgo-vs-relinquish",
+        "word": "forgo vs relinquish",
+        "pos": "verb",
+        "meaning": "Forgo: tự nguyện bỏ qua/kiềm chế (món ăn, cơ hội); Relinquish: buông bỏ thứ đang sở hữu (quyền lực)",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Founders often find it emotionally difficult to relinquish control of their startups to professional executives.",
+        "phase6BadColl": "forgo dessert; forgo an opportunity; relinquish control of",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "forgo dessert; forgo an opportunity; relinquish control of; relinquish power",
+        "failCodes": [
+          "EX1_MISSING_HEADWORD",
+          "CO1_MISSING_HEADWORD",
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "stringent",
+        "word": "stringent",
+        "pos": "adj",
+        "meaning": "Nghiêm ngặt, khắt khe, chặt chẽ (về quy định, ngân sách thắt chặt)",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "The laboratory adheres to stringent safety regulations to prevent cross-contamination.",
+        "phase6BadColl": "stringent budget; stringent legislation; stringent safety rules",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "stringent budget; stringent legislation; stringent safety rules",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "itinerary-vs-plan",
+        "word": "itinerary vs plan",
+        "pos": "noun",
+        "meaning": "Itinerary: lịch trình chi tiết từng chặng di chuyển/du lịch; Plan: kế hoạch ý định chung",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Local magistrates thoroughly examined every travel itinerary over time to safeguard marine biodiversity.",
+        "phase6BadColl": "travel itinerary; reach a consensus on the itinerary; detailed itinerary",
+        "revertedPhase3Ex": "The tour organizer sent a comprehensive itinerary detailing every stop along the coastal journey.",
+        "revertedPhase3Coll": "travel itinerary; reach a consensus on the itinerary; detailed itinerary",
+        "failCodes": [
+          "EX1_MISSING_HEADWORD",
+          "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+          "CO1_MISSING_HEADWORD",
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "thick-vs-obtuse",
+        "word": "thick vs obtuse",
+        "pos": "adj",
+        "meaning": "Thick: chậm hiểu, tối dạ (đời thường); Obtuse: cố tình đần độn, cố ý không hiểu một cách khó chịu",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "I'm not being obtuse; I genuinely don't understand how your proposed model functions.",
+        "phase6BadColl": "a bit thick; deliberately obtuse; not being obtuse",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "a bit thick; deliberately obtuse; not being obtuse",
+        "failCodes": [
+          "EX1_MISSING_HEADWORD",
+          "CO1_MISSING_HEADWORD",
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "emphatic-do",
+        "word": "Emphatic Do / Did",
+        "pos": "grammar",
+        "meaning": "Cấu trúc nhấn mạnh khẳng định trong văn nói và viết (do/did + V nguyên thể)",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Although I arrived late, I did complete all my assigned responsibilities before leaving.",
+        "phase6BadColl": "I did tell you; I do hope; it does make a difference",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "I did tell you; I do hope; it does make a difference",
+        "failCodes": [
+          "EX1_MISSING_HEADWORD",
+          "CO1_MISSING_HEADWORD",
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "acquisition",
+        "word": "acquisition",
+        "pos": "noun",
+        "meaning": "sự tiếp thu, sự thu nạp hoặc mua lại",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Early childhood is the most fertile phase for natural language acquisition.",
+        "phase6BadColl": "language acquisition; skill acquisition; corporate acquisition",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "language acquisition; skill acquisition; corporate acquisition",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "adolescent",
+        "word": "adolescent",
+        "pos": "noun",
+        "meaning": "người ở lứa tuổi thanh thiếu niên",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Adolescents experience profound emotional and physical transformations.",
+        "phase6BadColl": "troubled adolescent; adolescent psychology; adolescent behavior",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "troubled adolescent; adolescent psychology",
+        "failCodes": [
+          "EX2_LENGTH_OUT_OF_RANGE",
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "advent",
+        "word": "advent",
+        "pos": "noun",
+        "meaning": "sự ra đời mang tính bước ngoặt của một phát minh",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "The advent of generative AI has reshaped traditional content industries.",
+        "phase6BadColl": "the advent of the internet; the advent of technology; the advent of AI",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "the advent of the internet; the advent of technology; the advent of AI",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "aesthetics",
+        "word": "aesthetics",
+        "pos": "noun",
+        "meaning": "môn mỹ học, hệ nguyên tắc cái đẹp",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Landscaping enhances urban aesthetics while reducing environmental stress.",
+        "phase6BadColl": "principles of aesthetics; contemporary aesthetics; urban aesthetics",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "principles of aesthetics; contemporary aesthetics; urban aesthetics",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "CO3_GENERIC_TEMPLATE_FRAME",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "benchmark",
+        "word": "benchmark",
+        "pos": "noun",
+        "meaning": "tiêu chuẩn đánh giá chuẩn mực, mốc so sánh",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Project directors publicly addressed the global benchmark across regions to secure external funding.",
+        "phase6BadColl": "global benchmark (Tiêu chuẩn tham chiếu); set a benchmark (Tiêu chuẩn tham chiếu); industry benchmark (Tiêu chuẩn tham chiếu)",
+        "revertedPhase3Ex": "The facility set a new international benchmark for industrial energy efficiency.",
+        "revertedPhase3Coll": "global benchmark (Tiêu chuẩn tham chiếu); set a benchmark (Tiêu chuẩn tham chiếu); industry benchmark (Tiêu chuẩn tham chiếu); establish an international benchmark for quality (thiết lập một thước đo chuẩn mực quốc tế về chất lượng)",
+        "failCodes": [
+          "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+          "CO3_GENERIC_TEMPLATE_FRAME"
+        ]
+      },
+      {
+        "id": "breakthrough",
+        "word": "breakthrough",
+        "pos": "noun",
+        "meaning": "bước đột phá quan trọng mở ra kỷ nguyên mới",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "The synthesis of malaria vaccines represents a historic breakthrough in global healthcare.",
+        "phase6BadColl": "scientific breakthrough; historic breakthrough; major breakthrough",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "scientific breakthrough; historic breakthrough",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "CO3_GENERIC_TEMPLATE_FRAME",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "catastrophe",
+        "word": "catastrophe",
+        "pos": "noun",
+        "meaning": "thảm họa khôn lường, tai biến hủy diệt",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "The meltdown of the offshore oil rig triggered a marine ecological catastrophe.",
+        "phase6BadColl": "ecological catastrophe; humanitarian catastrophe; economic catastrophe",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "ecological catastrophe; humanitarian catastrophe",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "circulation",
+        "word": "circulation",
+        "pos": "noun",
+        "meaning": "sự tuần hoàn máu; số phát hành báo chí",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Aerobic workouts stimulate cardiovascular circulation and diminish hypertension.",
+        "phase6BadColl": "blood circulation; newspaper circulation; currency in circulation",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "blood circulation; newspaper circulation; currency in circulation",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "abandonment",
+        "word": "abandonment",
+        "pos": "noun",
+        "meaning": "sự bỏ, sự từ bỏ, sự bỏ rơi, sự ruồng bỏ; tình trạng bị bỏ rơi, tình trạng bị ruồng bỏ",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Soil salinization and chronic drought have accelerated the abandonment of marginal farmland across the region.",
+        "phase6BadColl": "abandonment of rural farmland; premature abandonment of a project; child abandonment",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "[] (để trống)",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "abbreviation",
+        "word": "abbreviation",
+        "pos": "noun",
+        "meaning": "chữ viết tắt, cụm từ viết tắt",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "In formal academic essays, candidates should avoid informal abbreviations and write out technical terms in full.",
+        "phase6BadColl": "common abbreviation for; use abbreviations sparingly; list of technical abbreviations",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "[] (để trống)",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "abeyance",
+        "word": "abeyance",
+        "pos": "noun",
+        "meaning": "sự đọng lại; sự đình chỉ, sự hoãn lại, sự tạm thời không áp dụng (đạo luật...)",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Field geologists formally reviewed the lands in abeyance in court to enhance service reliability.",
+        "phase6BadColl": "lands in abeyance; widespread abeyance (sự đọng lại phổ biến rộng rãi); chronic abeyance (sự đọng lại kéo dài dai dẳng)",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "lands in abeyance",
+        "failCodes": [
+          "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+          "CO2_MISSING_VI_TRANSLATION",
+          "CO3_GENERIC_TEMPLATE_FRAME",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "ability",
+        "word": "ability",
+        "pos": "noun",
+        "meaning": "năng lực, khả năng (làm việc gì); tài năng, tài cán",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Customs inspectors closely monitored the man of abilities at sea to upgrade laboratory instruments.",
+        "phase6BadColl": "a man of abilities; gradual ability (năng lực diễn ra từ từ); unexpected ability (năng lực ngoài dự kiến)",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "a man of abilities",
+        "failCodes": [
+          "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+          "CO2_MISSING_VI_TRANSLATION",
+          "CO3_GENERIC_TEMPLATE_FRAME",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "abnormal",
+        "word": "abnormal",
+        "pos": "adj",
+        "meaning": "không bình thường, khác thường; dị thường",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Museum curators seemed surprisingly abnormal on stage to prevent market manipulation.",
+        "phase6BadColl": "predominantly abnormal (phần lớn là không bình thường); fundamentally abnormal (về cơ bản là không bình thường); distinctly abnormal (không bình thường một cách rõ rệt)",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "[] (để trống)",
+        "failCodes": [
+          "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+          "POS_SLOT"
+        ]
+      },
+      {
+        "id": "aboard",
+        "word": "aboard",
+        "pos": "prep",
+        "meaning": "trên tàu, trên boong, lên phi cơ",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "All scientific personnel aboard the polar research vessel completed mandatory emergency drills before departure.",
+        "phase6BadColl": "close (hard) aboard; all aboard!; welcome new partners aboard",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "close (hard) aboard; all aboard!",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "abolition",
+        "word": "abolition",
+        "pos": "noun",
+        "meaning": "sự thủ tiêu, sự bãi bỏ, sự huỷ bỏ",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Economic historians note that the abolition of internal toll barriers unified the national domestic market.",
+        "phase6BadColl": "abolition of taxes; abolition of slavery; campaign for the abolition of capital punishment",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "abolition of taxes; abolition of slavery",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "abortion",
+        "word": "abortion",
+        "pos": "noun",
+        "meaning": "sự sẩy thai, sự phá thai; sự nạo thai; người lùn tịt; đứa bé đẻ non, vật đẻ non; vật dị dạng, quái thai",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Harbor pilots jointly evaluated the severe abortion in negotiations to accelerate project delivery.",
+        "phase6BadColl": "severe abortion (sự sẩy thai nghiêm trọng); subtle abortion (sự sẩy thai tinh tế khó nhận ra); persistent abortion (sự sẩy thai dai dẳng)",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "[] (để trống)",
+        "failCodes": [
+          "EX5_COMBINATORIC_SCRIPT_TEMPLATE",
+          "CO3_GENERIC_TEMPLATE_FRAME"
+        ]
+      },
+      {
+        "id": "abortive",
+        "word": "abortive",
+        "pos": "adj",
+        "meaning": "đẻ non; non yếu, chết non chết yểu; sớm thất bại",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "After three abortive attempts to drill through the granite stratum, the geothermal company relocated its rig.",
+        "phase6BadColl": "an abortive child; an abortive plan; an abortive organ",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "an abortive child; an abortive plan; an abortive organ",
+        "failCodes": [
+          "CO2_MISSING_VI_TRANSLATION",
+          "MEANING_STUB"
+        ]
+      },
+      {
+        "id": "abridge",
+        "word": "abridge",
+        "pos": "verb",
+        "meaning": "rút ngắn lại, cô gọn, tóm tắt; hạn chế, giảm bớt (quyền...)",
+        "field": "exampleEn/Vi & collocations",
+        "phase6BadEx": "Veterinary doctors volunteered to abridge supply networks among university faculties.",
+        "phase6BadColl": "abridge gradually (rút ngắn lại một cách từ từ); abridge deliberately (rút ngắn lại một cách có chủ đích); abridge voluntarily (rút ngắn lại một cách tự nguyện)",
+        "revertedPhase3Ex": "\"\" (để trống)",
+        "revertedPhase3Coll": "[] (để trống)",
+        "failCodes": [
+          "EX5_COMBINATORIC_SCRIPT_TEMPLATE"
+        ]
+      }
+    ]
+  }
+}

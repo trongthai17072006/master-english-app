@@ -151,6 +151,16 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
   const [customSentenceInput, setCustomSentenceInput] = useState('');
   const [noteValidationError, setNoteValidationError] = useState<string | null>(null);
 
+  // Active Production Engine State (Bản Thảo Thực Hành)
+  const [editorialDraftText, setEditorialDraftText] = useState('');
+  const [isEvaluatingDraft, setIsEvaluatingDraft] = useState(false);
+  const [draftEvalResult, setDraftEvalResult] = useState<{
+    approved: boolean;
+    score: number;
+    feedbackVi: string;
+    improvedSuggestionEn: string;
+  } | null>(null);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY_SAVED, JSON.stringify(savedIds));
@@ -230,14 +240,19 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
     setRewriteInput('');
     setShowRewriteModel(false);
     setNoteValidationError(null);
+    setEditorialDraftText('');
+    setDraftEvalResult(null);
   }, [activeStructureId]);
 
-  const toggleSaved = (id: string, e?: React.MouseEvent) => {
+  const deferredSearchQuery = React.useDeferredValue(searchQuery);
+  const [visibleStructureCount, setVisibleStructureCount] = useState<number>(24);
+
+  const toggleSaved = React.useCallback((id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     setSavedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
-  };
+  }, []);
 
   const filteredStructures = useMemo(() => {
     return allStructures.filter((item) => {
@@ -261,8 +276,8 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
       if (filterMode === 'UNLEARNED' && learnedIds.includes(item.id)) {
         return false;
       }
-      if (searchQuery.trim() !== '') {
-        const q = searchQuery.toLowerCase();
+      if (deferredSearchQuery.trim() !== '') {
+        const q = deferredSearchQuery.toLowerCase();
         const matchName = item.structureName.toLowerCase().includes(q);
         const matchFormula = item.formula.toLowerCase().includes(q);
         const matchMeaning = item.meaningVi.toLowerCase().includes(q);
@@ -282,7 +297,7 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
     });
   }, [
     allStructures,
-    searchQuery,
+    deferredSearchQuery,
     selectedCategory,
     selectedDifficulty,
     selectedPageFilter,
@@ -290,6 +305,14 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
     savedIds,
     learnedIds,
   ]);
+
+  useEffect(() => {
+    setVisibleStructureCount(24);
+  }, [deferredSearchQuery, selectedCategory, selectedDifficulty, selectedPageFilter, filterMode]);
+
+  const visibleSidebarStructures = useMemo(() => {
+    return filteredStructures.slice(0, visibleStructureCount);
+  }, [filteredStructures, visibleStructureCount]);
 
   const toggleLearned = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -376,6 +399,85 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
 
   const handleDeleteNote = (noteId: string) => {
     setUserNotes((prev) => prev.filter((n) => n.id !== noteId));
+  };
+
+  const handleEvaluateEditorialDraft = async (structure: PdfKnowledgeRecord) => {
+    const trimmed = editorialDraftText.trim();
+    if (!trimmed || trimmed.split(/\s+/).length < 5) {
+      setDraftEvalResult({
+        approved: false,
+        score: 3.5,
+        feedbackVi:
+          'Bản thảo còn quá ngắn. Bạn cần viết tối thiểu 1 câu tiếng Anh học thuật hoàn chỉnh (tối thiểu 6 từ) áp dụng cấu trúc này để được đóng dấu Đã thuộc.',
+        improvedSuggestionEn: '',
+      });
+      return;
+    }
+
+    setIsEvaluatingDraft(true);
+    setDraftEvalResult(null);
+    try {
+      const resp = await fetch('/api/evaluate-structure-draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sentence: trimmed,
+          formula: structure.formula,
+          structureName: structure.structureName,
+          meaningVi: structure.meaningVi,
+          pdfItemNumber: structure.pdfItemNumber,
+        }),
+      });
+      const result = await resp.json();
+      const approved = Boolean(result?.approved);
+      setDraftEvalResult({
+        approved,
+        score: Number(result?.score) || (approved ? 7.5 : 5.0),
+        feedbackVi:
+          result?.feedbackVi ||
+          (approved
+            ? 'Bản thảo đạt chuẩn học thuật! Tòa Soạn đã đóng dấu ĐÃ THUỘC (+25 XP).'
+            : 'Câu chưa áp dụng đúng công thức yêu cầu. Hãy điều chỉnh lại theo gợi ý.'),
+        improvedSuggestionEn: result?.improvedSuggestionEn || trimmed,
+      });
+
+      if (approved) {
+        playTier4Stamp();
+        setLearnedIds((prev) => (prev.includes(structure.id) ? prev : [...prev, structure.id]));
+        const newNote: UserSentenceNote = {
+          id: `note-${Date.now()}`,
+          structureId: structure.id,
+          sentence: trimmed,
+          createdAt: new Date().toLocaleDateString('vi-VN'),
+        };
+        setUserNotes((prev) => [newNote, ...prev]);
+        try {
+          confetti({
+            particleCount: 32,
+            spread: 60,
+            origin: { y: 0.65 },
+            colors: ['#8C1D18', '#181614', '#2E5A36'],
+          });
+        } catch {
+          // ignore
+        }
+        setToast({
+          id: structure.id,
+          pdfItemNumber: structure.pdfItemNumber,
+          formula: structure.formula,
+          action: 'mastered',
+        });
+      }
+    } catch {
+      setDraftEvalResult({
+        approved: false,
+        score: 0,
+        feedbackVi: 'Không thể kết nối bàn chấm duyệt. Vui lòng kiểm tra lại câu và thử lại.',
+        improvedSuggestionEn: '',
+      });
+    } finally {
+      setIsEvaluatingDraft(false);
+    }
   };
 
   const handleResetFilters = () => {
@@ -477,66 +579,55 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
         </div>
       )}
 
-      {/* 1. EXPANDED HERO BANNER: QUY CHUẨN HÀNH VĂN & CÚ PHÁP BIÊN TẬP + NHÀ THỜ ĐỨC BÀ SÀI GÒN */}
+      {/* 1. COMPACT EDITORIAL STRIP HEADER: QUY CHUẨN HÀNH VĂN & CÚ PHÁP BIÊN TẬP (72px - 88px) */}
       <HorizonEngravingHeader
         engravingSrc={ENGRAVING_ASSETS.architecture.saigonNotreDame}
         engravingAlt="Saigon Notre-Dame Cathedral 19th-Century Architectural Etching"
         figLabel="FIG. V — NOTRE-DAME DE SAÏGON"
-        className="min-h-[340px] sm:min-h-[380px] flex flex-col justify-center"
-        imagePositionClass="right-0 top-0 bottom-0"
-        imageWidthClass="w-[58%] sm:w-[54%] lg:w-[50%] max-w-none"
-        imageFitClass="h-full w-auto object-contain object-right-bottom"
-        imageStyle={{
-          height: '100%',
-          width: 'auto',
-          objectFit: 'contain',
-          objectPosition: 'right bottom',
-        }}
+        imageWidthClass="w-full md:w-[48%] lg:w-[48%]"
+        imageFitClass="w-full h-full object-cover object-center"
         timerPageId="quy_chuan"
       >
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 flex-wrap mb-1">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {handleBack && (
               <button
                 type="button"
                 onClick={handleBack}
-                className="px-2.5 py-1 rounded-[2px] bg-[#E9DCC2] hover:bg-[#C92532] border border-[#181614] text-[11px] font-bold text-[#181614] hover:text-[#F1E7D3] transition-colors flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-[2px] bg-[#F3EAD6] hover:bg-[#C8202B] border border-[#1B1816] text-[10.5px] font-mono font-bold text-[#1B1816] hover:text-[#F3EAD6] transition-colors flex items-center gap-1 cursor-pointer"
               >
                 <ArrowLeft className="w-3 h-3" />
                 <span>Trang Nhất</span>
               </button>
             )}
 
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest bg-[#C92532] border border-[#181614] text-[#F1E7D3] shadow-[2px_2px_0px_#181614]">
-              <BookOpen className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest bg-[#C8202B] border border-[#1B1816] text-[#F3EAD6] shadow-[2px_2px_0px_#1B1816]">
+              <BookOpen className="w-3 h-3" />
               <span>HỆ THỐNG {totalCount} QUY CHUẨN CÚ PHÁP &amp; MẪU CÂU TÒA SOẠN</span>
             </span>
 
             <span className="font-mono text-[10px] uppercase tracking-widest text-[#796B59] hidden sm:inline">
-              EDITORIAL STYLEBOOK &amp; SYNTAX
+              EDITORIAL STYLISTICS &amp; SYNTAX
             </span>
 
             <AdminGuard>
               <button
                 type="button"
                 onClick={() => setIsImporterOpen(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] text-[11px] font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#181614] text-[#C92532] transition-colors cursor-pointer"
-                title="Nạp thêm cấu trúc ngữ pháp mới vào danh mục (Admin Only)"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] text-[10.5px] font-mono font-bold uppercase bg-[#F3EAD6] border border-[#C8202B] text-[#C8202B] hover:bg-[#C8202B] hover:text-[#F3EAD6] transition-colors cursor-pointer"
               >
-                <span>+ Nạp / Mở rộng cấu trúc</span>
+                <span>+ Nạp cấu trúc</span>
               </button>
             </AdminGuard>
           </div>
 
-          <div className="font-headline uppercase text-[#181614] leading-[0.94] tracking-[-0.01em]">
-            <div className="text-3xl sm:text-4xl lg:text-[44px]">QUY CHUẨN HÀNH VĂN —</div>
-            <div className="text-3xl sm:text-4xl lg:text-[42px] text-[#C92532] mt-0.5">
-              CÚ PHÁP BIÊN TẬP
-            </div>
+          <div className="font-headline uppercase text-[#1B1816] leading-[0.98] tracking-[-0.01em] text-[clamp(34px,3.6vw,52px)]">
+            <div>QUY CHUẨN HÀNH VĂN —</div>
+            <div className="text-[#C8202B] mt-0.5">CÚ PHÁP BIÊN TẬP</div>
           </div>
 
-          <p className="font-serif italic font-bold text-sm sm:text-base text-[#51483D] pt-1">
-            "Sổ tay quy tắc dựng câu, cấu trúc ngữ pháp và chuẩn mực biên tập."
+          <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
+            “Sổ tay quy tắc dựng câu, cấu trúc ngữ pháp và chuẩn mực biên tập.”
           </p>
         </div>
       </HorizonEngravingHeader>
@@ -743,79 +834,87 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
                   </button>
                 </div>
               ) : (
-                filteredStructures.map((item) => {
-                  const isSelected = activeStructure?.id === item.id;
-                  const isSaved = savedIds.includes(item.id);
-                  const isLearned = learnedIds.includes(item.id);
+                <>
+                  {visibleSidebarStructures.map((item) => {
+                    const isSelected = activeStructure?.id === item.id;
+                    const isSaved = savedIds.includes(item.id);
+                    const isLearned = learnedIds.includes(item.id);
 
-                  return (
-                    <div
-                      key={item.id}
-                      onClick={() => setActiveStructureId(item.id)}
-                      className={`p-4 cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'bg-[#DCC9A8] border-l-4 border-l-[#C92532]'
-                          : 'bg-[#F1E7D3] hover:bg-[#E9DCC2]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#51483D] font-bold flex-wrap">
-                          <span className="tabular-nums px-1.5 py-0.5 bg-[#181614] text-[#F1E7D3]">
-                            #{item.pdfItemNumber}
-                          </span>
-                          <span>TRANG {item.pdfPage}</span>
-                          <span>•</span>
-                          <span className="px-1.5 py-0.5 bg-[#E9DCC2] border border-[#493B2D] text-[#C92532]">
-                            {item.difficulty}
-                          </span>
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => setActiveStructureId(item.id)}
+                        className={`p-3.5 cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'bg-[#D6C4A3] border-l-4 border-l-[#8C1D18]'
+                            : 'bg-[#E1D2B5] hover:bg-[#E9DCC2]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#5C5549] font-bold flex-wrap">
+                            <span className="tabular-nums px-1.5 py-0.5 bg-[#181614] text-[#E9DCC2]">
+                              #{item.pdfItemNumber}
+                            </span>
+                            <span>TR.{item.pdfPage}</span>
+                            <span>•</span>
+                            <span className="px-1.5 py-0.5 bg-[#E9DCC2] border border-[#181614] text-[#8C1D18]">
+                              {item.difficulty}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => toggleSaved(item.id, e)}
+                              aria-label={isSaved ? 'Bỏ lưu cấu trúc' : 'Lưu cấu trúc'}
+                              title={isSaved ? 'Bỏ lưu cấu trúc' : 'Lưu cấu trúc'}
+                              className={`p-1 border transition-colors cursor-pointer ${
+                                isSaved
+                                  ? 'text-[#E9DCC2] bg-[#8C1D18] border-[#181614]'
+                                  : 'text-[#5C5549] bg-[#E9DCC2] border-[#181614] hover:text-[#8C1D18]'
+                              }`}
+                            >
+                              <Bookmark className={`w-3 h-3 ${isSaved ? 'fill-current' : ''}`} />
+                            </button>
+                            {isLearned ? (
+                              <button
+                                type="button"
+                                onClick={(e) => toggleLearned(item.id, e)}
+                                title="Đã duyệt xuất bản (Bấm để hoàn tác)"
+                                className="px-2 py-0.5 font-mono text-[10px] font-bold uppercase border border-[#181614] bg-[#2E5A36] text-[#E9DCC2] flex items-center gap-1 cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>ĐÃ DUYỆT</span>
+                              </button>
+                            ) : (
+                              <span className="px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase border border-[#181614] bg-[#E9DCC2] text-[#5C5549]">
+                                CHỜ BẢN THẢO
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={(e) => toggleSaved(item.id, e)}
-                            aria-label={isSaved ? 'Bỏ lưu cấu trúc' : 'Lưu cấu trúc'}
-                            title={isSaved ? 'Bỏ lưu cấu trúc' : 'Lưu cấu trúc'}
-                            className={`p-1.5 border transition-colors cursor-pointer ${
-                              isSaved
-                                ? 'text-[#F1E7D3] bg-[#C92532] border-[#181614]'
-                                : 'text-[#51483D] bg-[#E9DCC2] border-[#493B2D] hover:border-[#C92532] hover:text-[#C92532]'
-                            }`}
-                          >
-                            <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => toggleLearned(item.id, e)}
-                            title={
-                              isLearned
-                                ? 'Bấm để chuyển về mục Cần học'
-                                : 'Học xong? Bấm Đã thuộc để chuyển sang mục Đã thuộc'
-                            }
-                            className={`px-2 py-1 rounded-[2px] font-mono text-[10px] font-bold uppercase border transition-colors cursor-pointer flex items-center gap-1 ${
-                              isLearned
-                                ? 'text-[#F1E7D3] bg-[#2E5A36] border-[#181614]'
-                                : 'text-[#181614] bg-[#E9DCC2] border-[#493B2D] hover:bg-[#DCE6D5] hover:text-[#2E5A36] hover:border-[#2E5A36]'
-                            }`}
-                          >
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>Đã thuộc</span>
-                          </button>
-                        </div>
+                        <h4 className="font-mono text-xs sm:text-sm font-bold text-[#181614] leading-snug mb-0.5 break-words">
+                          {item.formula}
+                        </h4>
+                        <p className="text-xs text-[#8C1D18] font-bold">
+                          {item.meaningVi}
+                        </p>
                       </div>
-
-                      <h4 className="font-mono text-xs sm:text-sm font-bold text-[#181614] leading-snug mb-1 break-words">
-                        {item.formula}
-                      </h4>
-                      <p className="text-xs text-[#C92532] font-bold mb-1">
-                        {item.meaningVi}
-                      </p>
-                      <p className="text-xs text-[#51483D] font-serif italic line-clamp-1">
-                        “{item.originalPdfExample}”
-                      </p>
+                    );
+                  })}
+                  {visibleStructureCount < filteredStructures.length && (
+                    <div className="p-3 bg-[#E9DCC2] text-center">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleStructureCount((prev) => prev + 24)}
+                        className="w-full py-2 bg-[#181614] hover:bg-[#8C1D18] text-[#F1E7D3] font-mono text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                      >
+                        Tải thêm công thức ({filteredStructures.length - visibleStructureCount} còn lại)
+                      </button>
                     </div>
-                  );
-                })
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -861,31 +960,34 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
                         </span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => toggleLearned(activeStructure.id)}
-                        className="px-4 py-1.5 rounded-[2px] font-mono text-xs font-bold uppercase flex items-center gap-1.5 border-[1.5px] border-[#181614] bg-[#2E5A36] text-[#F1E7D3] hover:bg-[#1E4627] shadow-[2px_2px_0px_#181614] transition-colors cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>
-                          {learnedIds.includes(activeStructure.id)
-                            ? 'Đã thuộc (Bỏ thuộc)'
-                            : 'Đánh dấu Đã thuộc'}
+                      {learnedIds.includes(activeStructure.id) ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleLearned(activeStructure.id)}
+                          className="px-3.5 py-1.5 font-mono text-xs font-bold uppercase flex items-center gap-1.5 border border-[#181614] bg-[#2E5A36] text-[#E9DCC2] hover:bg-[#1E4627] transition-colors cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>★ ĐÃ DUYỆT XUẤT BẢN (HOÀN TÁC)</span>
+                        </button>
+                      ) : (
+                        <span className="px-3 py-1.5 font-mono text-xs font-bold uppercase flex items-center gap-1.5 border border-[#8C1D18] bg-[#E9DCC2] text-[#8C1D18]">
+                          <PenTool className="w-3.5 h-3.5" />
+                          <span>YÊU CẦU DUYỆT BẢN THẢO ĐỂ THUỘC</span>
                         </span>
-                      </button>
+                      )}
                     </div>
                   </div>
 
                   {/* Primary Formula & Meaning with Landmark Engraving */}
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-[#493B2D]">
                     <div className="space-y-2 max-w-[65ch]">
-                      <p className="font-mono text-xs text-[#796B59] uppercase font-bold">
+                      <p className="font-mono text-xs text-[#5C5549] uppercase font-bold">
                         {activeStructure.structureName} • KHI DÙNG: {activeStructure.whenToUse}
                       </p>
-                      <h2 className="font-mono text-xl sm:text-2xl font-black text-[#181614] tracking-tight leading-snug break-words bg-[#E9DCC2] p-3 border-l-4 border-l-[#C92532] border border-[#493B2D]">
+                      <h2 className="font-mono text-xl sm:text-2xl font-black text-[#181614] tracking-tight leading-snug break-words bg-[#E9DCC2] p-3 border-l-4 border-l-[#8C1D18] border border-[#181614]">
                         {activeStructure.formula}
                       </h2>
-                      <p className="text-base sm:text-lg font-serif font-bold text-[#C92532]">
+                      <p className="text-base sm:text-lg font-serif font-bold text-[#8C1D18]">
                         Ý nghĩa: {activeStructure.meaningVi}
                       </p>
                     </div>
@@ -898,9 +1000,9 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
                   </div>
 
                   {/* Original PDF Example Section (2 Examples + 2 Translations) */}
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 bg-[#E9DCC2] p-4 border border-[#493B2D]">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 bg-[#E9DCC2] p-4 border border-[#181614]">
                     <div className="space-y-1.5 max-w-[68ch]">
-                      <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#C92532]">
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#8C1D18]">
                         [VÍ DỤ NGUYÊN BẢN TỪ TÀI LIỆU PDF — TRANG {activeStructure.pdfPage}]
                       </p>
                       <p
@@ -910,15 +1012,15 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
                           speakWord(activeStructure.originalPdfExample);
                         }}
                         title="Bấm để nghe phát âm câu ví dụ"
-                        className="text-base sm:text-lg font-serif italic font-bold text-[#181614] hover:text-[#C92532] cursor-pointer transition-colors"
+                        className="text-base sm:text-lg font-serif italic font-bold text-[#181614] hover:text-[#8C1D18] cursor-pointer transition-colors"
                       >
                         “{activeStructure.originalPdfExample}”
                       </p>
-                      <p className="text-sm text-[#51483D]">
+                      <p className="text-sm text-[#5C5549]">
                         <strong className="text-[#181614]">Dịch nghĩa:</strong> {activeStructure.originalPdfExampleVi}
                       </p>
                       {activeStructure.expandedExamples?.[0] && (
-                        <div className="pt-2 border-t border-dashed border-[#796B59] space-y-1">
+                        <div className="pt-2 border-t border-dashed border-[#5C5549] space-y-1">
                           <p
                             data-speak="true"
                             onClick={(e) => {
@@ -926,17 +1028,17 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
                               speakWord(activeStructure.expandedExamples[0].english);
                             }}
                             title="Bấm để nghe phát âm câu ví dụ"
-                            className="text-base sm:text-lg font-serif italic font-bold text-[#181614] hover:text-[#C92532] cursor-pointer transition-colors"
+                            className="text-base sm:text-lg font-serif italic font-bold text-[#181614] hover:text-[#8C1D18] cursor-pointer transition-colors"
                           >
                             “{activeStructure.expandedExamples[0].english}”
                           </p>
-                          <p className="text-sm text-[#51483D]">
+                          <p className="text-sm text-[#5C5549]">
                             <strong className="text-[#181614]">Dịch nghĩa:</strong> {activeStructure.expandedExamples[0].vietnamese}
                           </p>
                         </div>
                       )}
                       {activeStructure.originalPdfNotes && (
-                        <p className="text-xs text-[#51483D] pt-1 leading-relaxed border-t border-dashed border-[#796B59]">
+                        <p className="text-xs text-[#5C5549] pt-1 leading-relaxed border-t border-dashed border-[#5C5549]">
                           <strong className="text-[#181614] font-mono uppercase text-[10px]">Ghi chú gốc trong PDF:</strong>{' '}
                           {activeStructure.originalPdfNotes}
                         </p>
@@ -947,9 +1049,79 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
                       onClick={() => speakWord(activeStructure.originalPdfExample)}
                       className="px-4 py-2 btn-newspaper-secondary text-xs font-mono font-bold uppercase flex items-center gap-1.5 shrink-0 self-start cursor-pointer"
                     >
-                      <Volume2 className="w-4 h-4 text-[#C92532]" />
+                      <Volume2 className="w-4 h-4 text-[#8C1D18]" />
                       <span>Phát âm câu mẫu</span>
                     </button>
+                  </div>
+
+                  {/* ===============================================================
+                      ACTIVE PRODUCTION ENGINE: BẢN THẢO THỰC HÀNH (EDITORIAL DRAFT BOX)
+                     =============================================================== */}
+                  <div className="bg-[#E9DCC2] border-2 border-[#181614] p-4 sm:p-5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#181614] pb-2">
+                      <div className="flex items-center gap-2">
+                        <PenTool className="w-4 h-4 text-[#8C1D18]" />
+                        <h3 className="font-oswald font-bold text-sm sm:text-base uppercase tracking-wider text-[#181614]">
+                          BẢN THẢO THỰC HÀNH — KIỂM DUYỆT CÚ PHÁP (ACTIVE PRODUCTION)
+                        </h3>
+                      </div>
+                      <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 bg-[#181614] text-[#E9DCC2]">
+                        {learnedIds.includes(activeStructure.id)
+                          ? '★ ĐÃ ĐÓNG DẤU XUẤT BẢN'
+                          : 'BẮT BUỘC ĐỂ ĐÁNH DẤU ĐÃ THUỘC (+25 XP)'}
+                      </span>
+                    </div>
+
+                    <p className="text-xs sm:text-sm font-dm text-[#181614]">
+                      Hãy tự viết <strong>1 câu tiếng Anh học thuật hoàn chỉnh</strong> (phong cách IELTS Writing Task 2) áp dụng cấu trúc{' '}
+                      <code className="px-1.5 py-0.5 bg-[#E1D2B5] border border-[#181614] font-mono font-bold text-[#8C1D18]">
+                        {activeStructure.formula}
+                      </code>
+                      . Bàn Biên Tập AI sẽ kiểm tra ngữ pháp trước khi đóng dấu <strong>ĐÃ THUỘC</strong>:
+                    </p>
+
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <textarea
+                        rows={2}
+                        value={editorialDraftText}
+                        onChange={(e) => setEditorialDraftText(e.target.value)}
+                        placeholder={`Nhập câu thực hành áp dụng "${activeStructure.formula}" tại đây...`}
+                        className="flex-1 p-3 bg-[#E1D2B5] border border-[#181614] text-sm font-serif text-[#181614] placeholder-[#5C5549] focus:outline-none focus:border-[#8C1D18]"
+                      />
+                      <button
+                        type="button"
+                        disabled={isEvaluatingDraft}
+                        onClick={() => void handleEvaluateEditorialDraft(activeStructure)}
+                        className="px-5 py-3 bg-[#8C1D18] hover:bg-[#6E1511] disabled:opacity-60 text-[#E9DCC2] border border-[#181614] font-oswald font-bold text-xs sm:text-sm uppercase tracking-wider cursor-pointer shrink-0 self-stretch sm:self-auto flex items-center justify-center"
+                      >
+                        <span>{isEvaluatingDraft ? 'ĐANG CHẤM DUYỆT...' : 'GỬI DUYỆT BẢN THẢO'}</span>
+                      </button>
+                    </div>
+
+                    {draftEvalResult && (
+                      <div
+                        className={`p-3.5 border ${
+                          draftEvalResult.approved
+                            ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#181614]'
+                            : 'bg-[#E5C5BE] border-[#8C1D18] text-[#181614]'
+                        } space-y-1.5 text-xs sm:text-sm`}
+                      >
+                        <div className="flex items-center justify-between gap-2 font-mono font-bold uppercase text-xs">
+                          <span className={draftEvalResult.approved ? 'text-[#2E5A36]' : 'text-[#8C1D18]'}>
+                            {draftEvalResult.approved
+                              ? '✓ BẢN THẢO ĐẠT CHUẨN — ĐÃ ĐÓNG DẤU ĐÃ THUỘC'
+                              : '✕ BẢN THẢO CẦN HIỆU ĐÍNH LẠI'}
+                          </span>
+                          <span>BAND ƯỚC TÍNH: {draftEvalResult.score.toFixed(1)}</span>
+                        </div>
+                        <p className="font-dm leading-relaxed">{draftEvalResult.feedbackVi}</p>
+                        {draftEvalResult.improvedSuggestionEn && (
+                          <p className="font-serif italic text-xs pt-1 border-t border-[#181614]/20">
+                            <strong>Gợi ý nâng cấp Band 8.0+:</strong> “{draftEvalResult.improvedSuggestionEn}”
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

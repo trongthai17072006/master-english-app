@@ -15,7 +15,8 @@ import {
 import { VocabItem } from '../data/vocabularyData';
 import {
   EnrichedWordEntry,
-  resolveEnrichedWordEntry
+  resolveEnrichedWordEntry,
+  isBlank
 } from '../data/academicLexiconEnrichment';
 import {
   speakWord,
@@ -259,15 +260,17 @@ export const AcademicWordDetailModal: React.FC<AcademicWordDetailModalProps> = (
             {/* 3. FEYNMAN EXPLANATION & ACADEMIC NUANCE GRID */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Feynman Explanation */}
-              <div className="p-4 bg-[#E9DCC2] border-2 border-[#493B2D] border-l-4 border-l-[#C92532] space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-oswald font-bold uppercase tracking-wider text-[#C92532]">
-                  <BookOpen className="w-4 h-4 shrink-0" />
-                  <span>Giải Thích Trực Quan (Feynman Method)</span>
+              {!isBlank(entry.feynman_explanation) && (
+                <div className="p-4 bg-[#E9DCC2] border-2 border-[#493B2D] border-l-4 border-l-[#C92532] space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-oswald font-bold uppercase tracking-wider text-[#C92532]">
+                    <BookOpen className="w-4 h-4 shrink-0" />
+                    <span>Giải Thích Trực Quan (Feynman Method)</span>
+                  </div>
+                  <p className="text-xs sm:text-[13px] font-dm text-[#181614] leading-relaxed">
+                    {entry.feynman_explanation}
+                  </p>
                 </div>
-                <p className="text-xs sm:text-[13px] font-dm text-[#181614] leading-relaxed">
-                  {entry.feynman_explanation}
-                </p>
-              </div>
+              )}
 
               {/* Academic Nuance & Exam Application */}
               <div className="p-4 bg-[#FAF6EE] border-2 border-[#493B2D] space-y-2">
@@ -287,221 +290,259 @@ export const AcademicWordDetailModal: React.FC<AcademicWordDetailModalProps> = (
                       {entry.academic_nuance.exam_application}
                     </span>
                   </div>
-                  <div className="text-[#51483D] leading-relaxed">
-                    <strong className="text-[#181614]">Mẹo ăn điểm:</strong>{' '}
-                    {entry.academic_nuance.usage_note}
-                  </div>
+                  {!isBlank(entry.academic_nuance.usage_note) && (
+                    <div className="text-[#51483D] leading-relaxed">
+                      <strong className="text-[#181614]">Mẹo ăn điểm:</strong>{' '}
+                      {entry.academic_nuance.usage_note}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
 
             {/* 4. LEXICAL UPGRADE (B1 -> C1/C2) & WORD FAMILY */}
-            <div className="p-4 bg-[#E9DCC2]/80 border-2 border-[#181614] shadow-[3px_3px_0px_#181614] space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#493B2D]/40 pb-2.5">
-                <div className="flex items-center gap-2 text-xs font-oswald font-bold uppercase tracking-wider text-[#181614]">
-                  <Layers className="w-4 h-4 text-[#C92532]" />
-                  <span>Nâng Cấp Ngôn Từ (Lexical Paraphrase Upgrade)</span>
-                </div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#FAF6EE] border border-[#181614] text-xs font-mono font-bold">
-                  <span className="text-[#51483D] line-through">{entry.upgrade_from}</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#C92532]" />
-                  <span className="text-[#C92532] font-extrabold">{entry.current_word}</span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-dm">
-                <div className="p-2.5 bg-[#FAF6EE] border border-[#493B2D]">
-                  <div className="font-mono text-[10px] font-bold uppercase text-[#51483D]">
-                    Mức Cơ Bản (Band B1)
+            {!isBlank(entry.upgrade_from) && (
+              <div className="p-4 bg-[#E9DCC2]/80 border-2 border-[#181614] shadow-[3px_3px_0px_#181614] space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#493B2D]/40 pb-2.5">
+                  <div className="flex items-center gap-2 text-xs font-oswald font-bold uppercase tracking-wider text-[#181614]">
+                    <Layers className="w-4 h-4 text-[#C92532]" />
+                    <span>Nâng Cấp Ngôn Từ (Lexical Paraphrase Upgrade)</span>
                   </div>
-                  <div className="font-bold text-[#181614] mt-0.5">
-                    {entry.synonyms_upgrade.basic_b1}
+                  <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#FAF6EE] border border-[#181614] text-xs font-mono font-bold">
+                    <span className="text-[#51483D] line-through">{entry.upgrade_from}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#C92532]" />
+                    <span className="text-[#C92532] font-extrabold">{entry.current_word}</span>
                   </div>
                 </div>
 
-                <div className="p-2.5 bg-[#FAF6EE] border border-[#493B2D]">
-                  <div className="font-mono text-[10px] font-bold uppercase text-[#1E5E3A]">
-                    Mức Khá Giỏi (Band B2 - C1)
-                  </div>
-                  <div className="font-bold text-[#181614] mt-0.5">
-                    {entry.synonyms_upgrade.academic_b2_c1.join(', ')}
-                  </div>
-                </div>
+                {entry.synonyms_upgrade.basic_b1 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-dm">
+                    <div className="p-2.5 bg-[#FAF6EE] border border-[#493B2D]">
+                      <div className="font-mono text-[10px] font-bold uppercase text-[#51483D]">
+                        Mức Cơ Bản (Band B1)
+                      </div>
+                      <div className="font-bold text-[#181614] mt-0.5">
+                        {entry.synonyms_upgrade.basic_b1}
+                      </div>
+                    </div>
 
-                <div className="p-2.5 bg-[#E8B7AC]/45 border border-[#C92532]">
-                  <div className="font-mono text-[10px] font-bold uppercase text-[#C92532]">
-                    Đỉnh Cao Học Thuật (Band C1 - C2)
-                  </div>
-                  <div className="font-extrabold text-[#991D27] mt-0.5">
-                    {entry.synonyms_upgrade.mastery_c2.join(', ')}
-                  </div>
-                </div>
-              </div>
+                    {entry.synonyms_upgrade.academic_b2_c1.length > 0 && (
+                      <div className="p-2.5 bg-[#FAF6EE] border border-[#493B2D]">
+                        <div className="font-mono text-[10px] font-bold uppercase text-[#1E5E3A]">
+                          Mức Khá Giỏi (Band B2 - C1)
+                        </div>
+                        <div className="font-bold text-[#181614] mt-0.5">
+                          {entry.synonyms_upgrade.academic_b2_c1.join(', ')}
+                        </div>
+                      </div>
+                    )}
 
-              {/* Word Family Row */}
-              <div className="flex items-center gap-2 flex-wrap pt-1 text-xs font-dm">
-                <span className="font-oswald font-bold uppercase text-[#51483D]">Họ từ (Word Family):</span>
-                {Object.entries(entry.word_family).map(([posKey, words]) =>
-                  words && words.length > 0 ? (
-                    <span
-                      key={posKey}
-                      className="px-2.5 py-0.5 bg-[#FAF6EE] border border-[#493B2D] font-mono text-[11px]"
-                    >
-                      <strong className="text-[#C92532]">{posKey}:</strong> {words.join(', ')}
-                    </span>
-                  ) : null
+                    {entry.synonyms_upgrade.mastery_c2.length > 0 && (
+                      <div className="p-2.5 bg-[#E8B7AC]/45 border border-[#C92532]">
+                        <div className="font-mono text-[10px] font-bold uppercase text-[#C92532]">
+                          Đỉnh Cao Học Thuật (Band C1 - C2)
+                        </div>
+                        <div className="font-extrabold text-[#991D27] mt-0.5">
+                          {entry.synonyms_upgrade.mastery_c2.join(', ')}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
+
+                {/* Word Family Row */}
+                <div className="flex items-center gap-2 flex-wrap pt-1 text-xs font-dm">
+                  <span className="font-oswald font-bold uppercase text-[#51483D]">Họ từ (Word Family):</span>
+                  {Object.entries(entry.word_family).map(([posKey, words]) =>
+                    words && words.length > 0 ? (
+                      <span
+                        key={posKey}
+                        className="px-2.5 py-0.5 bg-[#FAF6EE] border border-[#493B2D] font-mono text-[11px]"
+                      >
+                        <strong className="text-[#C92532]">{posKey}:</strong> {words.join(', ')}
+                      </span>
+                    ) : null
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* 5. CATEGORIZED OXFORD COLLOCATIONS */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-oswald font-bold text-sm uppercase tracking-wider text-[#181614] flex items-center gap-2">
-                  <span className="w-2 h-2 bg-[#C92532]" />
-                  <span>Cụm Từ Kết Hợp Ăn Điểm (Oxford Academic Collocations)</span>
-                </h3>
-                <span className="text-[11px] font-mono text-[#51483D]">
-                  Bấm vào từng cụm để nghe phát âm
-                </span>
-              </div>
+            {entry.collocations.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-oswald font-bold text-sm uppercase tracking-wider text-[#181614] flex items-center gap-2">
+                    <span className="w-2 h-2 bg-[#C92532]" />
+                    <span>Cụm Từ Kết Hợp Ăn Điểm (Oxford Academic Collocations)</span>
+                  </h3>
+                  <span className="text-[11px] font-mono text-[#51483D]">
+                    Bấm vào từng cụm để nghe phát âm
+                  </span>
+                </div>
 
-              <div
-                data-sound="none"
-                onClick={(e) => e.stopPropagation()}
-                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
-              >
-                {entry.collocations.map((col, idx) => {
-                  const isPlayingCol = speakingText === col.phrase;
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      data-sound="none"
-                      data-speak-only="true"
-                      data-speak="true"
-                      data-collocation="true"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handlePlayAudio(col.phrase);
-                      }}
-                      className={`collocation-tag p-3 rounded-[2px] border text-left transition-all flex items-start justify-between gap-2 cursor-pointer ${
-                        isPlayingCol
-                          ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
-                          : 'bg-[#FAF6EE] hover:bg-[#E9DCC2] text-[#181614] border-[#493B2D]'
-                      }`}
-                    >
-                      <div className="space-y-0.5 min-w-0">
-                        <span
-                          className={`inline-block font-mono text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-[2px] ${
-                            isPlayingCol
-                              ? 'bg-[#181614] text-[#F1E7D3]'
-                              : 'bg-[#E9DCC2] text-[#C92532] border border-[#C92532]/40'
-                          }`}
-                        >
-                          {col.category}
-                        </span>
-                        <div className="font-dm font-extrabold text-xs sm:text-sm pt-0.5">
-                          {col.phrase}
-                        </div>
-                        <div
-                          className={`text-xs font-dm ${
-                            isPlayingCol ? 'text-[#F1E7D3]/90' : 'text-[#51483D]'
-                          }`}
-                        >
-                          ↳ {col.meaning_vi}
-                        </div>
-                      </div>
-                      <Volume2
-                        className={`w-4 h-4 shrink-0 mt-1 ${
-                          isPlayingCol ? 'text-[#F1E7D3]' : 'text-[#C92532]'
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 6. MULTI-CONTEXT EXAMPLES WITH AUDIO & KEYWORD HIGHLIGHT */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-oswald font-bold text-sm uppercase tracking-wider text-[#181614] flex items-center gap-2">
-                  <MessageSquareQuote className="w-4 h-4 text-[#C92532]" />
-                  <span>Hệ Thống Câu Ví Dụ Đa Ngữ Cảnh (Speaking • Writing Task 2 • Collocation)</span>
-                </h3>
-                <span className="text-[11px] font-mono text-[#51483D]">
-                  {entry.examples.length} ngữ cảnh thực chiến
-                </span>
-              </div>
-
-              <div
-                data-sound="none"
-                onClick={(e) => e.stopPropagation()}
-                className="space-y-2.5"
-              >
-                {entry.examples.map((ex, idx) => {
-                  const isPlayingEx = speakingText === ex.sentence_en;
-                  return (
-                    <div
-                      key={idx}
-                      data-sound="none"
-                      data-speak-only="true"
-                      data-example="true"
-                      onClick={(e) => e.stopPropagation()}
-                      className="example-box p-3.5 bg-[#FAF6EE] border-2 border-[#493B2D] rounded-[2px] space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2 py-0.5 bg-[#181614] text-[#F1E7D3] font-mono text-[10px] font-bold uppercase tracking-wider">
-                          {idx + 1}. {ex.context_type}
-                        </span>
-
-                        <button
-                          type="button"
-                          data-sound="none"
-                          data-speak-only="true"
-                          data-speak="true"
-                          data-example="true"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handlePlayAudio(ex.sentence_en);
-                          }}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border text-[11px] font-mono font-bold transition-colors cursor-pointer ${
-                            isPlayingEx
-                              ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
-                              : 'bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] border-[#493B2D]'
-                          }`}
-                          title="Nghe đọc cả câu ví dụ này"
-                        >
-                          <Volume2 className="w-3.5 h-3.5 text-[#C92532]" />
-                          <span>Nghe cả câu</span>
-                        </button>
-                      </div>
-
-                      <p
+                <div
+                  data-sound="none"
+                  onClick={(e) => e.stopPropagation()}
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+                >
+                  {entry.collocations.map((col, idx) => {
+                    const isPlayingCol = speakingText === col.phrase;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
                         data-sound="none"
                         data-speak-only="true"
                         data-speak="true"
-                        data-example="true"
+                        data-collocation="true"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handlePlayAudio(ex.sentence_en);
+                          handlePlayAudio(col.phrase);
                         }}
-                        title="Bấm để nghe phát âm câu ví dụ này"
-                        className="example-sentence font-serif italic font-bold text-sm sm:text-[15px] text-[#181614] hover:text-[#C92532] leading-relaxed cursor-pointer transition-colors"
+                        className={`collocation-tag p-3 rounded-[2px] border text-left transition-all flex items-start justify-between gap-2 cursor-pointer ${
+                          isPlayingCol
+                            ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
+                            : 'bg-[#FAF6EE] hover:bg-[#E9DCC2] text-[#181614] border-[#493B2D]'
+                        }`}
                       >
-                        “{renderHighlightedSentence(ex.sentence_en, ex.highlight_keyword)}”
-                      </p>
-
-                      <p className="text-xs font-dm text-[#51483D] flex items-start gap-1.5">
-                        <span className="text-[#C92532] font-bold">↳</span>
-                        <span>{ex.translation_vi}</span>
-                      </p>
-                    </div>
-                  );
-                })}
+                        <div className="space-y-0.5 min-w-0">
+                          <span
+                            className={`inline-block font-mono text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-[2px] ${
+                              isPlayingCol
+                                ? 'bg-[#181614] text-[#F1E7D3]'
+                                : 'bg-[#E9DCC2] text-[#C92532] border border-[#C92532]/40'
+                            }`}
+                          >
+                            {col.category}
+                          </span>
+                          <div className="font-dm font-extrabold text-xs sm:text-sm pt-0.5">
+                            {col.phrase}
+                          </div>
+                          {col.meaning_vi && (
+                            <div
+                              className={`text-xs font-dm ${
+                                isPlayingCol ? 'text-[#F1E7D3]/90' : 'text-[#51483D]'
+                              }`}
+                            >
+                              ↳ {col.meaning_vi}
+                            </div>
+                          )}
+                        </div>
+                        <Volume2
+                          className={`w-4 h-4 shrink-0 mt-1 ${
+                            isPlayingCol ? 'text-[#F1E7D3]' : 'text-[#C92532]'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* 6. MULTI-CONTEXT EXAMPLES WITH AUDIO & KEYWORD HIGHLIGHT */}
+            {(() => {
+              const seenEx = new Set<string>();
+              const validModalExamples = (entry.examples || []).filter((ex) => {
+                if (!ex || isBlank(ex.sentence_en)) return false;
+                const trimmed = ex.sentence_en.trim();
+                if (trimmed.length <= 2 || trimmed === '""' || trimmed === '“”' || trimmed === '--') {
+                  return false;
+                }
+                const key = trimmed.toLowerCase();
+                if (seenEx.has(key)) return false;
+                seenEx.add(key);
+                return true;
+              });
+              if (validModalExamples.length === 0) return null;
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-oswald font-bold text-sm uppercase tracking-wider text-[#181614] flex items-center gap-2">
+                      <MessageSquareQuote className="w-4 h-4 text-[#C92532]" />
+                      <span>Hệ Thống Câu Ví Dụ Đa Ngữ Cảnh (Speaking • Writing Task 2 • Collocation)</span>
+                    </h3>
+                    <span className="text-[11px] font-mono text-[#51483D]">
+                      {validModalExamples.length} ngữ cảnh thực chiến
+                    </span>
+                  </div>
+
+                  <div
+                    data-sound="none"
+                    onClick={(e) => e.stopPropagation()}
+                    className="space-y-2.5"
+                  >
+                    {validModalExamples.map((ex, idx) => {
+                      const isPlayingEx = speakingText === ex.sentence_en;
+                      const validVi =
+                        !isBlank(ex.translation_vi) &&
+                        ex.translation_vi.trim() !== '""' &&
+                        ex.translation_vi.trim() !== '“”' &&
+                        ex.translation_vi.trim() !== '--';
+                      return (
+                        <div
+                          key={idx}
+                          data-sound="none"
+                          data-speak-only="true"
+                          data-example="true"
+                          onClick={(e) => e.stopPropagation()}
+                          className="example-box p-3.5 bg-[#FAF6EE] border-2 border-[#493B2D] rounded-[2px] space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="px-2 py-0.5 bg-[#181614] text-[#F1E7D3] font-mono text-[10px] font-bold uppercase tracking-wider">
+                              {idx + 1}. {ex.context_type}
+                            </span>
+
+                            <button
+                              type="button"
+                              data-sound="none"
+                              data-speak-only="true"
+                              data-speak="true"
+                              data-example="true"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handlePlayAudio(ex.sentence_en);
+                              }}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border text-[11px] font-mono font-bold transition-colors cursor-pointer ${
+                                isPlayingEx
+                                  ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
+                                  : 'bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] border-[#493B2D]'
+                              }`}
+                              title="Nghe đọc cả câu ví dụ này"
+                            >
+                              <Volume2 className="w-3.5 h-3.5 text-[#C92532]" />
+                              <span>Nghe cả câu</span>
+                            </button>
+                          </div>
+
+                          <p
+                            data-sound="none"
+                            data-speak-only="true"
+                            data-speak="true"
+                            data-example="true"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePlayAudio(ex.sentence_en);
+                            }}
+                            title="Bấm để nghe phát âm câu ví dụ này"
+                            className="example-sentence font-serif italic font-bold text-sm sm:text-[15px] text-[#181614] hover:text-[#C92532] leading-relaxed cursor-pointer transition-colors"
+                          >
+                            “{renderHighlightedSentence(ex.sentence_en, ex.highlight_keyword)}”
+                          </p>
+
+                          {validVi && (
+                            <p className="text-xs font-dm text-[#51483D] flex items-start gap-1.5">
+                              <span className="text-[#C92532] font-bold">↳</span>
+                              <span>{ex.translation_vi}</span>
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </motion.div>
       </div>

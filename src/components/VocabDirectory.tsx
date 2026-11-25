@@ -1,30 +1,35 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useDeferredValue } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import confetti from 'canvas-confetti';
 import { 
   Search, Volume2, 
   Lightbulb, RotateCcw,
   X, Check, ArrowRight,
-  Undo2, Star, Shuffle, ChevronDown, BookOpen
+  Undo2, Star, Shuffle, ChevronDown, BookOpen, Plus
 } from 'lucide-react';
 import { VOCAB_DATABASE, GRAMMAR_TIPS, VocabItem } from '../data/vocabularyData';
 import {
   getOxford30AsVocabItems,
+  getMergedVocabularyPool,
   resolveEnrichedWordEntry,
   getSixCollocationsForWord,
-  getTwoExamplesForWord
+  getTwoExamplesForWord,
+  sanitizeNote,
+  isBlank
 } from '../data/academicLexiconEnrichment';
+import { isCustomVocabItem } from '../data/vocabSanitize';
 import {
   EXTRA_GRAMMAR_TIPS,
   getTwoGrammarExamplePairs
 } from '../data/doubledWorkspaceData';
 import { AcademicWordDetailModal } from './AcademicWordDetailModal';
+import { ContentImporterModal } from './ContentImporterModal';
 import { getMasteredWordIds, toggleMasteredWord } from '../utils/storage';
 import { speakWord } from '../utils/soundAndSpeech';
 import { playTier4Stamp } from '../utils/soundManager';
 import { useAnalytics } from '../context/AnalyticsContext';
 import { TutorExplanationData } from './LiveAiTutorModal';
-import { loadCustomContentStore, CUSTOM_CONTENT_EVENT } from '../services/customContentStore';
+import { loadCustomContentStore, CUSTOM_CONTENT_EVENT, CUSTOM_USER_VOCAB_EVENT } from '../services/customContentStore';
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engravings';
 import { shuffleArray } from '../utils/shuffle';
 
@@ -37,10 +42,11 @@ interface VocabDirectoryProps {
 
 export type DirectoryTab = 'unlearned' | 'mastered' | 'all' | 'grammar';
 
-const INITIAL_BATCH_SIZE = 40;
+const INITIAL_BATCH_SIZE = 24;
 
 const TOPICS = [
   { id: 'all', label: 'Tất cả chủ đề' },
+  { id: 'modern-lexicon', label: '★ Ngôn ngữ Hiện đại (IG, TikTok, Threads & IELTS Bridge)' },
   { id: 'oxford-c1-c2', label: '★ Đợt 1: 600+ Từ Học Thuật C1-C2 (AWL + Oxford + Pearson)' },
   { id: 'awl-sublist-1', label: '↳ AWL Sublist 1 (Coxhead - Tần suất cao nhất)' },
   { id: 'awl-sublist-2', label: '↳ AWL Sublist 2 (Coxhead - Học thuật cốt lõi)' },
@@ -78,6 +84,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
   const { recordLearningWord, wordProgressMap } = useAnalytics();
   const [activeTab, setActiveTab] = useState<DirectoryTab>('unlearned');
   const [searchTerm, setSearchTerm] = useState<string>(initialSearchQuery);
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
   const [selectedPos, setSelectedPos] = useState<string>('all');
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
@@ -87,6 +94,13 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
   const [playingWord, setPlayingWord] = useState<string | null>(null);
   const [customVocab, setCustomVocab] = useState<VocabItem[]>(() => loadCustomContentStore().customVocab);
   const [selectedDetailWord, setSelectedDetailWord] = useState<VocabItem | null>(null);
+  const [isImporterOpen, setIsImporterOpen] = useState<boolean>(false);
+  const [recallMode, setRecallMode] = useState<'none' | 'redact-meaning' | 'redact-word'>('none');
+  const [revealedCardIds, setRevealedCardIds] = useState<Record<string, boolean>>({});
+
+  const toggleRevealCard = useCallback((id: string) => {
+    setRevealedCardIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
 
   useEffect(() => {
     if (initialSearchQuery !== undefined && initialSearchQuery.trim() !== '') {
@@ -111,55 +125,40 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
   useEffect(() => {
     const refreshCustom = () => {
       setCustomVocab(loadCustomContentStore().customVocab);
+      setVisibleCount((prev) => Math.max(prev, INITIAL_BATCH_SIZE));
     };
     const refreshMasterySync = () => {
       setMasteredIds(getMasteredWordIds());
     };
     window.addEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
+    window.addEventListener(CUSTOM_USER_VOCAB_EVENT, refreshCustom);
     window.addEventListener('master-english-word-progress-changed', refreshMasterySync);
     window.addEventListener('storage', refreshMasterySync);
     return () => {
       window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
+      window.removeEventListener(CUSTOM_USER_VOCAB_EVENT, refreshCustom);
       window.removeEventListener('master-english-word-progress-changed', refreshMasterySync);
       window.removeEventListener('storage', refreshMasterySync);
     };
   }, []);
 
   const allVocabDatabase = useMemo<VocabItem[]>(() => {
-    const oxfordItems = getOxford30AsVocabItems();
-    const oxfordByKey = new Map<string, VocabItem>(
-      oxfordItems.map((ox) => [ox.word.toLowerCase().trim(), ox])
-    );
-    const seenWords = new Set<string>();
-    const combined: VocabItem[] = [];
-
-    for (const item of [...oxfordItems, ...customVocab, ...VOCAB_DATABASE]) {
-      const key = item.word.toLowerCase().trim();
-      if (!seenWords.has(key)) {
-        seenWords.add(key);
-        combined.push(item);
-      } else {
-        const matchedOx = oxfordByKey.get(key);
-        if (matchedOx) {
-          const existingIdx = combined.findIndex((c) => c.word.toLowerCase().trim() === key);
-          if (existingIdx >= 0) {
-            const mergedTags = Array.from(
-              new Set([...(combined[existingIdx].tags || []), ...(matchedOx.tags || []), ...(item.tags || [])])
-            );
-            combined[existingIdx] = {
-              ...combined[existingIdx],
-              tags: mergedTags
-            };
-          }
-        }
-      }
-    }
-    return combined;
+    return getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
   }, [customVocab]);
 
-  // Dynamic shuffled base order so opening Kho từ or clicking "Đổi bộ từ / Làm mới" shows fresh vocabulary
+  const vocabByIdMap = useMemo(() => {
+    const map = new Map<string, VocabItem>();
+    for (const item of allVocabDatabase) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [allVocabDatabase]);
+
+  // Dynamic shuffled base order while keeping newly imported custom words pinned to the TOP of the list
   const shuffledDatabase = useMemo<VocabItem[]>(() => {
-    return shuffleArray([...allVocabDatabase]);
+    const customItems = allVocabDatabase.filter((item) => isCustomVocabItem(item));
+    const staticItems = allVocabDatabase.filter((item) => !isCustomVocabItem(item));
+    return [...customItems, ...shuffleArray(staticItems)];
   }, [allVocabDatabase, shuffleSeed]);
 
   // Toast feedback state when marking a word
@@ -177,19 +176,20 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const handlePlayWord = (word: string) => {
+  const handlePlayWord = useCallback((word: string) => {
     setPlayingWord(word);
     speakWord(word);
     setTimeout(() => {
       setPlayingWord((curr) => (curr === word ? null : curr));
     }, 1200);
-  };
+  }, []);
 
-  const handleToggle = (id: string, e?: React.MouseEvent) => {
+  const handleToggle = useCallback((id: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
     playTier4Stamp();
-    const isCurrentlyMastered = masteredIds.includes(id);
-    const targetWord = allVocabDatabase.find(item => item.id === id);
+    const currentMastered = getMasteredWordIds();
+    const isCurrentlyMastered = currentMastered.includes(id);
+    const targetWord = vocabByIdMap.get(id);
 
     toggleMasteredWord(id);
     const updated = getMasteredWordIds();
@@ -227,26 +227,26 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
         action: 'unlearned'
       });
     }
-  };
+  }, [vocabByIdMap, onMasteryChange, recordLearningWord]);
 
-  const handleUndoToast = () => {
+  const handleUndoToast = useCallback(() => {
     if (!toast) return;
     toggleMasteredWord(toast.id);
     setMasteredIds(getMasteredWordIds());
     onMasteryChange?.();
     setToast(null);
-  };
+  }, [toast, onMasteryChange]);
+
+  const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
 
   const masteredCount = useMemo(() => {
-    const masteredSet = new Set(masteredIds);
     return allVocabDatabase.reduce((acc, item) => (masteredSet.has(item.id) ? acc + 1 : acc), 0);
-  }, [masteredIds, allVocabDatabase]);
+  }, [masteredSet, allVocabDatabase]);
 
-  // Filter words across the ENTIRE ~4,000-word store with accent-insensitive + case-insensitive matching
+  // Filter words across the ENTIRE 5,468-word store with useDeferredValue + useMemo
   const filteredWords = useMemo(() => {
-    const rawTerm = searchTerm.trim().toLowerCase();
-    const normalizedTerm = removeVietnameseTones(rawTerm);
-    const masteredSet = new Set(masteredIds);
+    const rawTerm = deferredSearchTerm.trim().toLowerCase();
+    const normalizedTerm = rawTerm ? removeVietnameseTones(rawTerm) : '';
 
     // When searching, search across the full database and rank exact/prefix matches first;
     // when browsing, use the dynamically shuffled order so page 1 is never fixed.
@@ -255,14 +255,9 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     const matched = sourceList.filter(item => {
       const isMastered = masteredSet.has(item.id);
 
-      // Status filtering based on active tab (unless user is actively typing a search query)
-      if (!rawTerm) {
-        if (activeTab === 'unlearned' && isMastered) return false;
-        if (activeTab === 'mastered' && !isMastered) return false;
-      } else {
-        if (activeTab === 'mastered' && !isMastered) return false;
-        if (activeTab === 'unlearned' && isMastered) return false;
-      }
+      // Status filtering based on active tab
+      if (activeTab === 'unlearned' && isMastered) return false;
+      if (activeTab === 'mastered' && !isMastered) return false;
 
       // POS matching
       if (selectedPos !== 'all' && item.pos !== selectedPos) return false;
@@ -318,12 +313,12 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
       if (bWord.startsWith(rawTerm) && !aWord.startsWith(rawTerm)) return 1;
       return 0;
     });
-  }, [searchTerm, selectedPos, selectedLevel, selectedTopic, activeTab, masteredIds, allVocabDatabase, shuffledDatabase]);
+  }, [deferredSearchTerm, selectedPos, selectedLevel, selectedTopic, activeTab, masteredSet, allVocabDatabase, shuffledDatabase]);
 
   // Reset visible count whenever filters or tab changes
   useEffect(() => {
     setVisibleCount(INITIAL_BATCH_SIZE);
-  }, [searchTerm, selectedPos, selectedLevel, selectedTopic, activeTab, shuffleSeed]);
+  }, [deferredSearchTerm, selectedPos, selectedLevel, selectedTopic, activeTab, shuffleSeed]);
 
   const visibleWords = useMemo(() => {
     return filteredWords.slice(0, visibleCount);
@@ -334,14 +329,14 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     setVisibleCount(INITIAL_BATCH_SIZE);
   }, []);
 
-  const handleResetFilters = () => {
+  const handleResetFilters = useCallback(() => {
     setSearchTerm('');
     setSelectedTopic('all');
     setSelectedPos('all');
     setSelectedLevel('all');
     setShuffleSeed(Date.now() + Math.random());
     setVisibleCount(INITIAL_BATCH_SIZE);
-  };
+  }, []);
 
   const totalVocab = allVocabDatabase.length;
   const unlearnedCount = Math.max(0, totalVocab - masteredCount);
@@ -408,29 +403,31 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
       </AnimatePresence>
 
       {/* =====================================================================
-          1. ARCHETYPE A HEADER ("TỔNG KHO TƯ LIỆU" + CHÙA MỘT CỘT ENGRAVING)
+          1. HERO BANNER ("TRANG BÌA BÁO"): TỔNG KHO TƯ LIỆU + TOWER BRIDGE, LONDON
          ===================================================================== */}
       <HorizonEngravingHeader
-        engravingSrc={ENGRAVING_ASSETS.architecture.onePillarPagoda}
-        engravingAlt="One Pillar Pagoda (Chùa Một Cột) 19th-Century Engraving"
-        figLabel="FIG. III — CHÙA MỘT CỘT, ĐÔNG KINH"
-        imageWidthClass="w-[46%] sm:w-[44%]"
+        engravingSrc={ENGRAVING_ASSETS.architecture.towerBridgeLondon}
+        engravingAlt="Tower Bridge, London 19th-Century Engraving"
+        figLabel="FIG. III — TOWER BRIDGE, LONDON"
+        imageWidthClass="w-full md:w-[48%] lg:w-[48%]"
+        imageFitClass="w-full h-full object-cover object-center"
         timerPageId="tong_kho"
       >
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 bg-[#181614] text-[#F1E7D3]">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 flex-wrap mb-1">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#1B1816] text-[#F3EAD6]">
               ENCYCLOPEDIC ARCHIVE
             </span>
-            <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 bg-[#C92532] text-[#F1E7D3] border border-[#181614]">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#C8202B] text-[#F3EAD6] border border-[#1B1816] shadow-[2px_2px_0px_#1B1816]">
               TỔNG KHO TƯ LIỆU
             </span>
           </div>
-          <h1 className="font-serif font-black text-2xl sm:text-4xl leading-tight tracking-tight uppercase text-[#181614]">
-            TỔNG KHO TƯ LIỆU &amp; TRA CỨU BÁCH KHOA
-          </h1>
-          <p className="text-xs sm:text-sm font-serif italic text-[#51483D]">
-            "Hệ thống tra cứu toàn diện định nghĩa, phiên âm, ngữ cảnh và hồ sơ từ vựng."
+          <div className="font-headline uppercase text-[#1B1816] leading-[0.98] tracking-[-0.01em] text-[clamp(34px,3.6vw,52px)]">
+            <div>TỔNG KHO TƯ LIỆU &amp;</div>
+            <div className="mt-0.5">TRA CỨU BÁCH KHOA</div>
+          </div>
+          <p className="text-[14px] sm:text-[15px] font-serif italic font-bold text-[#51483D] pt-1">
+            “Hệ thống tra cứu toàn diện định nghĩa, phiên âm IPA, ngữ cảnh và ví dụ sử dụng.”
           </p>
         </div>
       </HorizonEngravingHeader>
@@ -441,13 +438,13 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
       <div className="space-y-3 pt-1">
         {activeTab !== 'grammar' && (
           <>
-            {/* Full-Width Vintage Search Bar across ~4,000 words */}
+            {/* Full-Width Vintage Search Bar across 5,000 words */}
             <div className="flex items-stretch w-full rounded-[6px] border-2 border-[#493B2D] bg-[#F1E7D3] overflow-hidden shadow-[2px_3px_0px_rgba(24,22,20,0.18)]">
               <div className="relative flex-1 flex items-center">
                 <Search className="w-5 h-5 text-[#181614] ml-4 shrink-0 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Tìm kiếm trong kho ~4.000 từ (từ tiếng Anh, nghĩa tiếng Việt, collocations)..."
+                  placeholder={`Tìm kiếm trong kho ${allVocabDatabase.length.toLocaleString('vi-VN')} từ (từ tiếng Anh, nghĩa tiếng Việt, collocations)...`}
                   value={searchTerm}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -608,9 +605,19 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
 
               <button
                 type="button"
+                onClick={() => setIsImporterOpen(true)}
+                className="px-3.5 py-1.5 rounded-[4px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border border-[#181614] font-oswald uppercase tracking-wider font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors shadow-[2px_2px_0px_#181614]"
+                title="Mở công cụ + Nạp / Mở Rộng Dữ Liệu Học Tập (Admin Only)"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>+ Nạp Từ Vựng Vào Kho</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleShuffleWords}
                 className="px-3 py-1.5 rounded-[4px] bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] border border-[#493B2D] font-dm font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors shadow-[1px_1px_0px_#181614]"
-                title="Xáo trộn ngẫu nhiên bộ từ hiển thị từ kho ~4.000 từ"
+                title={`Xáo trộn ngẫu nhiên bộ từ hiển thị từ kho ${allVocabDatabase.length.toLocaleString('vi-VN')} từ`}
               >
                 <Shuffle className="w-3.5 h-3.5 text-[#C92532]" />
                 <span>Đổi bộ từ / Làm mới</span>
@@ -623,6 +630,46 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
             </div>
           )}
         </div>
+
+        {/* ACTIVE RECALL BAR: NEWSPAPER REDACTION MODE (Gated behind SHOW_EXPERIMENTAL_UI = false) */}
+        {false && activeTab !== 'grammar' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#E1D2B5] border border-[#181614]">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 bg-[#181614] text-[#E9DCC2] font-mono text-[10px] font-bold uppercase tracking-wider">
+                RECALL MODE
+              </span>
+              <span className="text-xs font-serif font-bold text-[#181614]">
+                Chế Độ Che Nghĩa Chủ Động (Newspaper Redaction):
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'none', label: 'Hiện Toàn Bộ' },
+                  { id: 'redact-meaning', label: '⬛ Che Nghĩa Tiếng Việt' },
+                  { id: 'redact-word', label: '⬛ Che Từ Tiếng Anh' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setRecallMode(m.id);
+                    setRevealedCardIds({});
+                  }}
+                  className={`px-2.5 py-1 text-xs font-mono font-bold uppercase border border-[#181614] transition-colors cursor-pointer ${
+                    recallMode === m.id
+                      ? 'bg-[#8C1D18] text-[#E9DCC2]'
+                      : 'bg-[#E9DCC2] text-[#181614] hover:bg-[#D6C4A3]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* =====================================================================
@@ -676,15 +723,18 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
                 <AnimatePresence mode="popLayout">
                   {visibleWords.map((item, index) => {
-                    const isMastered = masteredIds.includes(item.id);
+                    const isMastered = masteredSet.has(item.id);
                     const srsStatus = wordProgressMap[item.id]?.status;
                     const isReviewing = !isMastered && (srsStatus === 'learning' || srsStatus === 'reviewing');
                     const isPlaying = playingWord === item.word;
                     const topicTag = (item.tags && item.tags[0]) || 'Academic';
                     const displayIndex = index + 1;
-                    const memoryNote =
-                      item.detailedNote ||
-                      `Chỉ sắc thái học thuật trọng tâm: "${item.word}" (${item.meaning.split(',')[0].toLowerCase()}).`;
+                    const enrichedItem = resolveEnrichedWordEntry(item);
+                    const memoryNote = isCustomVocabItem(item)
+                      ? !isBlank(item.detailedNote)
+                        ? String(item.detailedNote)
+                        : ''
+                      : sanitizeNote(item.detailedNote);
 
                     return (
                       <motion.div
@@ -699,19 +749,35 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                           {/* Row 1: Natural Index + Bold Headword + IPA Box + Right Action Buttons */}
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-baseline gap-2.5 flex-wrap min-w-0">
-                              <span className="font-mono font-bold text-sm text-[#51483D]">
+                              <span className="font-mono font-bold text-sm text-[#5C5549]">
                                 {displayIndex}.
                               </span>
                               <button
                                 type="button"
-                                onClick={() => handlePlayWord(item.word)}
-                                className="font-dm font-black text-2xl sm:text-[26px] text-[#181614] hover:text-[#C92532] transition-colors cursor-pointer text-left leading-none"
-                                title="Bấm để nghe phát âm"
+                                onClick={() => {
+                                  if (recallMode === 'redact-word' && !revealedCardIds[item.id]) {
+                                    toggleRevealCard(item.id);
+                                  } else {
+                                    handlePlayWord(item.word);
+                                  }
+                                }}
+                                className={`font-dm font-black text-2xl sm:text-[26px] text-[#181614] hover:text-[#8C1D18] transition-colors cursor-pointer text-left leading-none px-1 ${
+                                  recallMode === 'redact-word'
+                                    ? revealedCardIds[item.id]
+                                      ? 'newspaper-redacted-revealed'
+                                      : 'newspaper-redacted'
+                                    : ''
+                                }`}
+                                title={
+                                  recallMode === 'redact-word' && !revealedCardIds[item.id]
+                                    ? 'Bấm để mở khóa từ tiếng Anh'
+                                    : 'Bấm để nghe phát âm'
+                                }
                               >
                                 {item.word}
                               </button>
-                              {item.ipa && (
-                                <span className="px-2.5 py-0.5 rounded-[4px] bg-[#E9DCC2] border border-[#493B2D]/50 font-mono text-xs text-[#51483D]">
+                              {item.ipa && recallMode !== 'redact-word' && (
+                                <span className="px-2.5 py-0.5 rounded-none bg-[#E9DCC2] border border-[#181614]/50 font-mono text-xs text-[#5C5549]">
                                   {item.ipa}
                                 </span>
                               )}
@@ -791,9 +857,9 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                                 {item.level}
                               </span>
                             )}
-                            {resolveEnrichedWordEntry(item).source_corpus && (
+                            {enrichedItem.source_corpus && (
                               <span className="px-2 py-0.5 rounded-[4px] bg-[#181614] text-[#F1E7D3] border border-[#C92532] text-[10px] font-mono font-bold">
-                                ★ {resolveEnrichedWordEntry(item).source_corpus}
+                                ★ {enrichedItem.source_corpus}
                               </span>
                             )}
                             <span className="px-2.5 py-0.5 rounded-[4px] bg-[#E9DCC2] border border-[#493B2D]/60 text-[#51483D] text-[11px] font-dm font-semibold capitalize">
@@ -811,22 +877,52 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                             )}
                           </div>
 
-                          {/* Row 3: Bold Vietnamese Meaning */}
-                          <p className="font-dm font-extrabold text-[15px] text-[#181614] leading-snug">
-                            {item.meaning}
-                          </p>
+                          {/* Row 3: Bold Vietnamese Meaning (with Newspaper Redaction Active Recall support) */}
+                          <div
+                            onClick={() => {
+                              if (recallMode === 'redact-meaning') {
+                                toggleRevealCard(item.id);
+                              }
+                            }}
+                            title={
+                              recallMode === 'redact-meaning' && !revealedCardIds[item.id]
+                                ? 'Bấm vào dải mực đen để đối chiếu nghĩa tiếng Việt'
+                                : undefined
+                            }
+                            className="space-y-1"
+                          >
+                            <p
+                              className={`font-dm font-extrabold text-[15px] text-[#181614] leading-snug px-1.5 py-0.5 ${
+                                recallMode === 'redact-meaning'
+                                  ? revealedCardIds[item.id]
+                                    ? 'newspaper-redacted-revealed'
+                                    : 'newspaper-redacted'
+                                  : ''
+                              }`}
+                            >
+                              {item.meaning}
+                            </p>
+                            {recallMode === 'redact-meaning' && !revealedCardIds[item.id] && (
+                              <span className="inline-block font-mono text-[10px] font-bold uppercase text-[#8C1D18] cursor-pointer">
+                                [BẤM VÀO DẢI MỰC ĐEN ĐỂ LẬT NGHĨA]
+                              </span>
+                            )}
+                          </div>
 
                           {/* Row 4: Red Left-Bordered Memory Box */}
-                          <div className="p-2.5 rounded-[4px] bg-[#E9DCC2]/90 border border-[#493B2D]/40 border-l-4 border-l-[#C92532] text-xs font-dm text-[#181614] flex items-start gap-1.5">
-                            <span className="text-[#C92532] font-bold shrink-0">⚡</span>
-                            <span className="leading-relaxed">
-                              <strong className="text-[#C92532]">Ghi nhớ nhanh:</strong> {memoryNote}
-                            </span>
-                          </div>
+                          {memoryNote && (
+                            <div className="p-2.5 rounded-[4px] bg-[#E9DCC2]/90 border border-[#493B2D]/40 border-l-4 border-l-[#C92532] text-xs font-dm text-[#181614] flex items-start gap-1.5">
+                              <span className="text-[#C92532] font-bold shrink-0">⚡</span>
+                              <span className="leading-relaxed">
+                                <strong className="text-[#C92532]">Ghi nhớ nhanh:</strong> {memoryNote}
+                              </span>
+                            </div>
+                          )}
 
                           {/* Row 5: Collocations Chips (6 Academic Collocations) */}
                           {(() => {
                             const sixCollocations = getSixCollocationsForWord(item);
+                            if (sixCollocations.length === 0) return null;
                             return (
                               <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                                 <span className="text-xs font-dm font-extrabold text-[#181614]">
@@ -860,6 +956,18 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                         <div className="pt-2 border-t border-[#493B2D]/25 space-y-2 text-xs">
                           {(() => {
                             const twoEx = getTwoExamplesForWord(item);
+                            const validEx1 =
+                              !isBlank(twoEx.en1) &&
+                              twoEx.en1.trim().length > 2 &&
+                              twoEx.en1.trim() !== '""' &&
+                              twoEx.en1.trim() !== '“”';
+                            if (!validEx1) return null;
+                            const validEx2 =
+                              !isBlank(twoEx.en2) &&
+                              twoEx.en2.trim().length > 2 &&
+                              twoEx.en2.trim() !== '""' &&
+                              twoEx.en2.trim() !== '“”' &&
+                              twoEx.en2.trim().toLowerCase() !== twoEx.en1.trim().toLowerCase();
                             return (
                               <div data-sound="none" data-example="true" className="example-box space-y-1.5">
                                 <div className="space-y-0.5">
@@ -893,56 +1001,73 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                                       <Volume2 className="w-3.5 h-3.5" />
                                     </button>
                                   </div>
-                                  <p className="font-dm text-[#51483D] flex items-start gap-1.5">
-                                    <span className="text-[#C92532] font-bold">↳</span>
-                                    <span>{twoEx.vi1}</span>
-                                  </p>
+                                  {!isBlank(twoEx.vi1) && twoEx.vi1.trim() !== '""' && twoEx.vi1.trim() !== '“”' && (
+                                    <p className="font-dm text-[#51483D] flex items-start gap-1.5">
+                                      <span className="text-[#C92532] font-bold">↳</span>
+                                      <span>{twoEx.vi1}</span>
+                                    </p>
+                                  )}
                                 </div>
 
-                                <div className="space-y-0.5 pt-1 border-t border-dashed border-[#493B2D]/25">
-                                  <div className="flex items-start justify-between gap-2">
-                                    <p
-                                      data-sound="none"
-                                      data-speak="true"
-                                      data-speak-only="true"
-                                      data-example="true"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        speakWord(twoEx.en2);
-                                      }}
-                                      title="Bấm để nghe phát âm câu ví dụ 2"
-                                      className="example-sentence font-serif italic font-bold text-[13px] text-[#181614] hover:text-[#C92532] leading-relaxed cursor-pointer transition-colors"
-                                    >
-                                      “{twoEx.en2}”
-                                    </p>
-                                    <button
-                                      type="button"
-                                      data-sound="none"
-                                      data-speak="true"
-                                      data-speak-only="true"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        speakWord(twoEx.en2);
-                                      }}
-                                      className="p-1 rounded-[3px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 text-[#C92532] shrink-0 cursor-pointer"
-                                      title="Nghe phát âm cả câu ví dụ 2"
-                                    >
-                                      <Volume2 className="w-3.5 h-3.5" />
-                                    </button>
+                                {validEx2 && (
+                                  <div className="space-y-0.5 pt-1 border-t border-dashed border-[#493B2D]/25">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <p
+                                        data-sound="none"
+                                        data-speak="true"
+                                        data-speak-only="true"
+                                        data-example="true"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          speakWord(twoEx.en2);
+                                        }}
+                                        title="Bấm để nghe phát âm câu ví dụ 2"
+                                        className="example-sentence font-serif italic font-bold text-[13px] text-[#181614] hover:text-[#C92532] leading-relaxed cursor-pointer transition-colors"
+                                      >
+                                        “{twoEx.en2}”
+                                      </p>
+                                      <button
+                                        type="button"
+                                        data-sound="none"
+                                        data-speak="true"
+                                        data-speak-only="true"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          speakWord(twoEx.en2);
+                                        }}
+                                        className="p-1 rounded-[3px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 text-[#C92532] shrink-0 cursor-pointer"
+                                        title="Nghe phát âm cả câu ví dụ 2"
+                                      >
+                                        <Volume2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                    {!isBlank(twoEx.vi2) && twoEx.vi2.trim() !== '""' && twoEx.vi2.trim() !== '“”' && (
+                                      <p className="font-dm text-[#51483D] flex items-start gap-1.5">
+                                        <span className="text-[#C92532] font-bold">↳</span>
+                                        <span>{twoEx.vi2}</span>
+                                      </p>
+                                    )}
                                   </div>
-                                  <p className="font-dm text-[#51483D] flex items-start gap-1.5">
-                                    <span className="text-[#C92532] font-bold">↳</span>
-                                    <span>{twoEx.vi2}</span>
-                                  </p>
-                                </div>
+                                )}
                               </div>
                             );
                           })()}
 
                           <div className="flex items-center justify-between gap-2 pt-1">
-                            <span className="text-[11px] font-mono text-[#51483D] truncate">
-                              Lexical Upgrade: <strong className="text-[#C92532]">{resolveEnrichedWordEntry(item).upgrade_from} → {item.word}</strong>
-                            </span>
+                            {(() => {
+                              const upg = enrichedItem.upgrade_from;
+                              if (
+                                isBlank(upg) ||
+                                /change\s*\/\s*affect|important\s*factor\s*\/\s*issue|\[(verb|noun|adj|adv)\]/i.test(upg)
+                              ) {
+                                return <span />;
+                              }
+                              return (
+                                <span className="text-[11px] font-mono text-[#51483D] truncate">
+                                  Lexical Upgrade: <strong className="text-[#C92532]">{upg} → {item.word}</strong>
+                                </span>
+                              );
+                            })()}
                             <button
                               type="button"
                               data-sound="sub"
@@ -1039,19 +1164,21 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                     >
                       {pairs.wrong1}
                     </p>
-                    <p
-                      data-sound="none"
-                      data-speak="true"
-                      data-speak-only="true"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        speakWord(pairs.wrong2);
-                      }}
-                      title="Bấm để nghe phát âm câu tiếng Anh"
-                      className="example-sentence text-[#181614] hover:text-[#C92532] italic font-mono pt-1 border-t border-[#C92532]/30 cursor-pointer transition-colors"
-                    >
-                      {pairs.wrong2}
-                    </p>
+                    {!isBlank(pairs.wrong2) && (
+                      <p
+                        data-sound="none"
+                        data-speak="true"
+                        data-speak-only="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakWord(pairs.wrong2);
+                        }}
+                        title="Bấm để nghe phát âm câu tiếng Anh"
+                        className="example-sentence text-[#181614] hover:text-[#C92532] italic font-mono pt-1 border-t border-[#C92532]/30 cursor-pointer transition-colors"
+                      >
+                        {pairs.wrong2}
+                      </p>
+                    )}
                   </div>
 
                   <div data-sound="none" className="example-box p-3 bg-[#E9DCC2] border border-[#493B2D] rounded-[4px] space-y-1">
@@ -1069,19 +1196,21 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                     >
                       {pairs.correct1}
                     </p>
-                    <p
-                      data-sound="none"
-                      data-speak="true"
-                      data-speak-only="true"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        speakWord(pairs.correct2);
-                      }}
-                      title="Bấm để nghe phát âm câu tiếng Anh chuẩn"
-                      className="example-sentence text-[#181614] hover:text-[#C92532] font-mono pt-1 border-t border-[#493B2D]/30 cursor-pointer transition-colors"
-                    >
-                      {pairs.correct2}
-                    </p>
+                    {!isBlank(pairs.correct2) && (
+                      <p
+                        data-sound="none"
+                        data-speak="true"
+                        data-speak-only="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakWord(pairs.correct2);
+                        }}
+                        title="Bấm để nghe phát âm câu tiếng Anh chuẩn"
+                        className="example-sentence text-[#181614] hover:text-[#C92532] font-mono pt-1 border-t border-[#493B2D]/30 cursor-pointer transition-colors"
+                      >
+                        {pairs.correct2}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -1123,6 +1252,12 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
             );
           }
         }}
+      />
+
+      <ContentImporterModal
+        isOpen={isImporterOpen}
+        onClose={() => setIsImporterOpen(false)}
+        defaultTab="vocab"
       />
     </div>
   );

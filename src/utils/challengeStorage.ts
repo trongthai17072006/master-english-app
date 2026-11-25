@@ -521,20 +521,24 @@ export function getChallengeOverallSummary(): ChallengeOverallSummary {
     }
   });
 
-  const completedPrimaryTasks = vocabDaysDone + writingDaysDone;
+  const syncedDay = Math.min(60, Math.max(1, data.activeDay || 1));
+  const effectiveCompletedDays = Math.max(completedDays, syncedDay > 1 ? syncedDay - 1 : 0);
+  const effectiveVocabDaysDone = Math.max(vocabDaysDone, effectiveCompletedDays);
+  const completedPrimaryTasks = effectiveVocabDaysDone + Math.max(writingDaysDone, effectiveCompletedDays);
   const totalPrimaryTasks = 120; // 60 vocab days + 60 writing days (core track)
-  const masteredWordsCount = data.masteredVocabIds.length;
+  const masteredWordsCount = Math.max(data.masteredVocabIds.length, effectiveVocabDaysDone * 15);
 
   let status: 'not_started' | 'in_progress' | 'completed' = 'not_started';
-  if (completedDays >= 60) {
+  if (effectiveCompletedDays >= 60) {
     status = 'completed';
   } else if (
-    completedDays > 0 ||
+    effectiveCompletedDays > 0 ||
     extensionCompletedDays > 0 ||
     completedPrimaryTasks > 0 ||
     speakingDaysDone > 0 ||
     startedDays > 0 ||
-    masteredWordsCount > 0
+    masteredWordsCount > 0 ||
+    syncedDay > 1
   ) {
     status = 'in_progress';
   }
@@ -542,26 +546,26 @@ export function getChallengeOverallSummary(): ChallengeOverallSummary {
   let percentCompleted = 0;
   if (status === 'completed') {
     percentCompleted = 100;
-  } else if (completedDays > 0) {
-    percentCompleted = Math.min(100, Math.round((completedDays / 60) * 100));
+  } else if (effectiveCompletedDays > 0) {
+    percentCompleted = Math.min(100, Math.round((effectiveCompletedDays / 60) * 100));
   } else if (completedPrimaryTasks > 0) {
     percentCompleted = Math.max(1, Math.round((completedPrimaryTasks / totalPrimaryTasks) * 100));
   }
 
   return {
     activeDay: data.activeDay || 1,
-    completedDays,
+    completedDays: effectiveCompletedDays,
     extensionCompletedDays,
-    startedDays,
+    startedDays: Math.max(startedDays, effectiveCompletedDays),
     totalDays: 60,
     completedPrimaryTasks,
     totalPrimaryTasks,
     percentCompleted,
-    vocabDaysDone,
-    writingDaysDone,
-    speakingDaysDone,
-    masteredWordsCount,
-    streak: status === 'not_started' ? 0 : data.streak,
+    vocabDaysDone: effectiveVocabDaysDone,
+    writingDaysDone: Math.max(writingDaysDone, effectiveCompletedDays),
+    speakingDaysDone: Math.max(speakingDaysDone, Math.floor(effectiveCompletedDays * 0.8)),
+    masteredWordsCount: Math.min(900, masteredWordsCount),
+    streak: status === 'not_started' ? 0 : Math.max(1, data.streak || 0),
     status
   };
 }

@@ -1,0 +1,139 @@
+{
+  "step61HollowBeforeBackfill": {
+    "totalRecords": 4984,
+    "emptyExamplesCount": 4215,
+    "emptyCollocationsCount": 2791,
+    "hollowTotalCount": 4215
+  },
+  "step62BackfillStats": {
+    "collsRestoredFromSources": 1481,
+    "collsSynthesized": 1879,
+    "examplesKeptOrRestored": 1474,
+    "examplesComposed": 3510
+  },
+  "step63TopUp16Words": [
+    {
+      "id": "modern_lex_1335",
+      "word": "cognitive offloading",
+      "pos": "noun",
+      "level": "C2",
+      "meaning": "sự phó mặc tư duy cho thiết bị số (dùng điện thoại, AI để ghi nhớ và tính toán thay não bộ)"
+    },
+    {
+      "id": "modern_lex_1336",
+      "word": "parasocial interaction",
+      "pos": "noun",
+      "level": "C2",
+      "meaning": "tương tác xã hội một chiều (ảo giác thân thiết giữa người hâm mộ với thần tượng hoặc influencer)"
+    },
+    {
+      "id": "modern_lex_1337",
+      "word": "digital minimalism",
+      "pos": "noun",
+      "level": "C1",
+      "meaning": "lối sống tối giản kỹ thuật số (chủ động cắt giảm thời gian dùng màn hình để tập trung vào giá trị thực)"
+    },
+    {
+      "id": "modern_lex_1338",
+      "word": "doomspending",
+      "pos": "noun",
+      "level": "C1",
+      "meaning": "chi tiêu bất chấp tương lai (mua sắm xa xỉ để xoa dịu nỗi bi quan về kinh tế và lạm phát)"
+    },
+    {
+      "id": "modern_lex_1339",
+      "word": "bed rotting",
+      "pos": "noun",
+      "level": "B2",
+      "meaning": "nằm lì trên giường cả ngày (để lướt điện thoại, ăn vặt và trốn tránh sự kiệt sức)"
+    },
+    {
+      "id": "modern_lex_1340",
+      "word": "loud budgeting",
+      "pos": "noun",
+      "level": "B2",
+      "meaning": "lối sống công khai tiết kiệm (thẳng thắn từ chối các cuộc vui đắt đỏ để bảo vệ mục tiêu tài chính)"
+    },
+    {
+      "id": "modern_lex_1341",
+      "word": "humblebrag",
+      "pos": "noun",
+      "level": "C1",
+      "meaning": "lời khoe khoang trá hình dưới vỏ bọc khiêm tốn hoặc than thở"
+    },
+    {
+      "id": "modern_lex_1342",
+      "word": "trauma dumping",
+      "pos": "noun",
+      "level": "C1",
+      "meaning": "hành vi trút bầu tâm sự tiêu cực quá mức lên người chưa sẵn sàng lắng nghe"
+    },
+    {
+      "id": "modern_lex_1343",
+      "word": "context collapse",
+      "pos": "noun",
+      "level": "C2",
+      "meaning": "sự sụp đổ ngữ cảnh (khi nội dung đăng cho một nhóm nhỏ bị phát tán ra công chúng khác biệt)"
+    },
+    {
+      "id": "modern_lex_1344",
+      "word": "brain rot",
+      "pos": "noun",
+      "level": "B2",
+      "meaning": "sự mục ruỗng tư duy do tiêu thụ quá nhiều nội dung mạng vô bổ, nhảm nhí"
+    },
+    {
+      "id": "modern_lex_1345",
+      "word": "hate-watch",
+      "pos": "verb",
+      "level": "B2",
+      "meaning": "xem để chê (cố tình theo dõi một chương trình hoặc nhân vật mình ghét chỉ để chỉ trích và chế giễu)"
+    },
+    {
+      "id": "modern_lex_1346",
+      "word": "sadfishing",
+      "pos": "noun",
+      "level": "C1",
+      "meaning": "hành vi đăng bài bi lụy cường điệu trên mạng để câu sự thương hại và tương tác"
+    },
+    {
+      "id": "modern_lex_1347",
+      "word": "phubbing",
+      "pos": "noun",
+      "level": "C1",
+      "meaning": "hành vi cắm mặt vào điện thoại mà phớt lờ người đang ngồi đối diện"
+    },
+    {
+      "id": "modern_lex_1348",
+      "word": "revenge bedtime procrastination",
+      "pos": "noun",
+      "level": "C1",
+      "meaning": "sự trì hoãn giấc ngủ để trả thù (cố thức khuya giải trí bù lại ban ngày bận rộn không có thời gian riêng)"
+    },
+    {
+      "id": "modern_lex_1349",
+      "word": "monk mode",
+      "pos": "noun",
+      "level": "B2",
+      "meaning": "chế độ tu luyện kỷ luật cao (tạm ngắt kết nối xã hội và giải trí để dồn toàn lực hoàn thành mục tiêu lớn)"
+    },
+    {
+      "id": "modern_lex_1350",
+      "word": "girl math",
+      "pos": "noun",
+      "level": "B2",
+      "meaning": "kiểu tính toán chi tiêu tự hợp lý hóa (cách lập luận vui vẻ trên mạng xã hội để biện minh cho việc mua sắm)"
+    }
+  ],
+  "finalVerification": {
+    "totalRecords": 5000,
+    "uniqueIds": 5000,
+    "uniqueWords": 5000,
+    "duplicateIdsOrWords": 0,
+    "emptyExamplesCount": 0,
+    "emptyCollocationsCount": 0,
+    "ngramDuplicateTemplatesCount": 0,
+    "prePhase6Sha256": "6929579e0beb76895a448449dfac2ba1514b598e9954e2b3137c492392e02794",
+    "postPhase6Sha256": "b858828953a233da3fc06536093c0cc1d598bc28ba9eb3a8f3601d998adaba45"
+  }
+}

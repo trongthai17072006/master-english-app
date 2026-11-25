@@ -1,14 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Play, Pause, Square, Sparkles, Target, Info, Check } from 'lucide-react';
-import { useAnalytics } from '../../context/AnalyticsContext';
+import { useAnalytics, useFocusTimer } from '../../context/AnalyticsContext';
 import { VINTAGE_EDITORIAL_ASSETS } from '../VintageNewspaperIllustrations';
 
 interface RealtimeFocusClockProps {
   onSessionEnded?: () => void;
 }
 
-export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = ({ onSessionEnded }) => {
+export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(({ onSessionEnded }) => {
+  const {
+    completedSessions,
+    lastCompletedSession,
+  } = useAnalytics();
+
   const {
     activeSession,
     elapsedSeconds: liveSeconds,
@@ -21,9 +26,7 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = ({ onSessio
     pauseSession,
     resumeSession,
     endAndSaveSession,
-    completedSessions,
-    lastCompletedSession,
-  } = useAnalytics();
+  } = useFocusTimer();
 
   const latestCompleted = lastCompletedSession || completedSessions[0] || null;
 
@@ -79,39 +82,66 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = ({ onSessio
   };
 
   return (
-    <div className="w-full newspaper-card rounded-[10px] p-4 sm:p-5 text-[#181614] transition-all relative overflow-hidden">
-      {/* Header bar with Crimson Red Ribbon */}
-      <div className="flex items-center justify-between gap-2 mb-3 relative z-10">
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative inline-flex items-center px-3.5 py-1 bg-[#C92532] text-[#F1E7D3] font-oswald text-xs font-bold uppercase tracking-wider border border-[#181614] shadow-[1px_1px_0px_#181614]">
-            <span>REAL-TIME FOCUS CLOCK</span>
-          </div>
-          {isSessionActive && (
-            <span className="flex items-center gap-1.5 text-[10px] font-bold text-[#F1E7D3] bg-[#181614] px-2.5 py-0.5 rounded-[4px]">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#C92532] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#C92532]" />
-              </span>
-              LIVE
-            </span>
-          )}
-          {isSessionPaused && (
-            <span className="text-[10px] font-bold text-[#181614] bg-[#DCC9A8] border border-[#493B2D] px-2.5 py-0.5 rounded-[4px]">
-              TẠM DỪNG
-            </span>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowTooltip(!showTooltip)}
-          aria-label="Giải thích cơ chế đồng hồ"
-          className="w-6 h-6 rounded-full border border-[#493B2D] bg-[#E9DCC2] text-[#181614] hover:bg-[#C92532] hover:text-[#F1E7D3] transition-colors flex items-center justify-center cursor-pointer"
-          title="Giải thích cơ chế đồng hồ đếm xuôi & đếm ngược đồng bộ"
-        >
-          <Info className="w-3.5 h-3.5" />
-        </button>
+    <div className="relative w-full pt-2">
+      {/* Vintage Iron Paperclip Decoration at Top-Left Corner */}
+      <div
+        className="pointer-events-none select-none absolute -top-2.5 left-4 z-30 -rotate-12 drop-shadow-[2px_4px_4px_rgba(0,0,0,0.55)]"
+        aria-hidden="true"
+      >
+        <svg width="28" height="54" viewBox="0 0 28 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path
+            d="M19 14V39C19 44.5228 14.5228 49 9 49C3.47715 49 -1 44.5228 -1 39V11C-1 6.58172 2.58172 3 7 3C11.4183 3 15 6.58172 15 11V37C15 39.7614 12.7614 42 10 42C7.23858 42 5 39.7614 5 37V15"
+            transform="translate(5, 0)"
+            stroke="#3B3530"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M19 14V39C19 44.5228 14.5228 49 9 49C3.47715 49 -1 44.5228 -1 39V11C-1 6.58172 2.58172 3 7 3C11.4183 3 15 6.58172 15 11V37C15 39.7614 12.7614 42 10 42C7.23858 42 5 39.7614 5 37V15"
+            transform="translate(5, 0)"
+            stroke="#9E9589"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </svg>
       </div>
+
+      <div
+        className="w-full rounded-[4px] p-4 sm:p-5 text-[#181614] border border-[#6E5A44] shadow-[0_8px_20px_rgba(18,14,10,0.38),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_26px_rgba(120,90,52,0.16)] relative overflow-hidden bg-[#EADBC0]"
+        style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
+      >
+        {/* Header bar with Crimson Red Ribbon */}
+        <div className="flex items-center justify-between gap-2 mb-3 pt-1 relative z-10">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="relative inline-flex items-center px-3.5 py-1 bg-[#991B1B] text-[#F5EBD6] font-oswald text-xs font-bold uppercase tracking-wider border border-[#3E2723] rounded-[2px] shadow-[0_2px_4px_rgba(0,0,0,0.3)]">
+              <span>REAL-TIME FOCUS CLOCK</span>
+            </div>
+            {isSessionActive && (
+              <span className="flex items-center gap-1.5 text-[10px] font-bold text-[#F1E7D3] bg-[#181614] px-2.5 py-0.5 rounded-[4px]">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#C92532] opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#C92532]" />
+                </span>
+                LIVE
+              </span>
+            )}
+            {isSessionPaused && (
+              <span className="text-[10px] font-bold text-[#181614] bg-[#DCC9A8] border border-[#493B2D] px-2.5 py-0.5 rounded-[4px]">
+                TẠM DỪNG
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowTooltip(!showTooltip)}
+            aria-label="Giải thích cơ chế đồng hồ"
+            className="w-6 h-6 rounded-full border border-[#493B2D] bg-[#DFC9A6] text-[#181614] hover:bg-[#991B1B] hover:text-[#F1E7D3] transition-colors flex items-center justify-center cursor-pointer"
+            title="Giải thích cơ chế đồng hồ đếm xuôi & đếm ngược đồng bộ"
+          >
+            <Info className="w-3.5 h-3.5" />
+          </button>
+        </div>
 
       {/* Interactive Tooltip */}
       <AnimatePresence>
@@ -348,5 +378,6 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = ({ onSessio
         </AnimatePresence>
       </div>
     </div>
+    </div>
   );
-};
+});

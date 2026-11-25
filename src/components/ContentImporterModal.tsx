@@ -104,6 +104,9 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
   const [vWord, setVWord] = useState('');
   const [vIpa, setVIpa] = useState('');
   const [vPos, setVPos] = useState<'n.' | 'v.' | 'adj.' | 'adv.' | 'phr.'>('n.');
+  const [vTopic, setVTopic] = useState<string>('technology');
+  const [vLevel, setVLevel] = useState<'B1' | 'B2' | 'C1' | 'C2'>('C1');
+  const [vSaveMode, setVSaveMode] = useState<'warehouse_only' | 'warehouse_and_day'>('warehouse_only');
   const [vMeaning, setVMeaning] = useState('');
   const [vCollocations, setVCollocations] = useState('');
   const [vExampleEn, setVExampleEn] = useState('');
@@ -187,7 +190,8 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
         word: vWord,
         ipa: vIpa,
         type: vPos,
-        level: 'C1',
+        level: vLevel,
+        topic: vTopic,
         meaning: vMeaning,
         collocations: collocationsList,
         exampleEn:
@@ -196,7 +200,8 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
         exampleVi:
           vExampleVi.trim() ||
           `Các nhà giáo dục hiện đại nhấn mạnh vai trò của ${vMeaning.trim().toLowerCase()} trong thành công học thuật.`,
-        targetDay: vTargetDay
+        targetDay: vSaveMode === 'warehouse_and_day' ? vTargetDay : undefined,
+        saveToWarehouseOnly: vSaveMode === 'warehouse_only'
       });
 
       setVWord('');
@@ -208,7 +213,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
       setStoreData(loadCustomContentStore());
       showNotice(
         'success',
-        `Đã lưu từ "${res.vocabItem.word}" vào Kho từ vựng mở rộng${res.addedToDay ? ` & Ngày ${res.addedToDay} (Lộ trình 60 ngày)` : ''}!`
+        `Đã nạp từ "${res.vocabItem.word}" (${vLevel} • ${vTopic.toUpperCase()}) lên đầu Kho Chữ & Tổng Kho Tư Liệu${res.addedToDay ? ` + gắn vào Ngày ${res.addedToDay}/60` : ' (Kho chung)'}!`
       );
     } catch (err: any) {
       showNotice('error', err?.message || 'Không thể lưu từ vựng.');
@@ -284,7 +289,11 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
 
   const handleBulkImport = () => {
     try {
-      const result = importBulkContentFromText(activeCategory, bulkText, vTargetDay);
+      const result = importBulkContentFromText(activeCategory, bulkText, vTargetDay, {
+        defaultTopic: vTopic,
+        defaultLevel: vLevel,
+        saveToWarehouseOnly: vSaveMode === 'warehouse_only'
+      });
       setBulkText('');
       setStoreData(loadCustomContentStore());
       showNotice('success', result.message);
@@ -557,17 +566,72 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#5C5346] mb-1">
-                    Gắn vào Ngày (1–60)
+                    TRÌNH ĐỘ (B1-C2)
                   </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={vTargetDay}
-                    onChange={e => setVTargetDay(Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
+                  <select
+                    value={vLevel}
+                    onChange={e => setVLevel(e.target.value as 'B1' | 'B2' | 'C1' | 'C2')}
                     className="w-full px-3 py-2 rounded-xl border border-[#DED4C6] bg-white text-sm font-bold text-[#1F1A15] focus:outline-none focus:border-[#B83226]"
-                  />
+                  >
+                    <option value="B1">B1 (Trung cấp)</option>
+                    <option value="B2">B2 (Trung cao cấp)</option>
+                    <option value="C1">C1 (Học thuật cao cấp)</option>
+                    <option value="C2">C2 (Thành thạo / Học giả)</option>
+                  </select>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3.5 rounded-xl bg-[#F5EFE4]/80 border border-[#E2D6C3]">
+                <div className="md:col-span-5">
+                  <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#5C5346] mb-1">
+                    CHỦ ĐỀ (TOPIC — 8 CHỦ ĐỀ KHO)
+                  </label>
+                  <select
+                    value={vTopic}
+                    onChange={e => setVTopic(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#DED4C6] bg-white text-xs font-bold text-[#1F1A15] focus:outline-none focus:border-[#B83226]"
+                  >
+                    <option value="technology">1. Technology & AI (Công nghệ & AI)</option>
+                    <option value="environment">2. Environment & Climate (Môi trường & Khí hậu)</option>
+                    <option value="education">3. Education & Pedagogy (Giáo dục & Học thuật)</option>
+                    <option value="health">4. Health & Medicine (Y tế & Sức khỏe)</option>
+                    <option value="psychology">5. Psychology & Mind (Tâm lý & Tư duy)</option>
+                    <option value="economy">6. Economy & Business (Kinh tế & Tài chính)</option>
+                    <option value="society">7. Society & Urban (Xã hội & Đô thị)</option>
+                    <option value="culture">8. Culture & Arts (Văn hóa & Nghệ thuật)</option>
+                    <option value="work">Mở rộng: Work & Career (Công việc & Sự nghiệp)</option>
+                    <option value="law">Mở rộng: Law & Governance (Pháp luật & Quản trị)</option>
+                    <option value="science">Mở rộng: Science & Innovation (Khoa học)</option>
+                  </select>
+                </div>
+                <div className={vSaveMode === 'warehouse_and_day' ? 'md:col-span-5' : 'md:col-span-7'}>
+                  <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#5C5346] mb-1">
+                    Chế độ lưu trữ vào Kho
+                  </label>
+                  <select
+                    value={vSaveMode}
+                    onChange={e => setVSaveMode(e.target.value as 'warehouse_only' | 'warehouse_and_day')}
+                    className="w-full px-3 py-2 rounded-xl border border-[#DED4C6] bg-white text-xs font-bold text-[#1F1A15] focus:outline-none focus:border-[#B83226]"
+                  >
+                    <option value="warehouse_only">Chỉ lưu vào Kho chung (Kho Chữ & Tổng Kho Tư Liệu)</option>
+                    <option value="warehouse_and_day">Lưu vào Kho chung + Gắn vào Ngày (1–60)</option>
+                  </select>
+                </div>
+                {vSaveMode === 'warehouse_and_day' && (
+                  <div className="md:col-span-2">
+                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#5C5346] mb-1">
+                      Ngày (1–60)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={vTargetDay}
+                      onChange={e => setVTargetDay(Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DED4C6] bg-white text-xs font-bold text-[#1F1A15] focus:outline-none focus:border-[#B83226]"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -643,7 +707,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition-all cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  Lưu Từ Vựng Vào Hệ Thống
+                  + LƯU TỪ VỰNG VÀO HỆ THỐNG
                 </button>
               </div>
             </form>
@@ -929,9 +993,61 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
                 className="w-full p-4 rounded-xl border border-[#DED4C6] bg-white font-mono text-xs text-[#1F1A15] focus:outline-none focus:border-[#B83226]"
               />
 
+              {activeCategory === 'vocab' && (
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3.5 rounded-xl bg-[#F5EFE4]/80 border border-[#E2D6C3]">
+                  <div className="md:col-span-4">
+                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#5C5346] mb-1">
+                      CHỦ ĐỀ MẶC ĐỊNH (TOPIC)
+                    </label>
+                    <select
+                      value={vTopic}
+                      onChange={e => setVTopic(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl border border-[#DED4C6] bg-white text-xs font-bold text-[#1F1A15]"
+                    >
+                      <option value="technology">Technology & AI</option>
+                      <option value="environment">Environment & Climate</option>
+                      <option value="education">Education & Pedagogy</option>
+                      <option value="health">Health & Medicine</option>
+                      <option value="psychology">Psychology & Mind</option>
+                      <option value="economy">Economy & Business</option>
+                      <option value="society">Society & Urban</option>
+                      <option value="culture">Culture & Arts</option>
+                    </select>
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#5C5346] mb-1">
+                      TRÌNH ĐỘ (B1-C2)
+                    </label>
+                    <select
+                      value={vLevel}
+                      onChange={e => setVLevel(e.target.value as 'B1' | 'B2' | 'C1' | 'C2')}
+                      className="w-full px-2.5 py-2 rounded-xl border border-[#DED4C6] bg-white text-xs font-bold text-[#1F1A15]"
+                    >
+                      <option value="B1">B1</option>
+                      <option value="B2">B2</option>
+                      <option value="C1">C1</option>
+                      <option value="C2">C2</option>
+                    </select>
+                  </div>
+                  <div className="md:col-span-5">
+                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#5C5346] mb-1">
+                      Chế độ lưu vào Kho
+                    </label>
+                    <select
+                      value={vSaveMode}
+                      onChange={e => setVSaveMode(e.target.value as 'warehouse_only' | 'warehouse_and_day')}
+                      className="w-full px-2.5 py-2 rounded-xl border border-[#DED4C6] bg-white text-xs font-bold text-[#1F1A15]"
+                    >
+                      <option value="warehouse_only">Chỉ lưu vào Kho chung</option>
+                      <option value="warehouse_and_day">Lưu vào Kho + Gắn vào Ngày {vTargetDay}</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between">
                 <span className="text-xs text-[#6B5E4C]">
-                  Dữ liệu sau khi nạp sẽ được lưu bền vững vào <code>localStorage</code> và tự động đồng bộ vào bài học.
+                  Dữ liệu sau khi nạp sẽ được lưu vào <code>custom_user_vocab</code> (localStorage) + đồng bộ Supabase và hiển thị ngay trên đầu Kho.
                 </span>
                 <button
                   type="button"
@@ -939,7 +1055,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition-all cursor-pointer"
                 >
                   <Upload className="w-4 h-4" />
-                  Thực Thi Nạp Dữ Liệu Hàng Loạt
+                  + LƯU TỪ VỰNG VÀO HỆ THỐNG
                 </button>
               </div>
             </div>

@@ -7,8 +7,10 @@ import {
 import { VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
 import {
   getOxford30AsVocabItems,
+  getMergedVocabularyPool,
   getSixCollocationsForWord
 } from '../data/academicLexiconEnrichment';
+import { filterQuizPool } from '../data/vocabSanitize';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from './VintageNewspaperIllustrations';
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engravings';
@@ -66,17 +68,8 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
   }, []);
 
   const allVocab = useMemo<VocabItem[]>(() => {
-    const oxfordItems = getOxford30AsVocabItems();
-    const seen = new Set<string>();
-    const combined: VocabItem[] = [];
-    for (const item of [...oxfordItems, ...customVocab, ...VOCAB_DATABASE]) {
-      const k = item.word.toLowerCase().trim();
-      if (!seen.has(k)) {
-        seen.add(k);
-        combined.push(item);
-      }
-    }
-    return combined;
+    const merged = getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
+    return filterQuizPool(merged, 5);
   }, [customVocab]);
 
   const initRound = (r = 1) => {
@@ -260,46 +253,38 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
         engravingSrc={ENGRAVING_ASSETS.architecture.japaneseCoveredBridge}
         engravingAlt="Japanese Covered Bridge (Chùa Cầu Hội An) 19th-Century Woodcut"
         figLabel="FIG. XI — CHÙA CẦU HỘI AN"
-        className="min-h-[340px] sm:min-h-[380px] flex flex-col justify-center"
-        imagePositionClass="right-0 top-0 bottom-0"
-        imageWidthClass="w-[58%] sm:w-[54%] lg:w-[50%] max-w-none"
-        imageFitClass="h-full w-auto object-contain object-right-bottom"
-        imageStyle={{
-          height: '100%',
-          width: 'auto',
-          objectFit: 'contain',
-          objectPosition: 'right bottom'
-        }}
+        imageWidthClass="w-full md:w-[48%] lg:w-[48%]"
+        imageFitClass="w-full h-full object-cover object-center"
         timerPageId="so_do"
       >
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="flex items-center gap-2 flex-wrap mb-1">
             {onGoBack && (
               <button
                 type="button"
                 onClick={onGoBack}
-                className="px-2.5 py-1 rounded-[2px] bg-[#E9DCC2] hover:bg-[#C92532] border border-[#181614] text-[11px] font-bold text-[#181614] hover:text-[#F1E7D3] transition-colors flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-[2px] bg-[#F3EAD6] hover:bg-[#C8202B] border border-[#1B1816] text-[10.5px] font-mono font-bold text-[#1B1816] hover:text-[#F3EAD6] transition-colors flex items-center gap-1 cursor-pointer"
               >
                 <ArrowLeft className="w-3 h-3" />
                 <span>Trang Nhất</span>
               </button>
             )}
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#181614] text-[#F1E7D3]">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#1B1816] text-[#F3EAD6]">
               LEXICAL INVESTIGATION BOARD
             </span>
-            <span className="font-mono text-[10px] font-bold text-[#F1E7D3] bg-[#C92532] border border-[#181614] px-2.5 py-1 uppercase shadow-[2px_2px_0px_#181614]">
+            <span className="font-mono text-[10px] font-bold text-[#F3EAD6] bg-[#C8202B] border border-[#1B1816] px-2.5 py-1 uppercase shadow-[2px_2px_0px_#1B1816]">
               KHO {allVocab.length.toLocaleString('vi-VN')} TỪ
             </span>
           </div>
 
-          <div className="font-headline uppercase text-[#181614] leading-[0.94] tracking-[-0.01em]">
-            <div className="text-3xl sm:text-4xl lg:text-[44px]">SƠ ĐỒ LIÊN ĐỚI —</div>
-            <div className="text-3xl sm:text-4xl lg:text-[42px] text-[#C92532] mt-0.5">
+          <div className="font-headline uppercase text-[#1B1816] leading-[0.98] tracking-[-0.01em] text-[clamp(34px,3.6vw,52px)]">
+            <div>SƠ ĐỒ LIÊN ĐỚI —</div>
+            <div className="text-[#C8202B] mt-0.5">
               MẠNG LƯỚI TỪ VỰNG
             </div>
           </div>
 
-          <p className="font-serif italic font-bold text-sm sm:text-base text-[#51483D] pt-1">
+          <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
             "Kết nối các mắt xích ngữ nghĩa và phản xạ ghép cặp tư liệu."
           </p>
         </div>

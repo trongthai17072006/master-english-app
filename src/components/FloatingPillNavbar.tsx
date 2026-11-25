@@ -4,28 +4,28 @@ import {
   BarChart3,
   Bot,
   ChevronDown,
-  Zap,
-  GitBranch,
-  Layers,
-  Puzzle,
   Scale,
-  Link2,
-  Target,
   Library,
-  AlertTriangle,
   Calendar,
-  Home,
   Flame,
   Clock,
   Award,
   Sparkles,
   Lock,
   LogIn,
-  LogOut
+  LogOut,
+  Home,
+  Zap,
+  GitFork,
+  Layers,
+  Puzzle,
+  Link2,
+  ScrollText,
+  Stamp
 } from 'lucide-react';
-import { useAnalytics } from '../context/AnalyticsContext';
+import { useAnalytics, useFocusTimer } from '../context/AnalyticsContext';
 import { WorkspaceMode } from './WarmLightWorkspace';
-import { MascotDisplay } from './MascotDisplay';
+import { VINTAGE_EDITORIAL_ASSETS } from './VintageNewspaperIllustrations';
 
 interface FloatingPillNavbarProps {
   activeView: 'home' | 'workspace' | 'analytics';
@@ -39,25 +39,91 @@ interface FloatingPillNavbarProps {
   onSignOut?: () => void;
 }
 
+const formatNavbarTimer = (sec: number) => {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+};
+
+const LiveSessionTimerBadge = React.memo(({ onSelectAnalytics }: { onSelectAnalytics: () => void }) => {
+  const { isSessionActive, activeSessionSeconds } = useFocusTimer();
+  if (!isSessionActive) return null;
+  return (
+    <button
+      type="button"
+      onClick={onSelectAnalytics}
+      className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-[#C92532] text-[#F1E7D3] border border-[#181614] font-mono text-xs font-bold shadow-[2px_2px_0px_#000000] cursor-pointer"
+      title="Phiên học đang diễn ra"
+    >
+      <Clock className="w-3.5 h-3.5 animate-pulse" />
+      <span>{formatNavbarTimer(activeSessionSeconds)}</span>
+    </button>
+  );
+});
+
 const PRACTICE_MODULE_ITEMS: {
   id: WorkspaceMode;
   label: string;
-  subLabel: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
-  { id: 'dashboard', label: 'Bảng Điều Khiển Học Tập', subLabel: 'Tổng quan lộ trình & mục tiêu ngày', icon: Home },
-  { id: 'speed', label: 'Từ Vựng Tốc Độ (Speed Quiz)', subLabel: 'Phản xạ từ vựng học thuật C1/C2', icon: Zap },
-  { id: 'structures', label: 'Cấu Trúc & Ngữ Pháp', subLabel: 'Đảo ngữ, mệnh đề phân từ & câu phức', icon: GitBranch },
-  { id: 'flashcards', label: 'Flashcard 3D Lật Thẻ', subLabel: 'Ghi nhớ sâu qua ngữ cảnh & âm thanh', icon: Layers },
-  { id: 'collocations', label: 'Collocations & Giới Từ', subLabel: 'Cụm từ cố định ăn điểm Writing/Speaking', icon: Puzzle },
-  { id: 'distinctions', label: 'Phân Biệt Từ Dễ Nhầm', subLabel: 'So sánh sắc thái nghĩa học thuật', icon: Scale },
-  { id: 'matching', label: 'Nối Từ Tương Tác', subLabel: 'Ghép cặp đồng nghĩa & giải nghĩa nhanh', icon: Link2 },
-  { id: 'context', label: 'Ngữ Cảnh IELTS Thực Chiến', subLabel: 'Điền từ vào đoạn văn học thuật', icon: Target },
-  { id: 'directory', label: 'Tra Cứu Từ Điển 3,600+ Từ', subLabel: 'Kho từ vựng, phát âm & ví dụ chi tiết', icon: Library },
-  { id: 'mistakes', label: 'Ngân Hàng Lỗi Sai', subLabel: 'Ôn tập lại các câu trả lời cần khắc phục', icon: AlertTriangle }
+  {
+    id: 'dashboard',
+    label: 'Trang Nhất',
+    icon: Home
+  },
+  {
+    id: 'speed',
+    label: 'Kho Chữ & Thuật Ngữ',
+    icon: Zap
+  },
+  {
+    id: 'challenge-60',
+    label: 'Kỳ Xuất Bản (60 Số)',
+    icon: Calendar
+  },
+  {
+    id: 'structures',
+    label: 'Quy Chuẩn Hành Văn',
+    icon: GitFork
+  },
+  {
+    id: 'flashcards',
+    label: 'Thẻ Hồ Sơ Lưu Trữ',
+    icon: Layers
+  },
+  {
+    id: 'collocations',
+    label: 'Phối Ngữ & Mạch Văn',
+    icon: Puzzle
+  },
+  {
+    id: 'distinctions',
+    label: 'Thẩm Định Ngữ Nghĩa',
+    icon: Scale
+  },
+  {
+    id: 'matching',
+    label: 'Sơ Đồ Liên Đới',
+    icon: Link2
+  },
+  {
+    id: 'context',
+    label: 'Chuyên Đề Học Thuật',
+    icon: ScrollText
+  },
+  {
+    id: 'directory',
+    label: 'Tổng Kho Tư Liệu',
+    icon: Library
+  },
+  {
+    id: 'mistakes',
+    label: 'Bản Đính Chính',
+    icon: Stamp
+  }
 ];
 
-export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = ({
+export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(({
   activeView,
   activeWorkspaceMode = 'dashboard',
   onSelectView,
@@ -70,9 +136,8 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = ({
 }) => {
   const {
     userProfile,
+    userLevel,
     realStreak,
-    isSessionActive,
-    activeSessionSeconds,
     totalUniqueMasteredWords
   } = useAnalytics();
 
@@ -89,142 +154,128 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const formatTimer = (sec: number) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  };
+  const handleSelectAnalytics = React.useCallback(() => {
+    onSelectView('analytics');
+  }, [onSelectView]);
 
   const isChallengeActive = activeView === 'workspace' && activeWorkspaceMode === 'challenge-60';
   const isPracticeActive = activeView === 'workspace' && activeWorkspaceMode !== 'challenge-60';
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-[#181614] border-b-2 border-[#493B2D] text-[#F1E7D3] shadow-[0_3px_10px_rgba(24,22,20,0.28)]" style={{ backgroundImage: 'var(--grain)' }}>
-      <div className="max-w-[1640px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-        {/* 1. Left Vintage Newspaper Masthead Brand — Clickable Redirect to Trang Bìa (/) */}
-        <a
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            onSelectView('home');
-            window.dispatchEvent(new CustomEvent('navigate-home-trang-nhat'));
-          }}
-          title="Về Trang Bìa (MASTER English)"
-          className="flex items-center gap-2.5 text-left group cursor-pointer hover:opacity-90 transition-opacity shrink-0 no-underline"
+    <header className="sticky top-0 z-40 w-full bg-[#181614] border-b-2 border-[#493B2D] text-[#F1E7D3] shadow-[0_4px_14px_rgba(24,22,20,0.3)] select-none" style={{ backgroundImage: 'var(--grain)' }}>
+      <div className="max-w-[1680px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-3">
+        {/* 1. Brand Masthead Identity */}
+        <button
+          type="button"
+          onClick={() => onSelectView('home')}
+          className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
         >
-          <div className="w-8 h-8 rounded-[4px] bg-[#C92532] border border-[#F1E7D3]/30 flex items-center justify-center text-[#F1E7D3] font-serif font-black text-lg shadow-[2px_2px_0px_#000000]">
+          <div className="w-8 h-8 rounded-[4px] bg-[#C92532] border border-[#181614] flex items-center justify-center text-[#F1E7D3] font-serif font-black text-lg shadow-[2px_2px_0px_#000000] group-hover:scale-105 transition-transform">
             M
           </div>
-          <div className="leading-none">
-            <span className="font-oswald font-bold text-base tracking-[0.06em] uppercase text-[#F1E7D3] group-hover:text-[#C92532] transition-colors">
+          <div className="flex items-baseline gap-2">
+            <span
+              className={`font-oswald font-bold text-base sm:text-lg tracking-wider uppercase transition-colors ${
+                activeView === 'home' ? 'text-[#C92532]' : 'text-[#F1E7D3] group-hover:text-[#C92532]'
+              }`}
+            >
               MASTER ENGLISH
             </span>
-            <span className="hidden sm:inline-block ml-2 text-[11px] font-serif italic text-[#DCC9A8]">
+            <span className="hidden xl:inline font-serif italic text-xs text-[#DCC9A8]/85">
               The Academic Editorial
             </span>
           </div>
-        </a>
+        </button>
 
         {/* 2. Center Editorial Navigation */}
-        <nav aria-label="Điều hướng chính" className="flex items-center gap-1.5 sm:gap-2">
+        <nav className="hidden md:flex items-center gap-1.5 lg:gap-2">
+          {/* Trang Bìa */}
           <button
             type="button"
             onClick={() => onSelectView('home')}
-            aria-current={activeView === 'home' ? 'page' : undefined}
-            className={`px-3 py-1.5 rounded-[4px] text-xs font-oswald uppercase tracking-wider font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
               activeView === 'home'
-                ? 'bg-[#C92532] text-[#F1E7D3] border border-[#F1E7D3]/30 shadow-[2px_2px_0px_#000000]'
-                : 'text-[#F1E7D3]/85 hover:text-[#F1E7D3] hover:bg-[#51483D]/40'
+                ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#000000]'
+                : 'text-[#DCC9A8] hover:text-[#F1E7D3] hover:bg-[#2C2520]'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Trang Bìa</span>
           </button>
 
-          {/* Dropdown: Không Gian Học Tập */}
+          {/* Workspace Dropdown */}
           <div className="relative" ref={dropdownRef}>
             <button
               type="button"
-              onClick={() => {
-                if (!isPracticeActive) {
-                  onSelectView('workspace');
-                  onSelectWorkspaceMode?.('dashboard');
-                } else {
-                  setIsDropdownOpen((prev) => !prev);
-                }
-              }}
-              className={`px-3 py-1.5 rounded-[4px] text-xs font-oswald uppercase tracking-wider font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              onClick={() => setIsDropdownOpen((prev) => !prev)}
+              className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
                 isPracticeActive
-                  ? 'bg-[#C92532] text-[#F1E7D3] border border-[#F1E7D3]/30 shadow-[2px_2px_0px_#000000]'
-                  : 'text-[#F1E7D3]/85 hover:text-[#F1E7D3] hover:bg-[#51483D]/40'
+                  ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#000000]'
+                  : 'text-[#DCC9A8] hover:text-[#F1E7D3] hover:bg-[#2C2520]'
               }`}
             >
-              {!isAuthenticated ? (
-                <Lock className="w-3 h-3 text-[#E8B7AC] opacity-85" />
-              ) : (
-                <BookOpen className="w-3.5 h-3.5" />
-              )}
+              <BookOpen className="w-3.5 h-3.5" />
               <span>Workspace</span>
-              <span
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsDropdownOpen((prev) => !prev);
-                }}
-                className="p-0.5 rounded hover:bg-black/20"
-              >
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
-              </span>
+              {!isAuthenticated && <Lock className="w-3 h-3 text-[#C92532] ml-0.5" />}
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  isDropdownOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
 
             {isDropdownOpen && (
-              <div className="absolute left-0 mt-2 w-80 sm:w-96 rounded-[6px] p-2 shadow-[4px_4px_0px_#181614] border-2 border-[#493B2D] bg-[#F1E7D3] text-[#181614] z-50">
-                <div className="px-3 py-2 border-b border-[#493B2D]/30 flex items-center justify-between">
-                  <span className="text-[11px] font-oswald font-bold uppercase tracking-wider text-[#C92532]">
-                    Chuyên Mục Học Tập
+              <div
+                className="absolute left-0 top-full mt-2 w-72 sm:w-80 rounded-[6px] bg-[#F1E7D3] text-[#181614] border-2 border-[#181614] shadow-[4px_4px_0px_#181614] py-1.5 z-50 overflow-hidden"
+                style={{ backgroundImage: 'var(--grain)' }}
+              >
+                <div className="px-3.5 py-1.5 border-b border-[#493B2D]/30 flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#C92532]">
+                    CHUYÊN MỤC TÒA SOẠN
                   </span>
-                  <span className="text-[11px] font-mono font-semibold text-[#51483D] flex items-center gap-1">
-                    {!isAuthenticated && <Lock className="w-3 h-3 text-[#C92532]" />}
-                    <span>10 học phần</span>
+                  <span className="font-serif italic text-[11px] text-[#51483D]">
+                    IELTS Band 8.0+
                   </span>
                 </div>
-                <div className="mt-1 max-h-[65vh] overflow-y-auto divide-y divide-[#493B2D]/15">
+                <div className="max-h-[390px] overflow-y-auto divide-y divide-[#493B2D]/15">
                   {PRACTICE_MODULE_ITEMS.map((item) => {
                     const Icon = item.icon;
-                    const isCurrent = activeView === 'workspace' && activeWorkspaceMode === item.id;
+                    const isSelected =
+                      activeView === 'workspace' && activeWorkspaceMode === item.id;
                     return (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => {
-                          onSelectView('workspace');
-                          onSelectWorkspaceMode?.(item.id);
                           setIsDropdownOpen(false);
+                          if (onSelectWorkspaceMode) {
+                            onSelectWorkspaceMode(item.id);
+                          } else {
+                            onSelectView('workspace');
+                          }
                         }}
-                        className={`w-full flex items-start gap-2.5 p-2.5 text-left transition-all cursor-pointer ${
-                          isCurrent
-                            ? 'bg-[#C92532] text-[#F1E7D3]'
-                            : 'hover:bg-[#DCC9A8] text-[#181614]'
+                        className={`w-full px-3.5 py-2 text-left flex items-center gap-3 transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#C92532]/15 text-[#C92532]'
+                            : 'hover:bg-[#E9DCC2] text-[#181614]'
                         }`}
                       >
                         <div
-                          className={`w-7 h-7 rounded-[4px] flex items-center justify-center shrink-0 mt-0.5 border ${
-                            isCurrent
-                              ? 'bg-[#181614] text-[#F1E7D3] border-[#F1E7D3]/30'
-                              : 'bg-[#E9DCC2] text-[#C92532] border-[#493B2D]'
+                          className={`w-7 h-7 rounded-[4px] border flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-[1px_1px_0px_#181614]'
+                              : 'bg-[#E9DCC2] text-[#181614] border-[#493B2D]/40'
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5" />
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold truncate flex items-center justify-between gap-1">
-                            <span className="truncate">{item.label}</span>
-                            {!isAuthenticated && (
-                              <Lock className="w-3 h-3 shrink-0 opacity-60" />
-                            )}
-                          </div>
-                          <div className={`text-[11px] truncate ${isCurrent ? 'text-[#F1E7D3]/85' : 'text-[#51483D]'}`}>
-                            {item.subLabel}
-                          </div>
+                        <div className="min-w-0 flex-1 flex items-center justify-between gap-1">
+                          <span className="font-oswald font-bold text-xs uppercase tracking-wide truncate">
+                            {item.label}
+                          </span>
+                          {!isAuthenticated && (
+                            <Lock className="w-3 h-3 text-[#51483D] shrink-0" />
+                          )}
                         </div>
                       </button>
                     );
@@ -234,134 +285,117 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = ({
             )}
           </div>
 
+          {/* Lộ Trình 60 Ngày */}
           <button
             type="button"
             onClick={() => {
-              onSelectView('workspace');
-              onSelectWorkspaceMode?.('challenge-60');
+              if (onSelectWorkspaceMode) {
+                onSelectWorkspaceMode('challenge-60');
+              } else {
+                onSelectView('workspace');
+              }
             }}
-            className={`px-3 py-1.5 rounded-[4px] text-xs font-oswald uppercase tracking-wider font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
               isChallengeActive
-                ? 'bg-[#C92532] text-[#F1E7D3] border border-[#F1E7D3]/30 shadow-[2px_2px_0px_#000000]'
-                : 'text-[#F1E7D3]/85 hover:text-[#F1E7D3] hover:bg-[#51483D]/40'
+                ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#000000]'
+                : 'text-[#DCC9A8] hover:text-[#F1E7D3] hover:bg-[#2C2520]'
             }`}
           >
-            {!isAuthenticated ? (
-              <Lock className="w-3 h-3 text-[#E8B7AC] opacity-85" />
-            ) : (
-              <Calendar className="w-3.5 h-3.5" />
-            )}
-            <span className="hidden md:inline">Lộ Trình 60 Ngày</span>
-            <span className="md:hidden">60 Ngày</span>
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Lộ Trình 60 Ngày</span>
+            {!isAuthenticated && <Lock className="w-3 h-3 text-[#C92532] ml-0.5" />}
           </button>
 
+          {/* Analytics */}
           <button
             type="button"
             onClick={() => onSelectView('analytics')}
-            className={`px-3 py-1.5 rounded-[4px] text-xs font-oswald uppercase tracking-wider font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
               activeView === 'analytics'
-                ? 'bg-[#C92532] text-[#F1E7D3] border border-[#F1E7D3]/30 shadow-[2px_2px_0px_#000000]'
-                : 'text-[#F1E7D3]/85 hover:text-[#F1E7D3] hover:bg-[#51483D]/40'
+                ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#000000]'
+                : 'text-[#DCC9A8] hover:text-[#F1E7D3] hover:bg-[#2C2520]'
             }`}
           >
-            {!isAuthenticated ? (
-              <Lock className="w-3 h-3 text-[#E8B7AC] opacity-85" />
-            ) : (
-              <BarChart3 className="w-3.5 h-3.5" />
-            )}
+            <BarChart3 className="w-3.5 h-3.5" />
             <span>Analytics</span>
+            {!isAuthenticated && <Lock className="w-3 h-3 text-[#C92532] ml-0.5" />}
           </button>
         </nav>
 
-        {/* 3. Right Utilities — Dynamic Auth State */}
+        {/* 3. Right Status & Action Controls */}
         <div className="flex items-center gap-2 shrink-0">
           {isAuthenticated ? (
             <>
-              {isSessionActive && (
-                <button
-                  type="button"
-                  onClick={() => onSelectView('analytics')}
-                  className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#C92532] text-[#F1E7D3] border border-[#F1E7D3]/40 text-xs font-mono font-bold cursor-pointer"
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{formatTimer(activeSessionSeconds)}</span>
-                </button>
-              )}
+              {/* Active Session Timer Badge (Isolated React.memo component) */}
+              <LiveSessionTimerBadge onSelectAnalytics={handleSelectAnalytics} />
 
-              <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-[4px] bg-[#51483D]/40 border border-[#796B59]/50 text-xs font-mono text-[#F1E7D3]">
-                <span className="inline-flex items-center gap-1 font-bold text-[#E8B7AC]">
+              {/* Streak & Mastered Words Pill */}
+              <div className="hidden lg:flex items-center gap-2.5 px-3 py-1 rounded-[5px] bg-[#2C2520] border border-[#493B2D] text-xs font-mono font-bold">
+                <span className="flex items-center gap-1 text-[#F1E7D3]" title="Chuỗi ngày học liên tiếp">
                   <Flame className="w-3.5 h-3.5 text-[#C92532] fill-[#C92532]" />
-                  {realStreak}d
+                  <span>{realStreak}d</span>
                 </span>
-                <span className="text-[#796B59]">|</span>
-                <span className="inline-flex items-center gap-1 font-bold text-[#DCC9A8]">
+                <span className="text-[#493B2D]">|</span>
+                <span className="flex items-center gap-1 text-[#F1E7D3]" title="Số từ đã thuộc">
                   <Award className="w-3.5 h-3.5 text-[#C92532]" />
-                  {totalUniqueMasteredWords} từ
+                  <span>{totalUniqueMasteredWords} từ</span>
                 </span>
               </div>
 
+              {/* AI Tutor Button */}
               <button
                 type="button"
                 onClick={onOpenAiTutor}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border border-[#F1E7D3]/30 text-xs font-oswald uppercase tracking-wider font-bold cursor-pointer"
+                className="px-3 py-1.5 rounded-[5px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border border-[#181614] text-xs font-oswald font-bold uppercase tracking-wider shadow-[2px_2px_0px_#000000] flex items-center gap-1.5 transition-all cursor-pointer"
               >
                 <Bot className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">AI Tutor</span>
               </button>
 
+              {/* Journalist Profile Button */}
               <button
                 type="button"
                 onClick={onOpenProfile}
-                className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-[4px] bg-[#F1E7D3] text-[#181614] border border-[#493B2D] hover:border-[#C92532] transition-all cursor-pointer"
+                className="flex items-center gap-2 px-2.5 py-1 rounded-[5px] bg-[#F1E7D3] hover:bg-[#E9DCC2] text-[#181614] border border-[#181614] shadow-[2px_2px_0px_#000000] transition-all cursor-pointer"
               >
-                <div className="w-6 h-6 rounded-full overflow-hidden bg-[#E9DCC2] flex items-center justify-center">
-                  <MascotDisplay
-                    pose={(userProfile.avatarPose as any) || 'welcome-heart'}
-                    customSrc={userProfile.customAvatarUrl || undefined}
-                    size={24}
-                  />
-                </div>
-                <span className="hidden md:block text-xs font-bold max-w-[96px] truncate">
-                  {userProfile.name || 'Học viên'}
+                <img
+                  src={userProfile.customAvatarUrl || VINTAGE_EDITORIAL_ASSETS.mascot.graduationCap}
+                  alt={userProfile.name || 'Học viên'}
+                  className="w-6 h-6 rounded-full border border-[#181614] object-cover bg-[#E9DCC2] shrink-0"
+                />
+                <span className="text-xs font-dm font-bold max-w-[110px] truncate">
+                  {userProfile.name || 'Thái Nguyễn'}
+                </span>
+                <span className="px-1.5 py-0.2 rounded-[2px] bg-[#C92532] text-[#F1E7D3] font-mono text-[9.5px] font-bold">
+                  Lv.{userLevel || 1}
                 </span>
               </button>
 
+              {/* Sign Out Button */}
               {onSignOut && (
                 <button
                   type="button"
                   onClick={onSignOut}
-                  title="Đăng xuất & Quay về Trang Bìa"
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] bg-[#2C2520] hover:bg-[#C92532] text-[#F1E7D3] border border-[#796B59]/60 text-xs font-oswald uppercase tracking-wider font-bold transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-[5px] bg-[#2C2520] hover:bg-[#C92532] text-[#F1E7D3] border border-[#493B2D] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="Đăng xuất"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden xl:inline">Đăng xuất</span>
+                  <span className="hidden xl:inline">Đăng Xuất</span>
                 </button>
               )}
             </>
           ) : (
-            <>
-              <button
-                type="button"
-                onClick={onOpenAiTutor}
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] bg-[#2C2520] hover:bg-[#51483D]/60 text-[#F1E7D3]/90 border border-[#796B59]/50 text-xs font-oswald uppercase tracking-wider font-bold cursor-pointer"
-              >
-                <Lock className="w-3 h-3 text-[#E8B7AC]" />
-                <Bot className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">AI Tutor</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onOpenAuthModal?.('Không Gian Học Tập Mastere')}
-                className="flex items-center gap-2 px-3.5 py-1.5 rounded-[4px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border-2 border-[#F1E7D3]/50 shadow-[2px_2px_0px_#000000] text-xs font-oswald uppercase tracking-wider font-bold transition-all cursor-pointer"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>Đăng nhập / Bắt đầu</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => onOpenAuthModal?.('Trang Chủ Học Tập (Workspace)')}
+              className="px-4 py-1.5 rounded-[5px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border border-[#181614] text-xs font-oswald font-bold uppercase tracking-wider shadow-[2px_2px_0px_#000000] flex items-center gap-1.5 transition-all cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Đăng Nhập / Ghi Danh</span>
+            </button>
           )}
         </div>
       </div>
     </header>
   );
-};
+});

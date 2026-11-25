@@ -71,7 +71,7 @@
     "slug": "culture",
     "name": "Culture",
     "display_order": 7,
-    "vocab_count": 251,
+    "vocab_count": 484,
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -126,7 +126,7 @@
     "slug": "economy",
     "name": "Economy",
     "display_order": 12,
-    "vocab_count": 263,
+    "vocab_count": 514,
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -137,7 +137,7 @@
     "slug": "education",
     "name": "Education",
     "display_order": 13,
-    "vocab_count": 338,
+    "vocab_count": 584,
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -159,7 +159,7 @@
     "slug": "environment",
     "name": "Environment",
     "display_order": 15,
-    "vocab_count": 487,
+    "vocab_count": 488,
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -214,7 +214,7 @@
     "slug": "health",
     "name": "Health",
     "display_order": 20,
-    "vocab_count": 294,
+    "vocab_count": 298,
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -313,7 +313,7 @@
     "slug": "psychology",
     "name": "Psychology",
     "display_order": 29,
-    "vocab_count": 297,
+    "vocab_count": 599,
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -346,7 +346,7 @@
     "slug": "society",
     "name": "Society",
     "display_order": 32,
-    "vocab_count": 223,
+    "vocab_count": 231,
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -368,7 +368,7 @@
     "slug": "technology",
     "name": "Technology",
     "display_order": 34,
-    "vocab_count": 751,
+    "vocab_count": 1040,
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"

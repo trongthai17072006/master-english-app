@@ -1,0 +1,95 @@
+{
+  "timestamp": "2026-11-10T11:04:38.885Z",
+  "runtime_template_sentences": 0,
+  "dataset_template_sentences": 0,
+  "parenthesized_vietnamese_translations": 0,
+  "trash_collocations": 0,
+  "verb_pos_mismatches": 184,
+  "supabase_forced_noun_pos": 0,
+  "ipa_repeat_errors": 0,
+  "details": {
+    "runtime_templates": {
+      "policymakers_count": 0,
+      "everyday_discussions_count": 0,
+      "sample_ids": []
+    },
+    "dataset_templates": {
+      "steady_development_count": 0,
+      "experts_recommend_count": 0,
+      "research_revealed_count": 0,
+      "phenomenon_documented_count": 0,
+      "sample_ids": []
+    },
+    "parenthesized_vi": {
+      "count": 0,
+      "sample_translations": []
+    },
+    "trash_collocations": {
+      "count": 0,
+      "sample_items": []
+    },
+    "verb_pos_mismatches": {
+      "count": 184,
+      "words": [
+        "addict",
+        "affront",
+        "ambush",
+        "answer",
+        "bade",
+        "belong",
+        "bidden",
+        "build",
+        "built",
+        "burst",
+        "caught",
+        "chance",
+        "change",
+        "cheek",
+        "copy",
+        "crept",
+        "damage",
+        "dance",
+        "dare",
+        "demand",
+        "drawn",
+        "drew",
+        "drive",
+        "driven",
+        "durst",
+        "endamage",
+        "fail",
+        "feel",
+        "fight",
+        "find",
+        "finish",
+        "flight",
+        "flow",
+        "flung",
+        "fought",
+        "gift",
+        "gird",
+        "girt",
+        "guard",
+        "gush",
+        "humour",
+        "hunt",
+        "hurry",
+        "hurtle",
+        "jockey",
+        "jostle",
+        "jump",
+        "lack",
+        "leapt",
+        "leave"
+      ]
+    },
+    "supabase_forced_noun": {
+      "count": 0,
+      "sample_words": []
+    },
+    "ipa_repeats": {
+      "count": 0,
+      "sample_ipas": []
+    }
+  }
+}

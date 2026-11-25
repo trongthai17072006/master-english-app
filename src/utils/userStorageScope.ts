@@ -234,11 +234,23 @@ export function setActiveAuthUser(
       prevUser.email !== nextUser.email ||
       prevUser.name !== nextUser.name)
   ) {
-    window.dispatchEvent(
-      new CustomEvent(AUTH_USER_CHANGED_EVENT, {
-        detail: nextUser
-      })
-    );
+    if (typeof queueMicrotask === 'function') {
+      queueMicrotask(() => {
+        window.dispatchEvent(
+          new CustomEvent(AUTH_USER_CHANGED_EVENT, {
+            detail: nextUser
+          })
+        );
+      });
+    } else {
+      setTimeout(() => {
+        window.dispatchEvent(
+          new CustomEvent(AUTH_USER_CHANGED_EVENT, {
+            detail: nextUser
+          })
+        );
+      }, 0);
+    }
   }
 
   return nextUser;
@@ -260,11 +272,23 @@ export function clearActiveAuthUser(): void {
   }
 
   if (typeof window !== 'undefined' && prevUser !== null) {
-    window.dispatchEvent(
-      new CustomEvent(AUTH_USER_CHANGED_EVENT, {
-        detail: null
-      })
-    );
+    if (typeof queueMicrotask === 'function') {
+      queueMicrotask(() => {
+        window.dispatchEvent(
+          new CustomEvent(AUTH_USER_CHANGED_EVENT, {
+            detail: null
+          })
+        );
+      });
+    } else {
+      setTimeout(() => {
+        window.dispatchEvent(
+          new CustomEvent(AUTH_USER_CHANGED_EVENT, {
+            detail: null
+          })
+        );
+      }, 0);
+    }
   }
 }
 

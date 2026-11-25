@@ -12,8 +12,8 @@ export const ENGRAVING_ASSETS = {
     westminsterRiverfront: '/assets/engravings/media_1793811851379_f0af845e.jpg',
     // 2. Kỳ Xuất Bản (60 Số) (IeltsChallengePage): Roman Colosseum Copperplate Etching
     colosseumRome: '/assets/engravings/colosseum.jpg',
-    // 3. Tổng Kho Tư Liệu (VocabDirectory): One Pillar Pagoda (Chùa Một Cột, Hà Nội)
-    onePillarPagoda: '/assets/engravings/Saigon_Notre-Dame_Cathedral_etch…_a3ab8b71_2K.jpg',
+    // 3. Chùa Một Cột - Hà Nội (One Pillar Pagoda):
+    onePillarPagoda: '/assets/engravings/media_1793811857019_aa8b3c02.jpg',
     // 4. Kho Chữ & Thuật Ngữ (SpeedQuiz): Khuê Văn Các (Văn Miếu Quốc Tử Giám)
     khueVanCac: '/assets/engravings/media_1793811781405_06f70de0.jpg',
     // 5. Quy Chuẩn Hành Văn (ExpandedExamplesLibrary): Saigon Notre-Dame Cathedral
@@ -29,7 +29,7 @@ export const ENGRAVING_ASSETS = {
     // 10. Bản Đính Chính (MistakeBank): Christ the Redeemer Rio de Janeiro
     christRedeemer: '/assets/engravings/media_1793811779491_5535d5a2.jpg',
     // Additional unique architectural engravings for secondary cards, quotes & plates:
-    towerBridgeLondon: '/assets/engravings/media_1793811857019_aa8b3c02.jpg',
+    towerBridgeLondon: '/assets/engravings/tower-bridge-london.jpg',
     sydneyOperaHouse: '/assets/engravings/media_1793811786405_92512a1a.jpg',
     londonRedTelephoneBooth: '/assets/engravings/media_1793811756011_b1e728ae.jpg',
     fansipanMountainPagoda: '/assets/engravings/media_1793811753703_9c8a0c28.jpg',
@@ -57,9 +57,8 @@ export const ENGRAVING_ASSETS = {
 } as const;
 
 /**
- * ARCHETYPE A: "The Horizon Right-Bleed Header" (Seamless Paper Integration)
- * Anchors a 19th-century architectural woodcut to the right 38%-48% of a header banner,
- * dissolving into the #F1E7D3 parchment via mix-blend-mode: multiply and a smooth left-to-right mask.
+ * ARCHETYPE A: "The Compact Editorial Strip Header" (Vintage Broadsheet Sub-Masthead)
+ * Replaces oversized 300px+ banners on tool pages with a high-signal 72px-88px editorial strip.
  */
 export interface HorizonEngravingHeaderProps {
   engravingSrc: string;
@@ -84,20 +83,20 @@ export const HorizonEngravingHeader: React.FC<HorizonEngravingHeaderProps> = ({
   children,
   rightSlot,
   className = '',
-  imageWidthClass = 'w-[46%] sm:w-[44%] lg:w-[42%]',
-  imagePositionClass = 'right-0 top-0 bottom-0',
+  imageWidthClass = 'w-full md:w-[48%] lg:w-[48%]',
+  imagePositionClass = 'right-0 top-0 bottom-0 h-full',
   imageFitClass = 'w-full h-full object-cover object-center',
   imageStyle,
-  imageOpacity = 0.88,
+  imageOpacity = 1,
   rightSlotAbsolute = false,
   timerPageId,
 }) => {
   const bannerRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div ref={bannerRef} className="relative z-30">
+    <div ref={bannerRef} className="relative z-50 overflow-visible">
       <div
-        className={`hero-banner-container relative overflow-hidden rounded-[2px] border-[1.5px] border-[#181614] bg-[#F1E7D3] p-12 sm:p-16 shadow-[4px_4px_0px_#181614] ${className}`}
+        className={`hero-banner-container editorial-strip-banner relative overflow-hidden rounded-[2px] border-2 border-[#1B1816] bg-[#F3EAD6] shadow-[3px_3px_0px_rgba(0,0,0,0.85)] px-5 py-6 sm:px-8 sm:py-7 min-h-[200px] md:min-h-[240px] xl:min-h-[300px] flex flex-col justify-center ${className}`}
         style={{
           position: 'relative',
           overflow: 'hidden',
@@ -106,29 +105,27 @@ export const HorizonEngravingHeader: React.FC<HorizonEngravingHeaderProps> = ({
       >
         {/* Right-Bleed 19th-Century Engraving with Multiply Blend & Smooth Left Mask (z-index: 1) */}
         <div
-          className={`pointer-events-none select-none absolute ${imagePositionClass} ${imageWidthClass} z-[1] overflow-hidden flex items-end justify-end`}
+          className={`pointer-events-none select-none absolute ${imagePositionClass} ${imageWidthClass} z-[1] overflow-hidden flex items-end justify-end opacity-25 md:opacity-100`}
           style={{
             zIndex: 1,
-            WebkitMaskImage:
-              'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.5) 18%, black 34%, black 100%)',
-            maskImage:
-              'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.5) 18%, black 34%, black 100%)',
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, #000 25%)',
+            maskImage: 'linear-gradient(to right, transparent 0%, #000 25%)',
           }}
         >
           <img
             src={engravingSrc}
             alt={engravingAlt}
-            loading="lazy"
+            loading="eager"
             decoding="async"
             className={`${imageFitClass} mix-blend-multiply`}
             style={{
               opacity: imageOpacity,
-              filter: 'contrast(1.12) sepia(0.14)',
+              filter: 'contrast(1.12) sepia(0.18)',
               ...imageStyle,
             }}
           />
           {figLabel && (
-            <span className="hidden sm:inline-block absolute bottom-1.5 right-2.5 px-1.5 py-0.5 bg-[#F1E7D3]/85 border border-[#493B2D]/60 font-mono text-[9px] font-bold uppercase tracking-widest text-[#51483D]">
+            <span className="hidden sm:inline-block absolute bottom-2.5 right-3 px-2 py-0.5 bg-[#EADFC8]/95 border border-[#1B1816]/80 font-mono text-[9.5px] font-bold uppercase tracking-widest text-[#1B1816]">
               {figLabel}
             </span>
           )}
@@ -136,12 +133,12 @@ export const HorizonEngravingHeader: React.FC<HorizonEngravingHeaderProps> = ({
 
         {/* Left Typography & Optional Right Action/Progress Slot (z-index: 2) */}
         <div
-          className={`relative z-[2] flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-            (rightSlot && rightSlotAbsolute) || timerPageId ? 'pr-28 sm:pr-36' : ''
+          className={`relative z-[2] flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            (rightSlot && rightSlotAbsolute) || timerPageId ? 'md:pr-36' : ''
           }`}
           style={{ zIndex: 2 }}
         >
-          <div className="max-w-2xl">{children}</div>
+          <div className="max-w-3xl editorial-strip-content">{children}</div>
           {rightSlot && !rightSlotAbsolute && (
             <div className="shrink-0 self-start sm:self-center">
               {rightSlot}
@@ -152,11 +149,11 @@ export const HorizonEngravingHeader: React.FC<HorizonEngravingHeaderProps> = ({
         {/* Optional Strictly Local Top-Right Corner Mounted Slot inside .hero-banner-container */}
         {rightSlot && rightSlotAbsolute && (
           <div
-            className="compact-timer-badge absolute top-[16px] right-[24px] z-[5] shrink-0"
+            className="compact-timer-badge absolute top-[8px] right-[16px] z-[5] shrink-0"
             style={{
               position: 'absolute',
-              top: '16px',
-              right: '24px',
+              top: '8px',
+              right: '16px',
               zIndex: 5,
             }}
           >
@@ -165,12 +162,11 @@ export const HorizonEngravingHeader: React.FC<HorizonEngravingHeaderProps> = ({
         )}
       </div>
 
-      {/* Independent Full-Page-Draggable Timer anchored at top-right of Hero Banner (x:0, y:0) */}
+      {/* Independent Full-Page-Draggable Timer anchored at top-right of Hero Banner (default x:0, y:0) */}
       {timerPageId && (
         <BoundedBannerTimer
           key={timerPageId}
           pageId={timerPageId}
-          containerRef={bannerRef}
         />
       )}
     </div>

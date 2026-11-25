@@ -1,0 +1,13 @@
+{
+  "timestamp": "2026-11-08T18:43:01.810Z",
+  "baseline_entries_count": 3650,
+  "total_candidates": 1334,
+  "exact_duplicates_count": 0,
+  "normalized_duplicates_count": 0,
+  "morphological_variants_count": 0,
+  "near_duplicates_count": 0,
+  "semantic_duplicates_count": 0,
+  "review_required_count": 0,
+  "verified_genuinely_new_count": 1334,
+  "acceptance_rate_percent": "100.00"
+}

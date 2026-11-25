@@ -349,7 +349,20 @@ class DataRepositoryService {
 
   public subscribe(listener: RepositoryListener): () => void {
     this.listeners.add(listener);
-    listener(this.getSnapshot());
+    const snapshot = this.getSnapshot();
+    if (typeof queueMicrotask === 'function') {
+      queueMicrotask(() => {
+        if (this.listeners.has(listener)) {
+          listener(snapshot);
+        }
+      });
+    } else {
+      setTimeout(() => {
+        if (this.listeners.has(listener)) {
+          listener(snapshot);
+        }
+      }, 0);
+    }
     return () => {
       this.listeners.delete(listener);
     };
@@ -357,18 +370,32 @@ class DataRepositoryService {
 
   private notifyListeners(): void {
     const snapshot = this.getSnapshot();
-    this.listeners.forEach((listener) => {
-      try {
-        listener(snapshot);
-      } catch (err) {
-        console.error('[DataRepository] Listener error:', err);
-      }
-    });
+    const dispatch = () => {
+      this.listeners.forEach((listener) => {
+        try {
+          listener(snapshot);
+        } catch (err) {
+          console.error('[DataRepository] Listener error:', err);
+        }
+      });
+    };
+    if (typeof queueMicrotask === 'function') {
+      queueMicrotask(dispatch);
+    } else {
+      setTimeout(dispatch, 0);
+    }
   }
 
   private dispatchCloudSyncEvent(): void {
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('master-english-cloud-synced'));
+      const dispatch = () => {
+        window.dispatchEvent(new CustomEvent('master-english-cloud-synced'));
+      };
+      if (typeof queueMicrotask === 'function') {
+        queueMicrotask(dispatch);
+      } else {
+        setTimeout(dispatch, 0);
+      }
     }
   }
 

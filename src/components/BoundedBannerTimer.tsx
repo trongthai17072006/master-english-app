@@ -11,7 +11,46 @@ export interface BoundedBannerTimerProps {
 
 export type DraggablePageTimerProps = BoundedBannerTimerProps;
 
-export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
+const CLOCK_POS_KEY_PREFIX = 'master_clock_pos_';
+
+function loadSavedClockPosition(pageId: string): { x: number; y: number } {
+  if (typeof window === 'undefined' || !pageId) return { x: 0, y: 0 };
+  try {
+    const raw = localStorage.getItem(`${CLOCK_POS_KEY_PREFIX}${pageId}`);
+    if (!raw) return { x: 0, y: 0 };
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed.x === 'number' &&
+      typeof parsed.y === 'number' &&
+      Number.isFinite(parsed.x) &&
+      Number.isFinite(parsed.y)
+    ) {
+      return { x: parsed.x, y: parsed.y };
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return { x: 0, y: 0 };
+}
+
+function saveClockPosition(pageId: string, pos: { x: number; y: number }): void {
+  if (typeof window === 'undefined' || !pageId) return;
+  try {
+    if (Math.abs(pos.x) <= 2 && Math.abs(pos.y) <= 2) {
+      localStorage.removeItem(`${CLOCK_POS_KEY_PREFIX}${pageId}`);
+    } else {
+      localStorage.setItem(
+        `${CLOCK_POS_KEY_PREFIX}${pageId}`,
+        JSON.stringify({ x: Math.round(pos.x), y: Math.round(pos.y) })
+      );
+    }
+  } catch {
+    // ignore storage write error
+  }
+}
+
+export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = React.memo(({
   pageId,
   containerRef,
   pageWrapperRef,
@@ -37,41 +76,17 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
     prevRemainingRef.current = remainingSeconds;
   }, [remainingSeconds, isRunning]);
 
-  // Clean legacy local seconds key to preserve global synchronization
-  useEffect(() => {
-    try {
-      localStorage.removeItem(`timer_sec_${pageId}`);
-    } catch {
-      // ignore
-    }
-  }, [pageId]);
-
-  // Per-page isolated position state
-  const [position, setPosition] = useState<{ x: number; y: number }>(() => {
-    try {
-      const savedPos = localStorage.getItem(`timer_pos_${pageId}`);
-      return savedPos ? JSON.parse(savedPos) : { x: 0, y: 0 };
-    } catch {
-      return { x: 0, y: 0 };
-    }
-  });
-
+  // Independent per-page position persisted in localStorage under `master_clock_pos_${pageId}`
+  const [position, setPosition] = useState<{ x: number; y: number }>(() =>
+    loadSavedClockPosition(pageId)
+  );
   const latestPosRef = useRef<{ x: number; y: number }>(position);
-  useEffect(() => {
-    latestPosRef.current = position;
-  }, [position]);
 
-  // Synchronize position if pageId changes
+  // Sync position when switching to a different pageId
   useEffect(() => {
-    try {
-      const savedPos = localStorage.getItem(`timer_pos_${pageId}`);
-      const parsedPos = savedPos ? JSON.parse(savedPos) : { x: 0, y: 0 };
-      setPosition(parsedPos);
-      latestPosRef.current = parsedPos;
-    } catch {
-      setPosition({ x: 0, y: 0 });
-      latestPosRef.current = { x: 0, y: 0 };
-    }
+    const saved = loadSavedClockPosition(pageId);
+    setPosition(saved);
+    latestPosRef.current = saved;
   }, [pageId]);
 
   // Click-to-reveal controls state (Default = FALSE for clean aesthetic)
@@ -100,8 +115,9 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
   useEffect(() => {
     if (autoHideTimeoutRef.current) {
       clearTimeout(autoHideTimeoutRef.current);
+      autoHideTimeoutRef.current = null;
     }
-    if (showControls) {
+    if (showControls && !isDraggingState) {
       autoHideTimeoutRef.current = setTimeout(() => {
         setShowControls(false);
       }, 4000);
@@ -111,17 +127,22 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
         clearTimeout(autoHideTimeoutRef.current);
       }
     };
-  }, [showControls]);
+  }, [showControls, isDraggingState]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    // Ignore pointer events on interactive buttons
     if ((e.target as HTMLElement).closest('button')) return;
 
     isDragging.current = true;
     hasDraggedDistance.current = false;
     mouseStart.current = { x: e.clientX, y: e.clientY };
-    dragStart.current = { ...latestPosRef.current };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragStart.current = { x: latestPosRef.current.x, y: latestPosRef.current.y };
+    setIsDraggingState(true);
+
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -130,41 +151,40 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
     const dx = e.clientX - mouseStart.current.x;
     const dy = e.clientY - mouseStart.current.y;
 
-    // Distinguish between click (< 5px) and drag (>= 5px)
-    if (Math.hypot(dx, dy) > 5) {
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
       hasDraggedDistance.current = true;
-      setIsDraggingState(true);
     }
-
-    if (!hasDraggedDistance.current) return;
 
     let targetX = dragStart.current.x + dx;
     let targetY = dragStart.current.y + dy;
 
-    // Clamping boundaries to the current page wrapper or container
-    const wrapper =
+    // Allow free dragging across the entire page / main workspace area (not locked inside banner)
+    const boundEl =
       pageWrapperRef?.current ||
-      (containerRef?.current?.parentElement as HTMLElement | null) ||
-      containerRef?.current;
+      (timerRef.current?.closest('[data-clock-drag-bounds="true"]') as HTMLElement | null) ||
+      containerRef?.current ||
+      document.documentElement;
 
-    if (wrapper && timerRef.current) {
-      const pageRect = wrapper.getBoundingClientRect();
-      const anchorRect = containerRef?.current
-        ? containerRef.current.getBoundingClientRect()
-        : pageRect;
-      const child = timerRef.current.getBoundingClientRect();
+    if (boundEl && timerRef.current) {
+      const boundRect = boundEl.getBoundingClientRect();
+      const timerRect = timerRef.current.getBoundingClientRect();
+      const baseLeft = timerRect.left - latestPosRef.current.x;
+      const baseTop = timerRect.top - latestPosRef.current.y;
 
-      const originRight = anchorRect.right - 24;
-      const originLeft = originRight - child.width;
-      const originTop = anchorRect.top + 16;
+      const minX = boundRect.left - baseLeft + 4;
+      const maxX = boundRect.right - baseLeft - timerRect.width - 4;
+      const minY = boundRect.top - baseTop + 4;
+      const maxY = Math.max(
+        boundRect.bottom - baseTop - timerRect.height - 4,
+        window.innerHeight - baseTop - timerRect.height - 12
+      );
 
-      const minX = pageRect.left + 8 - originLeft;
-      const maxX = pageRect.right - 8 - originRight;
-      const minY = pageRect.top - 8 - originTop;
-      const maxY = Math.max(pageRect.height - child.height - 32, 650);
-
-      targetX = Math.min(maxX, Math.max(minX, targetX));
-      targetY = Math.min(maxY, Math.max(minY, targetY));
+      if (maxX >= minX) {
+        targetX = Math.max(minX, Math.min(maxX, targetX));
+      }
+      if (maxY >= minY) {
+        targetY = Math.max(minY, Math.min(maxY, targetY));
+      }
     }
 
     const nextPos = { x: targetX, y: targetY };
@@ -178,12 +198,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
     setIsDraggingState(false);
 
     if (hasDraggedDistance.current) {
-      // User dragged -> Persist new position
-      try {
-        localStorage.setItem(`timer_pos_${pageId}`, JSON.stringify(latestPosRef.current));
-      } catch {
-        // ignore
-      }
+      saveClockPosition(pageId, latestPosRef.current);
     } else {
       // User clicked/tapped in place -> Toggle controls reveal
       setShowControls((prev) => !prev);
@@ -201,11 +216,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
     const resetPos = { x: 0, y: 0 };
     latestPosRef.current = resetPos;
     setPosition(resetPos);
-    try {
-      localStorage.removeItem(`timer_pos_${pageId}`);
-    } catch {
-      // ignore
-    }
+    saveClockPosition(pageId, resetPos);
     setShowControls(false);
   };
 
@@ -228,6 +239,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onDoubleClick={handleResetPosition}
       style={{
         transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
         touchAction: 'none',
@@ -235,9 +247,9 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
         mixBlendMode: 'normal',
         isolation: 'isolate',
       }}
-      className={`compact-timer-badge absolute top-4 right-6 z-50 flex flex-col items-center select-none cursor-grab active:cursor-grabbing opacity-100 mix-blend-normal isolate ${
-        !isDraggingState ? 'transition-transform duration-300 ease-out' : 'transition-none'
-      }`}
+      className={`compact-timer-badge absolute top-3.5 right-4 sm:top-4 sm:right-5 z-50 flex flex-col items-center select-none ${
+        isDraggingState ? 'cursor-grabbing' : 'cursor-grab'
+      } active:cursor-grabbing opacity-100 mix-blend-normal isolate scale-[0.72] md:scale-100 origin-top-right transition-none`}
     >
       {/* Pocket Watch Crown & Bow (Authentic Mechanical Top with Solid Opaque Background) */}
       <div
@@ -246,34 +258,34 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
       >
         {/* Metal Bow Ring */}
         <div
-          className="w-7 h-2.5 border-[2.5px] border-b-0 border-[#1A1917] rounded-t-full shadow-xs"
-          style={{ backgroundColor: '#F7F1E3', opacity: 1, mixBlendMode: 'normal' }}
+          className="w-7 h-2.5 border-[2.5px] border-b-0 border-[#1B1816] rounded-t-full shadow-xs"
+          style={{ backgroundColor: '#F3EAD6', opacity: 1, mixBlendMode: 'normal' }}
         />
         {/* Crown Winding Stem */}
         <div
-          className="w-4 h-1.5 border-[2px] border-[#1A1917] rounded-xs shadow-xs -mt-0.5"
+          className="w-4 h-1.5 border-[2px] border-[#1B1816] rounded-xs shadow-xs -mt-0.5"
           style={{ backgroundColor: '#D8CBB8', opacity: 1, mixBlendMode: 'normal' }}
         />
       </div>
 
-      {/* 100% SOLID OPAQUE VINTAGE POCKET WATCH DIAL (112x112px, COMPACT MECHANICAL FACE) */}
+      {/* 100% SOLID OPAQUE VINTAGE POCKET WATCH DIAL (114x114px, COMPACT MECHANICAL FACE) */}
       <div
         title="Ấn vào mặt đồng hồ để mở/đóng nút điều khiển • Giữ chuột để kéo"
-        className="relative w-[112px] h-[112px] rounded-full border-[3px] border-[#1A1917] shadow-[3px_4px_0px_#1A1917] flex flex-col items-center justify-center p-2 transition-transform hover:scale-[1.02] opacity-100 mix-blend-normal isolate"
+        className="relative w-[114px] h-[114px] rounded-full border-[3px] border-[#1B1816] shadow-[3px_3px_0px_rgba(0,0,0,0.85)] flex flex-col items-center justify-center p-2 transition-transform hover:scale-[1.02] opacity-100 mix-blend-normal isolate"
         style={{
-          width: '112px',
-          height: '112px',
-          backgroundColor: '#F7F1E3',
+          width: '114px',
+          height: '114px',
+          backgroundColor: '#F3EAD6',
           opacity: 1,
           mixBlendMode: 'normal',
           isolation: 'isolate',
         }}
       >
-        {/* 100% Solid Opaque Backing Layer (#F7F1E3) */}
+        {/* 100% Solid Opaque Backing Layer (#F3EAD6) */}
         <div
           className="absolute inset-0 rounded-full pointer-events-none"
           style={{
-            backgroundColor: '#F7F1E3',
+            backgroundColor: '#F3EAD6',
             opacity: 1,
             mixBlendMode: 'normal',
           }}
@@ -289,9 +301,9 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
         />
 
         {/* Inner decorative engraved border ring */}
-        <div className="absolute inset-1 rounded-full border-[1.2px] border-[#1A1917]/35 pointer-events-none z-[1]" />
+        <div className="absolute inset-1 rounded-full border-[1.2px] border-[#1B1816]/35 pointer-events-none z-[1]" />
 
-        {/* SVG Dial with Solid Disk, 60 Ticks, Hour Markers, and Progress Arc */}
+        {/* SVG Dial with Solid Disk, 12 Hour Markers, and Progress Arc */}
         <svg
           className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none z-[2]"
           viewBox="0 0 140 140"
@@ -301,7 +313,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
             cx="70"
             cy="70"
             r="66"
-            fill="#F7F1E3"
+            fill="#F3EAD6"
           />
 
           {/* 12 Sharp Hour Markers (Clean Mechanical Pocket Watch Face) */}
@@ -313,7 +325,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
                 y1="9"
                 x2="70"
                 y2="16"
-                stroke="#1A1917"
+                stroke="#1B1816"
                 strokeWidth="2.4"
                 strokeLinecap="round"
                 transform={`rotate(${i * 30} 70 70)`}
@@ -337,7 +349,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
             cy="70"
             r="42"
             fill="none"
-            stroke="#1A1917"
+            stroke="#1B1816"
             strokeOpacity="0.18"
             strokeWidth="0.9"
             strokeDasharray="2.5 2.5"
@@ -349,7 +361,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
             cy="70"
             r={radius}
             fill="none"
-            stroke="#A61920"
+            stroke="#C8202B"
             strokeWidth="5.5"
             strokeLinecap="round"
             strokeDasharray={circumference}
@@ -363,29 +375,18 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
           <button
             type="button"
             onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              const resetPos = { x: 0, y: 0 };
-              latestPosRef.current = resetPos;
-              setPosition(resetPos);
-              try {
-                localStorage.removeItem(`timer_pos_${pageId}`);
-              } catch {
-                // ignore
-              }
-              setShowControls(false);
-            }}
-            title="Gắn về vị trí gốc"
-            className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#FAF6EE] hover:bg-[#B81D24] text-[#121110] hover:text-white border-[1.5px] border-[#121110] shadow-[1.5px_1.5px_0px_#121110] flex items-center justify-center transition-colors z-40 cursor-pointer animate-in fade-in zoom-in duration-150"
+            onClick={handleResetPosition}
+            title="Khôi phục vị trí gốc (hoặc nhấp đúp vào đồng hồ)"
+            className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#FAF6EE] hover:bg-[#C8202B] text-[#1B1816] hover:text-white border-[1.5px] border-[#1B1816] shadow-[1.5px_1.5px_0px_#1B1816] flex items-center justify-center transition-colors z-40 cursor-pointer animate-in fade-in zoom-in duration-150"
           >
             <span className="text-xs font-black leading-none">↺</span>
           </button>
         )}
 
-        {/* Live / Paused Badge */}
+        {/* Pill ● LIVE ở nửa trên (đỏ khi chạy, xám khi dừng — không dùng nhãn cam PAUSED) */}
         <div
-          className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[8.5px] font-black tracking-wider z-10 border-[1px] border-[#1A1917] shadow-[1px_1px_0px_#1A1917] pointer-events-none ${
-            isRunning ? 'bg-[#B81D24] text-white' : 'bg-[#D97706] text-white'
+          className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[8.5px] font-mono font-black tracking-wider z-10 border border-[#1B1816] shadow-[1px_1px_0px_#1B1816] pointer-events-none ${
+            isRunning ? 'bg-[#C8202B] text-white' : 'bg-[#6E665E] text-white'
           }`}
         >
           <span
@@ -393,19 +394,18 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
               isRunning ? 'animate-pulse' : ''
             }`}
           />
-          <span>{isRunning ? 'LIVE' : 'PAUSED'}</span>
+          <span>LIVE</span>
         </div>
 
-        {/* Digits with Drop Shadow: -00:15- */}
+        {/* Giữa: số thời gian dạng -07:01- mono đậm */}
         <span
-          className="font-mono text-[17px] leading-none font-black tracking-tighter text-[#121110] my-0.5 z-10 tabular-nums drop-shadow-[0_1px_0_rgba(255,255,255,0.7)] pointer-events-none"
-          style={{ fontSize: '17px' }}
+          className="font-mono text-[14px] leading-none font-black tracking-tight text-[#1B1816] my-1 z-10 tabular-nums drop-shadow-[0_1px_0_rgba(255,255,255,0.7)] pointer-events-none whitespace-nowrap"
         >
           -{formatMMSS(elapsedSeconds)}-
         </span>
 
-        {/* Remaining Time */}
-        <span className="text-[9px] italic font-serif font-bold text-[#2C251E] border-t border-[#1A1917]/20 pt-0.5 px-1 z-10 tabular-nums pointer-events-none">
+        {/* Dưới: Còn 37:59 chữ serif nghiêng nhỏ */}
+        <span className="text-[9px] italic font-serif font-bold text-[#2C251E] border-t border-[#1B1816]/20 pt-0.5 px-1 z-10 tabular-nums pointer-events-none">
           Còn {formatMMSS(remainingSeconds)}
         </span>
       </div>
@@ -449,7 +449,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = ({
       </div>
     </div>
   );
-};
+});
 
 // Aliases for unified importing across the application
 export const DraggablePageTimer = BoundedBannerTimer;

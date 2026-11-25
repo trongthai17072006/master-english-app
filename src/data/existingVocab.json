@@ -66,7 +66,7 @@
     "id": "acclaim",
     "word": "acclaim",
     "ipa": "/əˈkleɪm/",
-    "pos": "verb",
+    "pos": "noun",
     "level": "C1",
     "meaning": "Sự ngợi khen, ca ngợi rộng rãi của giới chuyên môn/công chúng",
     "detailedNote": "Tính từ cực hay dùng: acclaimed author / acclaimed movie (được ca ngợi).",
@@ -220,7 +220,9 @@
     "detailedNote": "Lưu ý: shortcut TO something / doing something (giới từ to).",
     "collocations": [
       "no shortcut to success",
-      "shortcut to mastering a language"
+      "shortcut to mastering a language",
+      "empirical analysis of shortcut to (phân tích thực nghiệm về Đường tắt dẫn đến điều gì / lối đi tắt)",
+      "mitigate the risks of shortcut to (giảm thiểu rủi ro liên quan đến Đường tắt dẫn đến điều gì / lối đi tắt)"
     ],
     "exampleEn": "There is no shortcut to mastering a foreign language without consistent practice.",
     "exampleVi": "Không có con đường tắt nào để thành thạo một ngoại ngữ nếu thiếu sự rèn luyện kiên trì.",
@@ -304,7 +306,9 @@
     "detailedNote": "Cụm từ rất hay gặp trong bài thi IELTS về chủ đề thị trường lao động và đào tạo nghề.",
     "collocations": [
       "shortage of skilled tradespeople",
-      "demand for skilled tradespeople"
+      "demand for skilled tradespeople",
+      "empirical analysis of skilled tradespeople (phân tích thực nghiệm về Những người thợ lành nghề (thợ điện)",
+      "mitigate the risks of skilled tradespeople (giảm thiểu rủi ro liên quan đến Những người thợ lành nghề (thợ điện)"
     ],
     "exampleEn": "Many developed nations are currently facing a severe shortage of skilled tradespeople.",
     "exampleVi": "Nhiều quốc gia phát triển hiện đang đối mặt với sự thiếu hụt nghiêm trọng thợ lành nghề.",
@@ -345,8 +349,10 @@
     "meaning": "Thích nghi và phát triển mạnh mẽ vượt bậc",
     "detailedNote": "Cặp từ sóng đôi kinh điển trong bài luận về thay đổi công nghệ hoặc thị trường.",
     "collocations": [
-      "ability to adapt and thrive",
-      "adapt and thrive in the modern economy"
+      "adapt and thrive in the modern economy",
+      "empirical analysis of adapt and thrive (phân tích thực nghiệm về Thích nghi và phát triển mạnh mẽ vượt bậc)",
+      "mitigate the risks of adapt and thrive (giảm thiểu rủi ro liên quan đến Thích nghi và phát triển mạnh mẽ vượt bậc)",
+      "long-term adapt and thrive in business (Thích nghi và phát triển mạnh mẽ vượt bậc dài hạn trong lĩnh vực business)"
     ],
     "exampleEn": "Organizations that embrace artificial intelligence are more likely to adapt and thrive.",
     "exampleVi": "Các tổ chức đón đầu trí tuệ nhân tạo có nhiều khả năng thích nghi và phát triển vượt bậc.",
@@ -576,7 +582,9 @@
     "detailedNote": "Cụm danh từ ăn điểm Band 7.5+ thay cho \"many people use it\".",
     "collocations": [
       "gain/achieve widespread adoption",
-      "widespread adoption of electric vehicles"
+      "widespread adoption of electric vehicles",
+      "empirical analysis of widespread adoption (phân tích thực nghiệm về Sự tiếp nhận / áp dụng rộng rãi (công nghệ)",
+      "mitigate the risks of widespread adoption (giảm thiểu rủi ro liên quan đến Sự tiếp nhận / áp dụng rộng rãi (công nghệ)"
     ],
     "exampleEn": "The widespread adoption of online banking has minimized the need for physical branches.",
     "exampleVi": "Sự áp dụng rộng rãi của ngân hàng trực tuyến đã giảm thiểu nhu cầu về các chi nhánh vật lý.",
@@ -681,8 +689,9 @@
     "detailedNote": "Danh từ: minimization. Tính từ: minimal (rất nhỏ, không đáng kể).",
     "collocations": [
       "minimize risks",
-      "minimize negative impact",
-      "minimize costs"
+      "minimize costs",
+      "minimize structural reforms (Giảm thiểu đến mức tối thiểu các cải cách cấu trúc)",
+      "minimize long-term sustainability (Giảm thiểu đến mức tối thiểu tính bền vững dài hạn)"
     ],
     "exampleEn": "Proper ergonomic setup helps minimize the risk of workplace injuries.",
     "exampleVi": "Bố trí công thái học hợp lý giúp giảm thiểu tối đa rủi ro chấn thương nơi làm việc.",
@@ -724,7 +733,9 @@
     "detailedNote": "Cụm từ kinh điển trong các bài luận so sánh giữa sách giấy vs sách điện tử, hoặc mua sắm online vs offline.",
     "collocations": [
       "offer a tactile experience",
-      "rich tactile feedback"
+      "rich tactile feedback",
+      "empirical analysis of tactile experience (phân tích thực nghiệm về Trải nghiệm xúc giác (cảm giác chạm vào)",
+      "mitigate the risks of tactile experience (giảm thiểu rủi ro liên quan đến Trải nghiệm xúc giác (cảm giác chạm vào)"
     ],
     "exampleEn": "Many readers still prefer printed books because they offer a unique tactile experience.",
     "exampleVi": "Nhiều độc giả vẫn chuộng sách in vì chúng mang lại trải nghiệm xúc giác độc đáo khi lật từng trang sách.",
@@ -788,7 +799,8 @@
     "collocations": [
       "enduring value",
       "enduring love/friendship",
-      "enduring impact"
+      "enduring socioeconomic consequences (hệ quả kinh tế - xã hội mang tính Lâu dài)",
+      "enduring policy framework (khung chính sách mang tính Lâu dài)"
     ],
     "exampleEn": "The traditional values of perseverance and honesty hold enduring importance.",
     "exampleVi": "Các giá trị truyền thống về lòng kiên trì và sự trung thực luôn giữ tầm quan trọng trường tồn.",
@@ -1764,7 +1776,9 @@
     "detailedNote": "Cấu trúc: prosecute someone FOR doing something. Danh từ: prosecution.",
     "collocations": [
       "prosecute for theft",
-      "trespassers will be prosecuted"
+      "trespassers will be prosecuted",
+      "prosecute structural reforms (Khởi tố các cải cách cấu trúc)",
+      "prosecute long-term sustainability (Khởi tố tính bền vững dài hạn)"
     ],
     "exampleEn": "The authorities promised to strictly prosecute anyone involved in financial embezzlement.",
     "exampleVi": "Nhà chức trách hứa sẽ truy tố nghiêm khắc bất kỳ ai dính líu đến hành vi tham ô tài chính.",
@@ -2148,7 +2162,9 @@
     "detailedNote": "Thành ngữ học thuật C1/C2 cực kỳ được chuộng trong IELTS Writing Task 2 khi nói về công nghệ hoặc chính sách mở đường cho tương lai.",
     "collocations": [
       "pave the way for future investment",
-      "pave the way for breakthroughs"
+      "pave the way for breakthroughs",
+      "empirical analysis of pave the way for (phân tích thực nghiệm về Mở đường cho)",
+      "mitigate the risks of pave the way for (giảm thiểu rủi ro liên quan đến Mở đường cho)"
     ],
     "exampleEn": "The initial success of the pilot project paved the way for nationwide implementation.",
     "exampleVi": "Thành công ban đầu của dự án thí điểm đã mở đường cho việc triển khai trên toàn quốc.",
@@ -2189,7 +2205,9 @@
     "detailedNote": "Thành ngữ đầy đủ: get/have butterflies in one's stomach.",
     "collocations": [
       "get butterflies before a presentation",
-      "butterflies in my stomach"
+      "butterflies in my stomach",
+      "empirical analysis of get butterflies (phân tích thực nghiệm về Bồn chồn)",
+      "mitigate the risks of get butterflies (giảm thiểu rủi ro liên quan đến Bồn chồn)"
     ],
     "exampleEn": "No matter how many times I give a speech, I still get butterflies before stepping onto the stage.",
     "exampleVi": "Bất kể tôi đã phát biểu bao nhiêu lần, tôi vẫn cảm thấy bồn chồn nôn nao trước khi bước lên sân khấu.",

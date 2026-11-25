@@ -145,7 +145,15 @@ export function verifyAndUnlockAdminSession(
   try {
     sessionStorage.setItem(ADMIN_AUTH_STORAGE_KEY, 'true');
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent(ADMIN_AUTH_CHANGED_EVENT));
+      if (typeof queueMicrotask === 'function') {
+        queueMicrotask(() => {
+          window.dispatchEvent(new CustomEvent(ADMIN_AUTH_CHANGED_EVENT));
+        });
+      } else {
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent(ADMIN_AUTH_CHANGED_EVENT));
+        }, 0);
+      }
     }
   } catch {
     // Ignore sessionStorage error
@@ -182,7 +190,15 @@ export function lockAdminSession(): void {
   try {
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem(ADMIN_AUTH_STORAGE_KEY);
-      window.dispatchEvent(new CustomEvent(ADMIN_AUTH_CHANGED_EVENT));
+      if (typeof queueMicrotask === 'function') {
+        queueMicrotask(() => {
+          window.dispatchEvent(new CustomEvent(ADMIN_AUTH_CHANGED_EVENT));
+        });
+      } else {
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent(ADMIN_AUTH_CHANGED_EVENT));
+        }, 0);
+      }
     }
   } catch {
     // Ignore storage error
@@ -202,8 +218,8 @@ export function useAdminAccess(explicitEmail?: string | null) {
   const syncState = useCallback(() => {
     const nextIsAdmin = isAdminUser(explicitEmail);
     const nextUnlocked = nextIsAdmin && isAdminSessionUnlocked(explicitEmail);
-    setIsAdmin(nextIsAdmin);
-    setIsAdminAuthenticated(nextUnlocked);
+    setIsAdmin(prev => (prev !== nextIsAdmin ? nextIsAdmin : prev));
+    setIsAdminAuthenticated(prev => (prev !== nextUnlocked ? nextUnlocked : prev));
   }, [explicitEmail]);
 
   useEffect(() => {

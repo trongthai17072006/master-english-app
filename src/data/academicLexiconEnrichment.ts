@@ -4,8 +4,37 @@ import {
   AuthoritativeCorpusSource,
   CompactAcademicSeed
 } from './awlOxford600Corpus';
+import {
+  cleanText,
+  isBlank,
+  norm,
+  readExamplePairs,
+  sanitizeExamples,
+  sanitizeCollocations,
+  sanitizeNote,
+  sanitizeUpgrade,
+  mergeEntries,
+  getDisplayEntry,
+  registerStaticPoolSources,
+  isCustomVocabItem,
+  SanitizedExamplePair
+} from './vocabSanitize';
 
-export type { AuthoritativeCorpusSource };
+export type { AuthoritativeCorpusSource, SanitizedExamplePair };
+export {
+  cleanText,
+  isBlank,
+  norm,
+  readExamplePairs,
+  sanitizeExamples,
+  sanitizeCollocations,
+  sanitizeNote,
+  sanitizeUpgrade,
+  mergeEntries,
+  getDisplayEntry
+};
+export const sanitizeCollocationsArray = sanitizeCollocations;
+export const sanitizeDetailedNoteText = sanitizeNote;
 
 export type CollocationCategory =
   | 'Verb + Noun'
@@ -1738,151 +1767,23 @@ export const OXFORD_ACADEMIC_30_LEXICON: EnrichedWordEntry[] = [
   }
 ];
 
-const SPEAKING_DISCOURSE_MARKERS = [
-  'From a practical standpoint',
-  'Frankly speaking, when we examine modern society',
-  'When it comes to long-term development',
-  'It is worth noting that in everyday life',
-  'Looking at the bigger picture'
-];
-
-const ECONOMIST_WRITING_FRAMES = [
-  (word: string, acl: string, topic: string) =>
-    `Not only does the failure to ${acl} undermine ${topic} resilience, but it also exacerbates systemic disparities across developing nations.`,
-  (word: string, acl: string, topic: string) =>
-    `Rarely have policymakers confronted a more pressing imperative than the need to ${acl}, without which sustainable ${topic} reform remains elusive.`,
-  (word: string, acl: string, topic: string) =>
-    `Viewed through the lens of macroeconomic stability, the capacity to ${acl} constitutes a cornerstone of contemporary ${topic} governance.`
-];
-
 function buildSeedEnrichedEntry(seed: CompactAcademicSeed, idx: number): EnrichedWordEntry {
   const cleanWord = seed.word.trim();
   const ipaUk = seed.ipa;
   const ipaUs = ipaUk.replace(/ɒ/g, 'ɑː').replace(/ə\(r\)|ər\//g, 'ɚ/');
-  const shortMeaning = seed.meaningVi.split(',')[0].toLowerCase().trim();
 
-  const collocations: EnrichedCollocationItem[] = [
-    {
-      category: seed.pos === 'verb' ? 'Adv + Adj/Verb' : seed.pos === 'adj' ? 'Adj + Noun' : 'Verb + Noun',
-      phrase: seed.aclCollocation,
-      meaning_vi: `${seed.aclMeaningVi} (Pearson ACL)`
-    }
-  ];
+  const collocations: EnrichedCollocationItem[] = seed.aclCollocation
+    ? [
+        {
+          category: seed.pos === 'verb' ? 'Adv + Adj/Verb' : seed.pos === 'adj' ? 'Adj + Noun' : 'Verb + Noun',
+          phrase: seed.aclCollocation,
+          meaning_vi: cleanText(seed.aclMeaningVi)
+        }
+      ]
+    : [];
 
-  if (seed.pos === 'verb') {
-    collocations.push(
-      {
-        category: 'Adv + Adj/Verb',
-        phrase: `systematically ${cleanWord}`,
-        meaning_vi: `${shortMeaning} một cách có hệ thống`
-      },
-      {
-        category: 'Verb + Noun',
-        phrase: `${cleanWord} structural reforms`,
-        meaning_vi: `${shortMeaning} các cuộc cải cách mang tính cấu trúc`
-      },
-      {
-        category: 'Academic Phrase',
-        phrase: `seek to ${cleanWord} long-term outcomes`,
-        meaning_vi: `nỗ lực ${shortMeaning} các kết quả dài hạn`
-      },
-      {
-        category: 'Adv + Adj/Verb',
-        phrase: `effectively ${cleanWord} institutional capacity`,
-        meaning_vi: `${shortMeaning} năng lực thể chế một cách hiệu quả`
-      },
-      {
-        category: 'Academic Phrase',
-        phrase: `collectively ${cleanWord} socioeconomic resilience`,
-        meaning_vi: `cùng nhau ${shortMeaning} sức chống chịu kinh tế - xã hội`
-      }
-    );
-  } else if (seed.pos === 'adj') {
-    collocations.push(
-      {
-        category: 'Adv + Adj/Verb',
-        phrase: `inherently ${cleanWord}`,
-        meaning_vi: `vốn dĩ mang tính ${shortMeaning} về bản chất`
-      },
-      {
-        category: 'Adj + Noun',
-        phrase: `${cleanWord} policy implications`,
-        meaning_vi: `những hàm ý chính sách mang tính ${shortMeaning}`
-      },
-      {
-        category: 'Academic Phrase',
-        phrase: `remain ${cleanWord} to sustainable growth`,
-        meaning_vi: `vẫn giữ vai trò ${shortMeaning} đối với tăng trưởng bền vững`
-      },
-      {
-        category: 'Adv + Adj/Verb',
-        phrase: `increasingly ${cleanWord} in modern governance`,
-        meaning_vi: `ngày càng trở nên ${shortMeaning} trong quản trị hiện đại`
-      },
-      {
-        category: 'Adj + Noun',
-        phrase: `${cleanWord} socioeconomic transformation`,
-        meaning_vi: `sự chuyển dịch kinh tế - xã hội mang tính ${shortMeaning}`
-      }
-    );
-  } else {
-    collocations.push(
-      {
-        category: 'Adj + Noun',
-        phrase: `profound ${cleanWord}`,
-        meaning_vi: `sự ${shortMeaning} sâu sắc`
-      },
-      {
-        category: 'Verb + Noun',
-        phrase: `address the question of ${cleanWord}`,
-        meaning_vi: `giải quyết bài toán về ${shortMeaning}`
-      },
-      {
-        category: 'Noun + Prep',
-        phrase: `implications of ${cleanWord} for society`,
-        meaning_vi: `những tác động của ${shortMeaning} đối với xã hội`
-      },
-      {
-        category: 'Verb + Noun',
-        phrase: `foster sustainable ${cleanWord}`,
-        meaning_vi: `thúc đẩy ${shortMeaning} bền vững`
-      },
-      {
-        category: 'Academic Phrase',
-        phrase: `serve as a catalyst for ${cleanWord}`,
-        meaning_vi: `đóng vai trò chất xúc tác cho ${shortMeaning}`
-      }
-    );
-  }
-
-  const discourseMarker = SPEAKING_DISCOURSE_MARKERS[idx % SPEAKING_DISCOURSE_MARKERS.length];
-  const writingBuilder = ECONOMIST_WRITING_FRAMES[idx % ECONOMIST_WRITING_FRAMES.length];
-
-  const actionPhrase =
-    seed.pos === 'verb'
-      ? seed.aclCollocation
-      : `address ${seed.aclCollocation}`;
-
-  const examples: EnrichedExampleItem[] = [
-    {
-      context_type: 'Giao tiếp / Speaking thực tế',
-      sentence_en: `${discourseMarker}, people are starting to realize how vital it is to ${actionPhrase} in our daily lives.`,
-      translation_vi: `[IELTS Speaking Part 3 / VSTEP] Xét trên góc độ thực tế, mọi người đang dần nhận ra tầm quan trọng sống còn của việc "${seed.aclMeaningVi}" trong đời sống hàng ngày.`,
-      highlight_keyword: seed.aclCollocation
-    },
-    {
-      context_type: 'Học thuật / IELTS Writing',
-      sentence_en: writingBuilder(cleanWord, actionPhrase, seed.topic),
-      translation_vi: `[IELTS Writing Task 2 / The Economist Style] Không những việc không thể "${seed.aclMeaningVi}" làm suy yếu sức chống chịu của lĩnh vực ${seed.topic}, mà nó còn làm trầm trọng thêm những bất bình đẳng hệ thống.`,
-      highlight_keyword: cleanWord
-    },
-    {
-      context_type: 'Ngữ cảnh mở rộng / Collocation in action',
-      sentence_en: `Empirical studies published in leading journals underscore that institutions must ${actionPhrase} to navigate 21st-century challenges.`,
-      translation_vi: `[Collocation in Context - Pearson ACL] Các nghiên cứu thực nghiệm công bố trên tạp chí hàng đầu nhấn mạnh rằng các định chế phải "${seed.aclMeaningVi}" để vượt qua thách thức thế kỷ 21.`,
-      highlight_keyword: seed.aclCollocation
-    }
-  ];
+  const validUpgrade = sanitizeUpgrade(`${seed.upgradeFromB1} (B1)`, cleanWord) || '';
+  const validBasicB1 = validUpgrade ? seed.upgradeFromB1 : '';
 
   return {
     id: `awl-oxf-${idx + 1}-${cleanWord.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
@@ -1894,94 +1795,36 @@ function buildSeedEnrichedEntry(seed: CompactAcademicSeed, idx: number): Enriche
     topic: seed.topic,
     source_corpus: seed.source,
     core_meaning_vi: seed.meaningVi,
-    feynman_explanation: `Thay vì dùng cụm từ phổ thông "${seed.upgradeFromB1}" (B1), các bài báo học thuật trên The Economist và giám khảo IELTS 8.0+ dùng "${cleanWord}" (${seed.source}) để diễn đạt chính xác sắc thái "${seed.meaningVi.toLowerCase()}" chỉ trong một từ đắt giá.`,
+    feynman_explanation: '',
     academic_nuance: {
       register: 'Formal',
       exam_application: `${seed.source} • IELTS Writing Task 2 (${seed.topic.toUpperCase()}) & Academic Reading`,
-      usage_note: `Kết hợp trực tiếp trong cụm Pearson ACL "${seed.aclCollocation}" (${seed.aclMeaningVi}) để ăn trọn điểm tiêu chí Lexical Resource.`
+      usage_note: seed.aclCollocation
+        ? `Kết hợp trong cụm "${seed.aclCollocation}" (${cleanText(seed.aclMeaningVi)}).`
+        : ''
     },
-    upgrade_from: `${seed.upgradeFromB1} (B1)`,
+    upgrade_from: validUpgrade,
     current_word: `${cleanWord} (${seed.cefr})`,
     synonyms_upgrade: {
-      basic_b1: seed.upgradeFromB1,
-      academic_b2_c1: [cleanWord, seed.aclCollocation.split(' ')[0]],
-      mastery_c2: [cleanWord, seed.aclCollocation]
+      basic_b1: validBasicB1,
+      academic_b2_c1: [cleanWord],
+      mastery_c2: seed.aclCollocation ? [cleanWord, seed.aclCollocation] : [cleanWord]
     },
     word_family: {
       [seed.pos === 'adj' ? 'adj' : seed.pos === 'verb' ? 'verb' : seed.pos === 'adv' ? 'adv' : 'noun']: [cleanWord]
     },
-    collocations: collocations.slice(0, 6),
-    examples
+    collocations,
+    examples: []
   };
 }
 
 function padCollocationsToSix(entry: EnrichedWordEntry): EnrichedCollocationItem[] {
-  const existing = [...entry.collocations];
-  if (existing.length >= 6) return existing.slice(0, 6);
-  const w = entry.word;
-  const shortVi = entry.core_meaning_vi.split(',')[0].toLowerCase().trim();
-  const extras: EnrichedCollocationItem[] =
-    entry.pos === 'verb'
-      ? [
-          {
-            category: 'Adv + Adj/Verb',
-            phrase: `systematically ${w}`,
-            meaning_vi: `${shortVi} một cách có hệ thống`
-          },
-          {
-            category: 'Academic Phrase',
-            phrase: `seek to ${w} long-term stability`,
-            meaning_vi: `nỗ lực ${shortVi} sự ổn định dài hạn`
-          },
-          {
-            category: 'Verb + Noun',
-            phrase: `${w} institutional reforms`,
-            meaning_vi: `${shortVi} các cải cách thể chế`
-          }
-        ]
-      : entry.pos === 'adj'
-      ? [
-          {
-            category: 'Adv + Adj/Verb',
-            phrase: `increasingly ${w}`,
-            meaning_vi: `ngày càng mang tính ${shortVi}`
-          },
-          {
-            category: 'Adj + Noun',
-            phrase: `${w} policy framework`,
-            meaning_vi: `khung chính sách mang tính ${shortVi}`
-          },
-          {
-            category: 'Academic Phrase',
-            phrase: `prove ${w} in contemporary society`,
-            meaning_vi: `chứng tỏ tính ${shortVi} trong xã hội đương đại`
-          }
-        ]
-      : [
-          {
-            category: 'Adj + Noun',
-            phrase: `far-reaching ${w}`,
-            meaning_vi: `sự ${shortVi} có tầm ảnh hưởng sâu rộng`
-          },
-          {
-            category: 'Verb + Noun',
-            phrase: `examine the dynamics of ${w}`,
-            meaning_vi: `phân tích động lực của ${shortVi}`
-          },
-          {
-            category: 'Noun + Prep',
-            phrase: `implications of ${w} for public policy`,
-            meaning_vi: `những hàm ý của ${shortVi} đối với chính sách công`
-          }
-        ];
-  for (const ex of extras) {
-    if (existing.length >= 6) break;
-    if (!existing.some((c) => c.phrase.toLowerCase() === ex.phrase.toLowerCase())) {
-      existing.push(ex);
-    }
-  }
-  return existing.slice(0, 6);
+  return entry.collocations ? entry.collocations.slice(0, 6) : [];
 }
+
+export const OXFORD_CURATED_30_KEYS = new Set<string>(
+  OXFORD_ACADEMIC_30_LEXICON.map((entry) => entry.word.toLowerCase().trim())
+);
 
 /**
  * HỢP NHẤT ĐỢT 1: 600+ TỪ VỰNG C1-C2 TỪ AWL (COXHEAD), OXFORD 5000 & PEARSON ACL
@@ -1995,6 +1838,7 @@ export const AUTHORITATIVE_600_LEXICON: EnrichedWordEntry[] = (() => {
     seen.add(key);
     merged.push({
       ...entry,
+      feynman_explanation: sanitizeNote(entry.feynman_explanation),
       collocations: padCollocationsToSix(entry),
       source_corpus: entry.source_corpus || 'Oxford 5000 (CEFR C1-C2)'
     });
@@ -2024,29 +1868,6 @@ const ENRICHED_BY_WORD_MAP = new Map<string, EnrichedWordEntry>(
   AUTHORITATIVE_600_LEXICON.map((entry) => [entry.word.toLowerCase().trim(), entry])
 );
 
-const POS_UPGRADE_FALLBACK: Record<string, { b1: string; c1: string[]; c2: string[] }> = {
-  noun: {
-    b1: 'important factor / issue',
-    c1: ['pivotal determinant', 'structural dimension'],
-    c2: ['salient phenomenon', 'cornerstone']
-  },
-  verb: {
-    b1: 'change / affect',
-    c1: ['transform', 'facilitate', 'cultivate'],
-    c2: ['catalyse', 'engender', 'reconfigure']
-  },
-  adj: {
-    b1: 'important / big',
-    c1: ['substantial', 'compelling', 'pronounced'],
-    c2: ['paramount', 'indispensable', 'far-reaching']
-  },
-  adv: {
-    b1: 'very / really',
-    c1: ['significantly', 'markedly', 'considerably'],
-    c2: ['profoundly', 'exponentially', 'inextricably']
-  }
-};
-
 function getCorpusTagSlug(source?: AuthoritativeCorpusSource): string {
   switch (source) {
     case 'AWL Sublist 1 (Coxhead)':
@@ -2062,12 +1883,16 @@ function getCorpusTagSlug(source?: AuthoritativeCorpusSource): string {
   }
 }
 
-/**
- * Chuyển đổi trọn bộ 600+ từ học thuật C1-C2 (AWL Sublists 1-5, Oxford 5000, Pearson ACL)
- * sang định dạng VocabItem để hợp nhất trực tiếp vào Tổng Kho Từ Điển mà không chạm vào 17 file gốc.
- */
-export function getAuthoritative600AsVocabItems(): VocabItem[] {
-  return AUTHORITATIVE_600_LEXICON.map((entry) => ({
+function enrichedEntryToVocabItem(entry: EnrichedWordEntry): VocabItem & { examples?: EnrichedExampleItem[]; upgrade_from?: string } {
+  const colls = sanitizeCollocations(
+    entry.collocations.slice(0, 6).map((c) => (c.meaning_vi ? `${c.phrase} (${c.meaning_vi})` : c.phrase)),
+    entry.word
+  );
+  const validEx = sanitizeExamples(readExamplePairs(entry), entry.word, colls);
+  const note = sanitizeNote(entry.feynman_explanation);
+  const upg = sanitizeUpgrade(entry.upgrade_from, entry.word);
+
+  return {
     id: entry.id,
     word: entry.word,
     pos: (entry.pos as any) || 'noun',
@@ -2079,11 +1904,22 @@ export function getAuthoritative600AsVocabItems(): VocabItem[] {
       'oxford-c1-c2',
       getCorpusTagSlug(entry.source_corpus)
     ],
-    collocations: entry.collocations.slice(0, 6).map((c) => `${c.phrase} (${c.meaning_vi})`),
-    exampleEn: entry.examples[1]?.sentence_en || entry.examples[0]?.sentence_en || '',
-    exampleVi: entry.examples[1]?.translation_vi || entry.examples[0]?.translation_vi || '',
-    detailedNote: `[${entry.source_corpus || 'Oxford 5000'}] ${entry.feynman_explanation} • [Nâng cấp từ: ${entry.upgrade_from} → ${entry.current_word}]`
-  }));
+    collocations: colls,
+    exampleEn: validEx[0]?.en || '',
+    exampleVi: validEx[0]?.vi || '',
+    detailedNote: note || undefined,
+    examples: entry.examples,
+    upgrade_from: upg || undefined
+  };
+}
+
+/**
+ * WP2.3 — getAuthoritative600AsVocabItems:
+ * Không nhét [Oxford 5000…] / [Nâng cấp từ…] vào detailedNote;
+ * sửa lỗi cùng lấy examples[1] cho cả en1 lẫn en2 (lấy examples[0] cho exampleEn/exampleVi và giữ examples[]).
+ */
+export function getAuthoritative600AsVocabItems(): VocabItem[] {
+  return AUTHORITATIVE_600_LEXICON.map((entry) => enrichedEntryToVocabItem(entry));
 }
 
 /** Backward-compatible alias trả về trọn bộ 600+ từ học thuật C1-C2 */
@@ -2091,214 +1927,293 @@ export function getOxford30AsVocabItems(): VocabItem[] {
   return getAuthoritative600AsVocabItems();
 }
 
-/**
- * Đảm bảo 100% tương thích ngược (Backward Compatibility):
- * Nếu một từ trong kho 3.666+ từ khớp với 600+ từ AWL/Oxford/Pearson ACL, trả về hồ sơ chuẩn quốc tế;
- * nếu chưa có, tự động tổng hợp đầy đủ các trường Oxford/Cambridge/Longman (6 collocations & 3 examples).
- */
-export function resolveEnrichedWordEntry(item: VocabItem): EnrichedWordEntry {
-  const cleanKey = (item.word || '').toLowerCase().trim();
-  const matched = ENRICHED_BY_WORD_MAP.get(cleanKey);
-  if (matched) {
-    return matched;
-  }
+const CURATED_30_VOCAB_ITEMS_MAP = new Map<string, VocabItem>(
+  OXFORD_ACADEMIC_30_LEXICON.map((entry) => [
+    entry.word.toLowerCase().trim(),
+    enrichedEntryToVocabItem(entry)
+  ])
+);
 
-  const word = item.word || 'academic term';
-  const pos = item.pos || 'noun';
-  const ipaUk = item.ipa || `/${word.toLowerCase()}/`;
-  const ipaUs = ipaUk.replace(/ɒ/g, 'ɑː').replace(/ə\(r\)|ər\//g, 'ɚ/');
-  const level = (item.level as 'B1' | 'B2' | 'C1' | 'C2') || 'C1';
-  const topic = (item.tags && item.tags[0]) || 'academic';
-  const coreMeaning = item.meaning || 'Thuật ngữ học thuật IELTS trọng tâm';
-  const shortMeaning = coreMeaning.split(',')[0].toLowerCase().trim();
+const SEED_ONLY_VOCAB_ITEMS_MAP = new Map<string, VocabItem>(
+  AUTHORITATIVE_600_LEXICON.filter(
+    (entry) => !OXFORD_CURATED_30_KEYS.has(entry.word.toLowerCase().trim())
+  ).map((entry) => [entry.word.toLowerCase().trim(), enrichedEntryToVocabItem(entry)])
+);
 
-  // Xây dựng danh sách 6 Collocations chuẩn phân loại từ dữ liệu hiện có + mẫu học thuật theo từ loại
-  const rawColls = Array.isArray(item.collocations) ? item.collocations : [];
-  const enrichedCollocations: EnrichedCollocationItem[] = rawColls.slice(0, 6).map((raw, idx) => {
-    const categories: CollocationCategory[] = [
-      'Verb + Noun',
-      'Adj + Noun',
-      'Adv + Adj/Verb',
-      'Academic Phrase',
-      'Noun + Prep',
-      'Academic Phrase'
-    ];
+export function mergeVocabItemFieldByField(
+  vocabDbItem?: VocabItem,
+  oxfordItem?: VocabItem,
+  customItem?: VocabItem
+): VocabItem {
+  if (customItem && isCustomVocabItem(customItem)) {
+    const disp = getDisplayEntry(customItem);
     return {
-      category: categories[idx % categories.length],
-      phrase: raw,
-      meaning_vi: `Cụm kết hợp thực chiến với "${word}" (${shortMeaning})`
+      ...customItem,
+      exampleEn: disp.exampleEn,
+      exampleVi: disp.exampleVi,
+      collocations: disp.collocations,
+      detailedNote: disp.detailedNote
     };
-  });
+  }
+  const key = cleanText(vocabDbItem?.word || oxfordItem?.word || customItem?.word || '').toLowerCase();
+  const isCurated = OXFORD_CURATED_30_KEYS.has(key);
+  const curatedArg = isCurated ? oxfordItem || CURATED_30_VOCAB_ITEMS_MAP.get(key) : customItem || null;
+  const dbArg = vocabDbItem || null;
+  const seedArg = !isCurated ? oxfordItem || SEED_ONLY_VOCAB_ITEMS_MAP.get(key) : null;
 
-  if (enrichedCollocations.length < 6) {
-    if (pos === 'verb') {
-      enrichedCollocations.push(
-        {
-          category: 'Adv + Adj/Verb',
-          phrase: `significantly ${word}`,
-          meaning_vi: `${shortMeaning} một cách đáng kể`
-        },
-        {
-          category: 'Academic Phrase',
-          phrase: `seek to ${word} long-term outcomes`,
-          meaning_vi: `hướng tới việc ${shortMeaning} các kết quả dài hạn`
-        },
-        {
-          category: 'Verb + Noun',
-          phrase: `${word} sustainable development`,
-          meaning_vi: `${shortMeaning} sự phát triển bền vững`
-        },
-        {
-          category: 'Adv + Adj/Verb',
-          phrase: `effectively ${word}`,
-          meaning_vi: `${shortMeaning} một cách hiệu quả`
-        },
-        {
-          category: 'Verb + Noun',
-          phrase: `${word} institutional capacity`,
-          meaning_vi: `${shortMeaning} năng lực thể chế`
-        },
-        {
-          category: 'Academic Phrase',
-          phrase: `systematically ${word} policy frameworks`,
-          meaning_vi: `${shortMeaning} các khung chính sách một cách có hệ thống`
-        }
-      );
-    } else if (pos === 'adj') {
-      enrichedCollocations.push(
-        {
-          category: 'Adv + Adj/Verb',
-          phrase: `increasingly ${word}`,
-          meaning_vi: `ngày càng trở nên ${shortMeaning}`
-        },
-        {
-          category: 'Adj + Noun',
-          phrase: `${word} socioeconomic implications`,
-          meaning_vi: `những hệ lụy kinh tế - xã hội mang tính ${shortMeaning}`
-        },
-        {
-          category: 'Adv + Adj/Verb',
-          phrase: `profoundly ${word}`,
-          meaning_vi: `${shortMeaning} một cách sâu sắc`
-        },
-        {
-          category: 'Academic Phrase',
-          phrase: `remain ${word} in modern society`,
-          meaning_vi: `vẫn duy trì tính ${shortMeaning} trong xã hội hiện đại`
-        },
-        {
-          category: 'Adj + Noun',
-          phrase: `${word} policy reforms`,
-          meaning_vi: `các cuộc cải cách chính sách mang tính ${shortMeaning}`
-        },
-        {
-          category: 'Adv + Adj/Verb',
-          phrase: `inherently ${word}`,
-          meaning_vi: `vốn dĩ mang tính ${shortMeaning} về bản chất`
-        }
-      );
-    } else {
-      enrichedCollocations.push(
-        {
-          category: 'Adj + Noun',
-          phrase: `marked ${word}`,
-          meaning_vi: `sự ${shortMeaning} rõ rệt`
-        },
-        {
-          category: 'Verb + Noun',
-          phrase: `address the issue of ${word}`,
-          meaning_vi: `giải quyết bài toán về ${shortMeaning}`
-        },
-        {
-          category: 'Noun + Prep',
-          phrase: `implications of ${word} for society`,
-          meaning_vi: `những tác động của ${shortMeaning} đối với xã hội`
-        },
-        {
-          category: 'Verb + Noun',
-          phrase: `foster sustainable ${word}`,
-          meaning_vi: `thúc đẩy ${shortMeaning} bền vững`
-        },
-        {
-          category: 'Adj + Noun',
-          phrase: `profound ${word} in public policy`,
-          meaning_vi: `sự ${shortMeaning} sâu sắc trong chính sách công`
-        },
-        {
-          category: 'Academic Phrase',
-          phrase: `serve as a catalyst for ${word}`,
-          meaning_vi: `đóng vai trò chất xúc tác cho ${shortMeaning}`
-        }
-      );
+  const merged = mergeEntries(curatedArg, dbArg, seedArg);
+  return {
+    id: merged.id,
+    word: merged.word,
+    ipa: merged.ipa,
+    pos: merged.pos,
+    level: merged.level,
+    meaning: merged.meaning,
+    collocations: merged.collocations,
+    exampleEn: merged.exampleEn,
+    exampleVi: merged.exampleVi,
+    detailedNote: merged.detailedNote,
+    distinctionNote: merged.distinctionNote,
+    tags: merged.tags,
+    ...(merged.examples.length > 0 ? { examples: merged.examples } : {}),
+    ...(merged.upgradeFrom ? { upgradeFrom: merged.upgradeFrom } : {})
+  } as VocabItem;
+}
+
+// Fast O(1) field selector for static 5,468-word pool (Lazy Regex: defers heavy regexes until an item is displayed)
+function buildFastStaticVocabItem(
+  key: string,
+  curated?: VocabItem,
+  db?: VocabItem,
+  seed?: VocabItem
+): VocabItem {
+  const isCurated = Boolean(curated);
+  const primary = isCurated ? curated! : db || seed!;
+  const secondary = isCurated ? db || seed : seed || db;
+
+  const id = String(db?.id || curated?.id || seed?.id || key);
+  const word = String(primary?.word || secondary?.word || key).trim();
+  const ipa = primary?.ipa || secondary?.ipa || '';
+  const pos = (primary?.pos || secondary?.pos || 'noun') as VocabItem['pos'];
+  const level = (primary?.level || secondary?.level || 'B2') as VocabItem['level'];
+  const meaning = primary?.meaning || secondary?.meaning || '';
+  const collocations =
+    primary?.collocations && primary.collocations.length > 0
+      ? primary.collocations
+      : secondary?.collocations || [];
+  const exampleEn = primary?.exampleEn || secondary?.exampleEn;
+  const exampleVi = primary?.exampleVi || secondary?.exampleVi;
+  const examples = (primary as any)?.examples || (secondary as any)?.examples;
+  const detailedNote = primary?.detailedNote || secondary?.detailedNote;
+  const distinctionNote = db?.distinctionNote || curated?.distinctionNote || seed?.distinctionNote;
+  const upgradeFrom =
+    (primary as any)?.upgradeFrom ||
+    (secondary as any)?.upgradeFrom ||
+    (primary as any)?.upgrade_from ||
+    (secondary as any)?.upgrade_from;
+
+  const tags: string[] = [];
+  const seenTags = new Set<string>();
+  for (const src of [curated?.tags, db?.tags, seed?.tags]) {
+    if (!Array.isArray(src)) continue;
+    for (const t of src) {
+      if (t && !seenTags.has(t)) {
+        seenTags.add(t);
+        tags.push(t);
+      }
     }
   }
-
-  const finalCollocations = enrichedCollocations.slice(0, 6);
-  const primaryCollocation = finalCollocations[0]?.phrase.replace(/\s*\(.*?\)\s*/g, '') || word;
-
-  const examples: EnrichedExampleItem[] = [
-    {
-      context_type: 'Học thuật / IELTS Writing',
-      sentence_en:
-        item.exampleEn ||
-        `Empirical research underscores the pivotal role of ${word} in shaping contemporary public policy and institutional reform.`,
-      translation_vi:
-        item.exampleVi ||
-        `Các nghiên cứu thực nghiệm nhấn mạnh vai trò trọng tâm của "${word}" (${shortMeaning}) trong việc định hình chính sách công và cải cách thể chế đương đại.`,
-      highlight_keyword: word
-    },
-    {
-      context_type: 'Ngữ cảnh mở rộng / Collocation in action',
-      sentence_en: `Policymakers and educators must collaborate closely to ${
-        pos === 'verb' ? primaryCollocation : `leverage ${primaryCollocation}`
-      } in a rapidly evolving global landscape.`,
-      translation_vi: `Các nhà hoạch định chính sách và nhà giáo dục cần hợp tác chặt chẽ để vận dụng cụm "${primaryCollocation}" (${shortMeaning}) trong bối cảnh toàn cầu biến đổi nhanh chóng.`,
-      highlight_keyword: primaryCollocation
-    },
-    {
-      context_type: 'Giao tiếp / Speaking thực tế',
-      sentence_en: `In everyday discussions about ${topic}, people increasingly recognise how ${word} shapes our daily choices.`,
-      translation_vi: `Trong các cuộc trò chuyện thường ngày về chủ đề ${topic}, mọi người ngày càng nhận ra cách "${word}" (${shortMeaning}) định hình những lựa chọn hàng ngày của chúng ta.`,
-      highlight_keyword: word
-    }
-  ];
-
-  const upgradeTemplate = POS_UPGRADE_FALLBACK[pos] || POS_UPGRADE_FALLBACK.noun;
 
   return {
-    id: item.id,
+    id,
     word,
+    ipa,
     pos,
-    ipa_uk: ipaUk,
-    ipa_us: ipaUs,
-    cefr_level: level,
-    topic,
-    core_meaning_vi: coreMeaning,
-    feynman_explanation:
-      item.detailedNote ||
-      `Hãy dùng "${word}" (${coreMeaning.toLowerCase()}) khi bạn muốn diễn đạt ý tưởng một cách cô đọng, chuẩn văn phong học thuật thay vì dùng các cụm từ miêu tả dài dòng ở mức B1.`,
-    academic_nuance: {
-      register: level === 'C1' || level === 'C2' ? 'Formal' : 'Neutral',
-      exam_application: `IELTS Writing Task 2 (${topic.toUpperCase()}), Academic Reading & Speaking Part 3`,
-      usage_note: `Ưu tiên đặt "${word}" trong câu Topic Sentence hoặc câu luận cứ để nâng điểm tiêu chí Lexical Resource lên Band 7.5 - 8.0+.`
-    },
-    upgrade_from: `${upgradeTemplate.b1} (B1)`,
-    current_word: `${word} (${level})`,
-    synonyms_upgrade: {
-      basic_b1: upgradeTemplate.b1,
-      academic_b2_c1: upgradeTemplate.c1,
-      mastery_c2: [word, ...upgradeTemplate.c2]
-    },
-    word_family: {
-      [pos === 'adj' ? 'adj' : pos === 'verb' ? 'verb' : 'noun']: [word]
-    },
-    collocations: finalCollocations,
-    examples
+    level,
+    meaning,
+    collocations,
+    exampleEn,
+    exampleVi,
+    detailedNote,
+    distinctionNote,
+    tags,
+    ...(examples ? { examples } : {}),
+    ...(upgradeFrom ? { upgradeFrom } : {})
+  } as VocabItem;
+}
+
+const CURATED_30_VALUES_LIST = Array.from(CURATED_30_VOCAB_ITEMS_MAP.values());
+const SEED_ONLY_VALUES_LIST = Array.from(SEED_ONLY_VOCAB_ITEMS_MAP.values());
+
+let cachedStaticPool: VocabItem[] | null = null;
+let cachedStaticDbLength = -1;
+const validExamplesCache = new Map<string, SanitizedExamplePair[]>();
+const sixCollocationsCache = new Map<string, string[]>();
+const enrichedEntryCache = new Map<string, EnrichedWordEntry>();
+
+export function getMergedVocabularyPool(
+  vocabDb: VocabItem[],
+  customVocab: VocabItem[] = []
+): VocabItem[] {
+  // Register static pool sources once so getDisplayEntry(wordOrItem) uses the exact merged static pool lazily
+  registerStaticPoolSources(
+    CURATED_30_VALUES_LIST,
+    vocabDb,
+    SEED_ONLY_VALUES_LIST
+  );
+
+  // Build static 5,468-word pool once without running 100+ regexes across all 5,468 items upfront
+  if (!cachedStaticPool || cachedStaticDbLength !== vocabDb.length) {
+    const dbByWord = new Map<string, VocabItem>();
+    for (const item of vocabDb) {
+      const k = (item?.word || '').trim().toLowerCase();
+      if (k && !dbByWord.has(k)) dbByWord.set(k, item);
+    }
+
+    const staticList: VocabItem[] = [];
+    const seenStatic = new Set<string>();
+    const allStaticKeys = [
+      ...CURATED_30_VOCAB_ITEMS_MAP.keys(),
+      ...SEED_ONLY_VOCAB_ITEMS_MAP.keys(),
+      ...dbByWord.keys()
+    ];
+
+    for (const key of allStaticKeys) {
+      if (!key || seenStatic.has(key)) continue;
+      seenStatic.add(key);
+      const curated = CURATED_30_VOCAB_ITEMS_MAP.get(key);
+      const db = dbByWord.get(key);
+      const seed = SEED_ONLY_VOCAB_ITEMS_MAP.get(key);
+      staticList.push(buildFastStaticVocabItem(key, curated, db, seed));
+    }
+
+    cachedStaticPool = staticList;
+    cachedStaticDbLength = vocabDb.length;
+  }
+
+  if (!customVocab || customVocab.length === 0) {
+    return cachedStaticPool;
+  }
+
+  const result: VocabItem[] = [];
+  const seenKeys = new Set<string>();
+
+  // 1. Custom vocabulary (R7: preserve user custom items without destructive sanitization)
+  for (const c of customVocab) {
+    const k = cleanText(c.word).toLowerCase();
+    if (!k || seenKeys.has(k)) continue;
+    seenKeys.add(k);
+    const disp = getDisplayEntry({ ...c, isCustom: true });
+    result.push({
+      ...c,
+      collocations: disp.collocations,
+      exampleEn: disp.exampleEn,
+      exampleVi: disp.exampleVi,
+      detailedNote: disp.detailedNote
+    });
+  }
+
+  for (const staticItem of cachedStaticPool) {
+    const k = staticItem.word.trim().toLowerCase();
+    if (!k || seenKeys.has(k)) continue;
+    seenKeys.add(k);
+    result.push(staticItem);
+  }
+
+  return result;
+}
+
+/**
+ * WP2.3 — getValidExamples(item):
+ * Trả về mảng các cặp câu ví dụ hợp lệ {en, vi}[] sau khi qua readExamplePairs + sanitizeExamples.
+ * Lazy-cached theo từng từ để chỉ xử lý Regex khi từ đó hiển thị trên màn hình.
+ */
+export function getValidExamples(item: any): SanitizedExamplePair[] {
+  if (!item) return [];
+  const isCustom = isCustomVocabItem(item);
+  const cleanKey = cleanText(item.word || '').toLowerCase();
+  if (!isCustom && cleanKey && validExamplesCache.has(cleanKey)) {
+    return validExamplesCache.get(cleanKey)!;
+  }
+
+  const rawValid = isCustom
+    ? getDisplayEntry(item).examples
+    : (() => {
+        const matched = ENRICHED_BY_WORD_MAP.get(cleanKey);
+        const isCurated30 = OXFORD_CURATED_30_KEYS.has(cleanKey);
+        const colls = getSixCollocationsForWord(item);
+
+        const rawPairs = [
+          ...(isCurated30 && matched ? readExamplePairs(matched) : []),
+          ...readExamplePairs(item),
+          ...(!isCurated30 && matched ? readExamplePairs(matched) : [])
+        ];
+
+        return sanitizeExamples(rawPairs, item.word || cleanKey, colls);
+      })();
+
+  const deduplicated: SanitizedExamplePair[] = [];
+  const seenEn = new Set<string>();
+  for (const ex of rawValid) {
+    if (!ex || !ex.en) continue;
+    const trimmedEn = ex.en.trim();
+    if (trimmedEn.length <= 2 || trimmedEn === '""' || trimmedEn === '“”' || trimmedEn === '--') {
+      continue;
+    }
+    const lowerKey = trimmedEn.toLowerCase();
+    if (seenEn.has(lowerKey)) continue;
+    seenEn.add(lowerKey);
+    const trimmedVi = (ex.vi || '').trim();
+    const cleanVi =
+      trimmedVi === '""' || trimmedVi === '“”' || trimmedVi === '--' ? '' : trimmedVi;
+    deduplicated.push({
+      ...ex,
+      en: trimmedEn,
+      vi: cleanVi
+    });
+  }
+
+  if (!isCustom && cleanKey) {
+    validExamplesCache.set(cleanKey, deduplicated);
+  }
+  return deduplicated;
+}
+
+/**
+ * WP2.3 — getTwoExamplesForWord(item):
+ * Lớp mỏng trên getValidExamples(item), giữ nguyên kiểu trả về { en1, vi1, en2, vi2 }.
+ * KHÔNG nhân bản en1 -> en2; không có câu 2 thì en2 = vi2 = "".
+ */
+export function getTwoExamplesForWord(item: {
+  id?: string;
+  word: string;
+  pos?: string;
+  ipa?: string;
+  meaning?: string;
+  level?: string;
+  tags?: string[];
+  collocations?: string[];
+  exampleEn?: string;
+  exampleVi?: string;
+  examples?: any[];
+}): { en1: string; vi1: string; en2: string; vi2: string } {
+  const valid = getValidExamples(item);
+  const ex1 = valid[0];
+  const ex2 =
+    valid[1] && ex1 && valid[1].en.trim().toLowerCase() !== ex1.en.trim().toLowerCase()
+      ? valid[1]
+      : undefined;
+  return {
+    en1: ex1?.en || '',
+    vi1: ex1?.vi || '',
+    en2: ex2?.en || '',
+    vi2: ex2?.vi || ''
   };
 }
 
 /**
- * Helper đồng bộ toàn ứng dụng: Trả về đúng 6 Collocations học thuật cho bất kỳ từ vựng nào
+ * Helper đồng bộ toàn ứng dụng: Trả về tối đa 6 collocations hợp lệ đã qua sanitizeCollocations.
+ * Lazy-cached theo từng từ để tránh chạy lại Regex khi re-render.
  */
 export function getSixCollocationsForWord(item: {
   id?: string;
@@ -2312,84 +2227,147 @@ export function getSixCollocationsForWord(item: {
   exampleEn?: string;
   exampleVi?: string;
 }): string[] {
-  const raw = Array.isArray(item.collocations) ? item.collocations.filter(Boolean) : [];
-  if (raw.length >= 6) {
-    return raw.slice(0, 6);
+  if (!item) return [];
+  if (isCustomVocabItem(item)) {
+    return getDisplayEntry(item).collocations.slice(0, 6);
   }
-  const enriched = resolveEnrichedWordEntry({
-    id: item.id || item.word,
-    word: item.word,
-    pos: (item.pos as any) || 'noun',
-    ipa: item.ipa || `/${item.word}/`,
-    meaning: item.meaning || '',
-    level: (item.level as any) || 'C1',
-    tags: item.tags || ['academic'],
-    collocations: raw,
-    exampleEn: item.exampleEn || '',
-    exampleVi: item.exampleVi || ''
-  });
-  const merged: string[] = [...raw];
-  for (const c of enriched.collocations) {
-    if (merged.length >= 6) break;
-    const formatted = c.phrase.includes('(') ? c.phrase : `${c.phrase} (${c.meaning_vi})`;
-    const cleanTarget = c.phrase.toLowerCase().trim();
-    if (!merged.some((m) => m.toLowerCase().includes(cleanTarget))) {
-      merged.push(formatted);
-    }
+  const cleanKey = cleanText(item.word || '').toLowerCase();
+  if (cleanKey && sixCollocationsCache.has(cleanKey)) {
+    return sixCollocationsCache.get(cleanKey)!;
   }
-  return merged.slice(0, 6);
+
+  const matched = ENRICHED_BY_WORD_MAP.get(cleanKey);
+  const isCurated30 = OXFORD_CURATED_30_KEYS.has(cleanKey);
+
+  const itemColls = sanitizeCollocations(item.collocations, item.word);
+  const matchedColls = matched
+    ? sanitizeCollocations(
+        matched.collocations.map((c) => (c.meaning_vi ? `${c.phrase} (${c.meaning_vi})` : c.phrase)),
+        item.word
+      )
+    : [];
+
+  const combined = isCurated30 ? [...matchedColls, ...itemColls] : [...itemColls, ...matchedColls];
+  const sanitized = sanitizeCollocations(combined, item.word).slice(0, 6);
+  if (cleanKey) {
+    sixCollocationsCache.set(cleanKey, sanitized);
+  }
+  return sanitized;
 }
 
 /**
- * Helper đồng bộ toàn ứng dụng: Trả về 2 câu ví dụ tiếng Anh hoàn chỉnh + 2 câu dịch nghĩa tiếng Việt tương ứng
+ * WP2.3 — resolveEnrichedWordEntry(item):
+ * Xoá bỏ POS_UPGRADE_FALLBACK; chỉ trả upgrade_from riêng nếu qua sanitizeUpgrade.
+ * Không tự bịa câu ví dụ hay feynman_explanation mẫu.
+ * Lazy-cached trên phần tử đang hiển thị.
  */
-export function getTwoExamplesForWord(item: {
-  id?: string;
-  word: string;
-  pos?: string;
-  ipa?: string;
-  meaning?: string;
-  level?: string;
-  tags?: string[];
-  collocations?: string[];
-  exampleEn?: string;
-  exampleVi?: string;
-}): { en1: string; vi1: string; en2: string; vi2: string } {
-  const enriched = resolveEnrichedWordEntry({
-    id: item.id || item.word,
-    word: item.word,
-    pos: (item.pos as any) || 'noun',
-    ipa: item.ipa || `/${item.word}/`,
-    meaning: item.meaning || '',
-    level: (item.level as any) || 'C1',
-    tags: item.tags || ['academic'],
-    collocations: item.collocations || [],
-    exampleEn: item.exampleEn || '',
-    exampleVi: item.exampleVi || ''
+export function resolveEnrichedWordEntry(item: VocabItem): EnrichedWordEntry {
+  const isCustom = isCustomVocabItem(item);
+  const cleanKey = cleanText(item?.word || '').toLowerCase();
+  if (!isCustom && cleanKey && enrichedEntryCache.has(cleanKey)) {
+    return enrichedEntryCache.get(cleanKey)!;
+  }
+
+  const matched = ENRICHED_BY_WORD_MAP.get(cleanKey);
+  const isCurated30 = OXFORD_CURATED_30_KEYS.has(cleanKey);
+
+  const word = cleanText(item?.word || matched?.word || '');
+  const pos = item?.pos || matched?.pos || 'noun';
+  const ipaUk = item?.ipa || matched?.ipa_uk || '';
+  const ipaUs = matched?.ipa_us || (ipaUk ? ipaUk.replace(/ɒ/g, 'ɑː').replace(/ə\(r\)|ər\//g, 'ɚ/') : '');
+  const level = ((item?.level || matched?.cefr_level) as 'B1' | 'B2' | 'C1' | 'C2') || 'B2';
+  const topic =
+    (item?.tags && item.tags[0]) ||
+    (typeof (item as any)?.topic === 'string' ? (item as any).topic : '') ||
+    matched?.topic ||
+    'academic';
+  const coreMeaning = item?.meaning || matched?.core_meaning_vi || '';
+
+  const sixColls = getSixCollocationsForWord(item);
+  const categories: CollocationCategory[] = [
+    'Verb + Noun',
+    'Adj + Noun',
+    'Adv + Adj/Verb',
+    'Academic Phrase',
+    'Noun + Prep',
+    'Academic Phrase'
+  ];
+  const enrichedCollocations: EnrichedCollocationItem[] = sixColls.map((raw, idx) => {
+    let phrase = raw;
+    let meaning_vi = '';
+    if (raw.includes('(') && raw.includes(')')) {
+      const openIdx = raw.indexOf('(');
+      phrase = raw.slice(0, openIdx).trim();
+      meaning_vi = raw.slice(openIdx + 1, raw.lastIndexOf(')')).trim();
+    }
+    return {
+      category: matched?.collocations?.[idx]?.category || categories[idx % categories.length],
+      phrase,
+      meaning_vi
+    };
   });
 
-  const en1 =
-    item.exampleEn?.trim() ||
-    enriched.examples[0]?.sentence_en ||
-    `Empirical research underscores the pivotal role of ${item.word} in shaping contemporary policy.`;
-  const vi1 =
-    item.exampleVi?.trim() ||
-    enriched.examples[0]?.translation_vi ||
-    `Các nghiên cứu thực nghiệm nhấn mạnh vai trò trọng tâm của "${item.word}" trong việc định hình chính sách đương đại.`;
+  const validEx = getValidExamples(item);
+  const contextTypes: EnrichedExampleItem['context_type'][] = [
+    'Giao tiếp / Speaking thực tế',
+    'Học thuật / IELTS Writing',
+    'Ngữ cảnh mở rộng / Collocation in action'
+  ];
+  const examples: EnrichedExampleItem[] = validEx.map((ex, idx) => ({
+    context_type: matched?.examples?.[idx]?.context_type || contextTypes[idx % contextTypes.length],
+    sentence_en: ex.en,
+    translation_vi: ex.vi,
+    highlight_keyword: matched?.examples?.[idx]?.highlight_keyword || word
+  }));
 
-  // Chọn câu ví dụ thứ 2 khác hoàn toàn với câu ví dụ thứ 1
-  const candidate2 =
-    enriched.examples.find((ex) => ex.sentence_en.trim() !== en1.trim()) ||
-    enriched.examples[1] ||
-    enriched.examples[2];
+  const rawUpgrade = (item as any)?.upgradeFrom || (item as any)?.upgrade_from || matched?.upgrade_from || '';
+  const validUpgrade = sanitizeUpgrade(rawUpgrade, word) || '';
 
-  const en2 =
-    candidate2?.sentence_en ||
-    `From a macroeconomic perspective, policymakers must carefully evaluate ${item.word} to ensure sustainable long-term outcomes.`;
-  const vi2 =
-    candidate2?.translation_vi ||
-    `Dưới góc nhìn kinh tế vĩ mô, các nhà hoạch định chính sách cần đánh giá kỹ lưỡng "${item.word}" để đảm bảo kết quả bền vững lâu dài.`;
+  const rawNote = isCurated30
+    ? matched?.feynman_explanation || item?.detailedNote
+    : item?.detailedNote || matched?.feynman_explanation;
+  const validNote = isCustom
+    ? !isBlank(item?.detailedNote)
+      ? String(item.detailedNote)
+      : ''
+    : sanitizeNote(rawNote);
 
-  return { en1, vi1, en2, vi2 };
+  const entry: EnrichedWordEntry = {
+    id: item?.id || matched?.id || cleanKey,
+    word,
+    pos,
+    ipa_uk: ipaUk,
+    ipa_us: ipaUs,
+    cefr_level: level,
+    topic,
+    source_corpus: matched?.source_corpus,
+    core_meaning_vi: coreMeaning,
+    feynman_explanation: validNote,
+    academic_nuance: matched?.academic_nuance || {
+      register: level === 'C1' || level === 'C2' ? 'Formal' : 'Neutral',
+      exam_application: `IELTS Writing Task 2 (${topic.toUpperCase()}) & Speaking Part 3`,
+      usage_note: ''
+    },
+    upgrade_from: validUpgrade,
+    current_word: `${word} (${level})`,
+    synonyms_upgrade: validUpgrade && matched?.synonyms_upgrade
+      ? matched.synonyms_upgrade
+      : {
+          basic_b1: '',
+          academic_b2_c1: [],
+          mastery_c2: []
+        },
+    word_family: matched?.word_family || {
+      [pos === 'adj' ? 'adj' : pos === 'verb' ? 'verb' : 'noun']: [word]
+    },
+    collocations: enrichedCollocations,
+    examples
+  };
+
+  if (!isCustom && cleanKey) {
+    enrichedEntryCache.set(cleanKey, entry);
+  }
+  return entry;
 }
+
 

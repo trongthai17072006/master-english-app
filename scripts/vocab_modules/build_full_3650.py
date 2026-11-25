@@ -11,6 +11,7 @@ import re
 import urllib.request
 import random
 
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXISTING_PATH = os.path.join(BASE_DIR, "src", "data", "existingVocab.json")
 OUTPUT_PATH = os.path.join(BASE_DIR, "src", "data", "vocabDatabase.json")

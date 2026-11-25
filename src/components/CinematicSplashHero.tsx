@@ -73,7 +73,7 @@ export const CinematicSplashHero: React.FC<CinematicSplashHeroProps> = ({
           >
             <div className="flex items-center gap-2 text-xs sm:text-sm font-oswald font-bold uppercase text-[#181614]">
               <BookOpen className="w-4 h-4 text-[#C92532]" />
-              <span>Từ Điển 3,666+ Từ</span>
+              <span>Từ Điển 5.000+ Từ</span>
             </div>
             <p className="text-xs sm:text-sm font-dm font-medium text-[#2C2520] mt-1">
               Tra cứu IPA, sắc thái học thuật &amp; collocations

@@ -629,7 +629,7 @@ export const VINTAGE_EDITORIAL_ASSETS = {
   },
   architecture: {
     bigBen: '/assets/engravings/media_1793811851379_f0af845e.jpg',
-    towerBridgeLondon: '/assets/engravings/media_1793811857019_aa8b3c02.jpg',
+    towerBridgeLondon: '/assets/engravings/tower-bridge-london.jpg',
     londonRedTelephoneBooth: '/assets/engravings/media_1793811756011_b1e728ae.jpg',
     fansipanMountainPagoda: '/assets/engravings/media_1793811753703_9c8a0c28.jpg',
     himalayaMonasteryPilgrimage: '/assets/engravings/media_1793811758027_1241b438.jpg',
@@ -643,7 +643,7 @@ export const VINTAGE_EDITORIAL_ASSETS = {
     colosseum: '/assets/engravings/colosseum.jpg',
     sydneyOperaHouse: '/assets/engravings/media_1793811786405_92512a1a.jpg',
     japaneseCoveredBridge: '/assets/engravings/media_1793811785155_7bd64c72.jpg',
-    onePillarPagoda: '/assets/engravings/Saigon_Notre-Dame_Cathedral_etch…_a3ab8b71_2K.jpg',
+    onePillarPagoda: '/assets/engravings/media_1793811857019_aa8b3c02.jpg',
     saigonNotreDame: '/assets/engravings/media_1793811853284_46df672f.jpg',
     khueVanCac: '/assets/engravings/media_1793811781405_06f70de0.jpg',
   },

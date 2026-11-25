@@ -48,7 +48,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days01To15.ts",
-    "source_hash": "e6f6e8fb593bd6a1c06a4cde91d5fc02bfeb4622988bdeb5cd7cfccdf875a53e",
+    "source_hash": "74c9b13cddc20aeeb8a8de8dd1957856876fef517e6a67aca9375c9a8cec9692",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -318,7 +318,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days01To15.ts",
-    "source_hash": "efb481f5e9c8ecf7d85869abb9e8486ab290fcb07543e54b451adefb0868c80c",
+    "source_hash": "ea1c17eee6f1e54a02d2fbafcd86c975d5c6dfec5f141d6680548bb049239e19",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -453,7 +453,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "24f077334622711829dd1d097da595ee0642672a3104e39135e393b652126fcd",
+    "source_hash": "4075c3cac52cfd22b3a64304fdea63cbf40fcfac6aa4f0c443b49ac162600d51",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -507,7 +507,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "9aec99e27a2f010384561dc1aa8b014b6fd8cda3b371435c5b030cb9c2cf484b",
+    "source_hash": "e45edcc15b70835e679c34adc2522de755fedf23d3487561534822689d35bd2f",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -534,7 +534,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "4b7a2ba09b4512de4af0d2b381508ea2df7c853bef78ea9cfc22a3d0fa6fc5a8",
+    "source_hash": "96180aae9e1ee6e31a7b2c6fa67a675cee1ee30c1d35073b0184b9895ba9b56d",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -561,7 +561,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "f26ff96f4f3ba6d881d1a1be084165b7f63443aa64e5b7f6600f8be68abb527a",
+    "source_hash": "c5f56c30b48ce113f5353a8f1cd06430c8f25e47111a7d7f19354546620b91aa",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -588,7 +588,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "033c87f2ad7065061cccca8c5b6f6295638af0d59badabd98ae7996e6ee0535b",
+    "source_hash": "919c2fdbed67d61d0dc7caa2f43bf3e14d895bea4f78d4875a69737a16ddb3de",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -615,7 +615,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "2d45ce55703927e7bcd1c086a0240163057a96f64d951c341072a65191afa00e",
+    "source_hash": "6d57016200526cd78bc87de2a36cb755db59c515cf0ef29f7a6fd92af6b73a9d",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -642,7 +642,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "9fa667bb49d1620ea96a496fdba174701dc18069f03a491e59e60ca4be04afb1",
+    "source_hash": "82381ec08185fec3d57c91b087ce489e37330ef94363252d1415e47ad454aa33",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -669,7 +669,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "9b0a657a6fa1cc1567ff8eeb381a31cd2a0b5df7c994a2202d2a597c2cd07136",
+    "source_hash": "28b49a1b3068030016eb564ec1a115ae687d927fc76c8b289e97da8348de851b",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -696,7 +696,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "9686f200227dba4c8a30730782f7599059af806f39f3b13f1bade9d2da8d098b",
+    "source_hash": "10a72e54325edbb7bd94f705fdb73781d8568b0ce65a9b17b220ea4f208790fc",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -723,7 +723,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "697c133f079ee68feadf748894b3728605caea4ede2a52a9eb96dcb803e164ce",
+    "source_hash": "4638ff45e55c88261ac2d7b64174cbdd4e8a0136dc7992337b974031caeeef07",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -750,7 +750,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "b94138b468537769a30752c66e060b6501d73d0b064c1da5577074f72ca49c5b",
+    "source_hash": "2ecd05ca473f99e04f6c537ac426d1286a7e613b52aa76c366249d3fb22f609c",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -777,7 +777,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "b52332aa5646f62c88f25a8243219e51e7b506e0b7e3a7a5ee02150adb3fe4c3",
+    "source_hash": "65d78b64666441d07b81b80367e71e609a8381d4e74433fecb6f22e33f8e413d",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -804,7 +804,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "7c0dfceddcf4a00dd7ea2ea1e671008bf0ecffa24bafe816ea12a2dd9e21fb58",
+    "source_hash": "2e5544400e77f0ea08dc3f9abe56b178ffa496eea04896f7343f55e35c066161",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -831,7 +831,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "65e25e236c1148acbd2bec0cf4b5da2de7d92906f83ea87150c3f59b012705e7",
+    "source_hash": "5f7a8cab58fa3ed76f3154f5a2732bc6a6e9ae640de340b396f082d85f51a293",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -858,7 +858,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "fdf13c73f5bd74563fabdf58e567ffa1cc47bf5aa53363074f97b4273711ff3c",
+    "source_hash": "4ab2cf8c58bbc860b4f6c166c2111142aa678b328e86aa509ccc0f29efe2fc6a",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -885,7 +885,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "60d0a874aa4e285a515d00d71dc1c577f9dfbb7dca1f90ffe96ca8878fa881c7",
+    "source_hash": "542152f0aaad7c5a7d93d634416bb95d9efff936e806a4ef5c1d18fd8a25469d",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -912,7 +912,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "d36038a07d4cac42c4c649180afd95dfdae6d7eb4c7fb5b03997672675bc77d6",
+    "source_hash": "aae64008b3e4f39cca3c5b9b90a924c9dd3220d2dba98ef5e3e8e1e2cadcc7f1",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -939,7 +939,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "07c42d06c191997d903778a9f1ddbdf5b0344fa6450f27fafdd818f7c529a763",
+    "source_hash": "e4c1674ebaa75c0fdf07f43a4c4adce79e9a04dabdba7427fa787eba434a016b",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -966,7 +966,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "6a2c6768d2a4aba37bd2b16627ab8547531e5ea05cb75974e2941f2b9e495b06",
+    "source_hash": "c540e03a3919452033392d4976618348978b03678173270c1935ab604e132a16",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -993,7 +993,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "6219c705e109c4f4cd46b0026eeb0c8dcee8b8db623e9a86236dbae2394bf5fb",
+    "source_hash": "5a691337980f56f6d88e09ee0101ebc8bf4e9ee4dcb9b366856eb4171960addd",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1020,7 +1020,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "8b5143cf1a427bfcf4973f7670bef953652c6fd08186e6fe2d0b0657a1d4a25d",
+    "source_hash": "f38f1da428304a450915a6157253d30ae86375ef6c42fecf0a84cccfdd7be3a6",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1047,7 +1047,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "953373ffeecd3277845199f97fb1de6eedcce1ef05482d22f4d87ca13b822f84",
+    "source_hash": "dc962fd278545c20ab38bfa3366a50fac1349ffc1bbc36f417b9c92db0b57306",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1074,7 +1074,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "1ed66db18d2f1c9bcc23b62a5ecbeb5697335c22aa551ce0eb59b956fe0a01b0",
+    "source_hash": "cb1dae149bc96a7a9fe3ac5da375af76d1313f31f746573257359bea0feffec8",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1101,7 +1101,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "335a9d086a2f83087118617210adc3329ca0a33be8e665b9a4ba2607554e7e34",
+    "source_hash": "eb953ff8fef8f5e836714931fe8a5e307eda5f095c66209c69f5d51f048fe1c4",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1128,7 +1128,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "d546b580724d1795428627a9c6a2806a6614d4ae94402f76b6ac5a6ebff2a4b4",
+    "source_hash": "aea535eb79a7cd350895998a5bbf4b34f1ca13d59b48e1eac4cb6ed737b5b228",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1155,7 +1155,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "432ce2eec512e54a439d31d6b94f3a179bd47ff8227094fbc5f08dd9273f326d",
+    "source_hash": "79d5fcc5662f08c05f17238b861e73fd6fe663e2552bcb3426e7595e9427152c",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1182,7 +1182,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "667000f366da8f88753e2343095d26a3c1863526dcef38c82e905e4e1861cc8b",
+    "source_hash": "740483e5a2df810d01c1e26d24a89c7d6bad4cf9e8408377e5da3709d8ab755a",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1209,7 +1209,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "f3732f4f8782eeec2f77358d5bc765a2c3a34f567672dc78bbecc694a8f1679d",
+    "source_hash": "b7ecfeb9dddebc89cdf82bd01281d392b089a3475440e01d41aa629282a4e3af",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1236,7 +1236,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "1a3550bdbd02f11df1c0de0a50310802b5b890c78df4528ae2b09a6708176645",
+    "source_hash": "5c6ed654400c9c7ec5ee4b3400a4ee0380f6a1c88d842fefc613963f4ee40c2b",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1263,7 +1263,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "f598dcc194aac5d051cb739af96a19c2143436390ae0ce58e59a644c685d72fc",
+    "source_hash": "1861b268fcce9ea3ed70b5b0eae7999fd67d94889fefb4cf9ce0886cbe7d571b",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1290,7 +1290,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "ce7aeb3195c1d6a86b92ebc41451853f7218fa86e723d8d14ac42986294b08f5",
+    "source_hash": "ef519d5b1e33b3fd6a137bf919ba9b29ec49e24fc53463317d17cf16f5b33adf",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1317,7 +1317,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "c1508017684a037420e141b7a7b38ceca241d3d80d67e4dbc063fc6ace3247f7",
+    "source_hash": "039e25b20d6e3d951452414f3021ab032f8b454164c65075153a2837633ab8fa",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1344,7 +1344,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "57dbef6536280b00b1c25047ff6ae70ef6c78d5668c46ddab1304697be015bf5",
+    "source_hash": "fb4fb5e2d4893311f6f40b3ef07db1964db5df191bcbbdd97d73fb7ef2116c3d",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1371,7 +1371,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "b9118f5d7f2f6db931e83825762ca42b717378c07fff95b1404d041c2e9775c2",
+    "source_hash": "daae30440a690f89d6e4212f1a8bf72a754ea51eef107dbf8ea8ec5e949b1057",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1398,7 +1398,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "805a274c38c1b4840a0df5bdb8263f4cf38ff29098475f8b6478a22fec37490c",
+    "source_hash": "976162dbec1d01c162e6f47b8fbbd6e181e87c54511dd38a969c2f752438f3c4",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1425,7 +1425,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "72911d7999e151ab92bff0aef12edf87b8ca60369384a5367fea626d094fbc54",
+    "source_hash": "2d470b4c5a123412e6d45478eb63ed09fa57f19aeb622452f1edc8134fda123e",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1452,7 +1452,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "c570c1bcb5faa31e7af01a04c30e31694ed5061656b9e18df47c2b07f8d173ae",
+    "source_hash": "967aaea2276b975ce5bc05860336ea8a63df3173ef89fd79f20e290aa592af7b",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1479,7 +1479,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "caf24eabf8f34e694b8674fa9739885f052d8a03421bbd6a210fa76ea87e4924",
+    "source_hash": "e98f60f274969b45f2098328946caf0753df753b20100614ba18e08cd6284aff",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1506,7 +1506,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "8a2a529849ced3f952a27f86d8270c5f166373480befe07a995a93bf614c6174",
+    "source_hash": "1580d4671700e624d4698cd5528124a56d091526bf50d09615c2b1505ecd7ac2",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1533,7 +1533,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "b224709a73fd8a1b2108ad9098bc3932477e983221ee43a0ef65670f1645d0fa",
+    "source_hash": "720e8f347c33720346ea14abdd0af3f64703816aaa00b94bed1df2e97cef6217",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1560,7 +1560,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "254b6ad0f03de98995ff4accce96641256c0d0c5b5b2fbd3fd6412f12bad30dd",
+    "source_hash": "e4a7300691612e0bb0df416000830b495739689634d23074cf8cdbb5e60ea8de",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1587,7 +1587,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "6bcd2d0aad328577300c349c3b41c1b912eabb28b3a31a34ada1e6514c63b7ee",
+    "source_hash": "776abb5a0f3abb6b20399c634b07f1e6063068acfe7d02cf7d7bc8f809627a4c",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1614,7 +1614,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/curriculum/days16To60.ts",
-    "source_hash": "4df66760c8c5f1c483213884f094e89f250da103ad2fe20d5634bb26938b7f26",
+    "source_hash": "8ed918e4c7bd48c62a1b992a710e32c37fc699b374bf45528e1b687c37c576d9",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1641,7 +1641,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/challenge60Data.ts",
-    "source_hash": "5e85ec46ccd3ddb3e01142aebd852622f57f792d4e39bfea0cab312b9f881442",
+    "source_hash": "3864dfcd4f25e14e54bed537c3bbf9afd99acebcb433a2a95a58a46152878ffc",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1668,7 +1668,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/challenge60Data.ts",
-    "source_hash": "16803d0271b211c5f68d35b82c7f751104616eb45ae277b7e014430a14f5f6c4",
+    "source_hash": "b135680770b1659fed84d31b61d9fb9b99396ea4f127205b2f00b02985ee9803",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1695,7 +1695,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/challenge60Data.ts",
-    "source_hash": "377874e87ea4253d00df4a762cf2a384dc33d02e3f0d278a5966d126265c56fd",
+    "source_hash": "64b4feff6e7e36437d18aff8f443e2963213c7436e94da0978234a42910245c4",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1722,7 +1722,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/challenge60Data.ts",
-    "source_hash": "557e4a5b8bdea431112dfaa94ea8112a228fde9d3a3848709bfe294e02400d3f",
+    "source_hash": "b32a715d027d23b76856670101cf13726ca0d7a5bbcde79bb796711b6b4e8aad",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1749,7 +1749,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/challenge60Data.ts",
-    "source_hash": "9faa553216fb3b11f73b85fbdf2ebcda06532af5cdc9ea86549b6521b1efabe0",
+    "source_hash": "116ca5008f1e0d93df16496314060d8e62eec3f5a0ad0091075b5a8ad3db3b83",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"
@@ -1776,7 +1776,7 @@
     "speaking_cue_card": {},
     "speaking_part3": [],
     "source_file": "src/data/challenge60Data.ts",
-    "source_hash": "cde50d8808bb9fc19bd5aa2dc34be648852b72de93617aeea569bd78e2fa2d1c",
+    "source_hash": "23631863b9ab026a509b94df5e88075887d0f797ebd5d996ce023d7e94ac77b7",
     "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
     "created_at": "2026-11-05T00:00:00.000Z",
     "updated_at": "2026-11-05T00:00:00.000Z"

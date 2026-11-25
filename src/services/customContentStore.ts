@@ -3,9 +3,55 @@ import { PdfKnowledgeRecord, StructureCategory, DifficultyBand } from '../data/e
 import { ChallengeDay, ChallengeVocabWord } from '../data/curriculum/types';
 import { deepNormalizeText } from '../utils/textNormalization';
 import { assertAdminWriteAccess } from '../utils/adminAuth';
+import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
 
 export const CUSTOM_CONTENT_STORAGE_KEY = 'master_english_custom_content_v1';
+export const CUSTOM_USER_VOCAB_KEY = 'custom_user_vocab';
 export const CUSTOM_CONTENT_EVENT = 'master-english-custom-content-updated';
+export const CUSTOM_USER_VOCAB_EVENT = 'custom-user-vocab-updated';
+
+export const WAREHOUSE_TOPIC_LABELS: Record<string, string> = {
+  technology: 'Technology & AI (Công nghệ & AI)',
+  environment: 'Environment & Climate (Môi trường & Khí hậu)',
+  education: 'Education & Pedagogy (Giáo dục & Học thuật)',
+  health: 'Health & Medicine (Y tế & Sức khỏe)',
+  psychology: 'Psychology & Mind (Tâm lý & Tư duy)',
+  economy: 'Economy & Business (Kinh tế & Tài chính)',
+  society: 'Society & Urban (Xã hội & Đô thị)',
+  culture: 'Culture & Arts (Văn hóa & Nghệ thuật)',
+  work: 'Work & Career (Công việc & Sự nghiệp)',
+  law: 'Law & Governance (Pháp luật & Quản trị)',
+  science: 'Science & Innovation (Khoa học & Đổi mới)',
+  'modern-lexicon': 'Modern Lexicon (Từ điển Hiện đại)'
+};
+
+export async function syncVocabItemsToSupabase(items: VocabItem[]): Promise<void> {
+  if (!items || items.length === 0 || !isSupabaseConfigured()) return;
+  const client = getSupabaseClient();
+  if (!client) return;
+  try {
+    const rows = items.map(item => ({
+      id: item.id,
+      word: item.word,
+      ipa: item.ipa || '',
+      pos: item.pos || 'noun',
+      level: item.level || 'C1',
+      meaning: item.meaning,
+      example_en: item.exampleEn || '',
+      example_vi: item.exampleVi || '',
+      collocations: item.collocations || [],
+      synonyms: item.synonyms || [],
+      antonyms: item.antonyms || [],
+      topic: item.tags?.[0] || 'technology',
+      tags: item.tags || ['custom'],
+      detailed_note: item.detailedNote || '',
+      updated_at: new Date().toISOString()
+    }));
+    await client.from('vocabulary').upsert(rows, { onConflict: 'word' });
+  } catch (err) {
+    console.warn('[CustomContentStore] Supabase vocabulary sync skipped or failed:', err);
+  }
+}
 
 export interface CustomChallengeDayOverride {
   day: number;
@@ -51,11 +97,43 @@ const DEFAULT_STORE: CustomContentStoreData = {
 export function loadCustomContentStore(): CustomContentStoreData {
   try {
     const raw = localStorage.getItem(CUSTOM_CONTENT_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_STORE };
+    const rawCustomUserVocab = localStorage.getItem(CUSTOM_USER_VOCAB_KEY);
+    let extraVocabList: VocabItem[] = [];
+    if (rawCustomUserVocab) {
+      try {
+        const parsedUserVocab = deepNormalizeText(JSON.parse(rawCustomUserVocab));
+        if (Array.isArray(parsedUserVocab)) {
+          extraVocabList = parsedUserVocab;
+        }
+      } catch {
+        // Ignore malformed custom_user_vocab
+      }
+    }
+
+    if (!raw) {
+      return {
+        ...DEFAULT_STORE,
+        customVocab: extraVocabList
+      };
+    }
+
     const parsed = deepNormalizeText(JSON.parse(raw));
+    const storeVocab: VocabItem[] = Array.isArray(parsed.customVocab) ? parsed.customVocab : [];
+
+    // Merge extraVocabList from custom_user_vocab with storeVocab, preserving order at the top
+    const mergedVocab: VocabItem[] = [];
+    const seenWords = new Set<string>();
+    for (const v of [...extraVocabList, ...storeVocab]) {
+      if (!v || !v.word) continue;
+      const key = String(v.word).trim().toLowerCase();
+      if (!key || seenWords.has(key)) continue;
+      seenWords.add(key);
+      mergedVocab.push(v);
+    }
+
     return {
       version: 1,
-      customVocab: Array.isArray(parsed.customVocab) ? parsed.customVocab : [],
+      customVocab: mergedVocab,
       customStructures: Array.isArray(parsed.customStructures) ? parsed.customStructures : [],
       customChallengeDays:
         parsed.customChallengeDays && typeof parsed.customChallengeDays === 'object'
@@ -78,8 +156,12 @@ export function saveCustomContentStore(store: CustomContentStoreData): void {
       lastUpdated: Date.now()
     });
     localStorage.setItem(CUSTOM_CONTENT_STORAGE_KEY, JSON.stringify(normalized));
+    localStorage.setItem(CUSTOM_USER_VOCAB_KEY, JSON.stringify(normalized.customVocab || []));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(CUSTOM_CONTENT_EVENT, { detail: normalized }));
+      window.dispatchEvent(
+        new CustomEvent(CUSTOM_USER_VOCAB_EVENT, { detail: normalized.customVocab || [] })
+      );
     }
   } catch (err) {
     console.error('Failed to save custom content store:', err);
@@ -99,7 +181,8 @@ export function addCustomVocabItem(input: {
   synonyms?: string[];
   antonyms?: string[];
   topic?: string;
-  targetDay?: number;
+  targetDay?: number | null;
+  saveToWarehouseOnly?: boolean;
 }): { vocabItem: VocabItem; addedToDay?: number } {
   assertAdminWriteAccess('Nạp từ vựng mới (addCustomVocabItem)');
   const store = loadCustomContentStore();
@@ -117,12 +200,16 @@ export function addCustomVocabItem(input: {
           ? 'phrase'
           : 'noun';
 
+  const topicSlug = (input.topic || 'technology').trim().toLowerCase();
+  const topicLabel = WAREHOUSE_TOPIC_LABELS[topicSlug] || input.topic || 'Academic Extension';
+  const normalizedLevel = (input.level || 'C1').toUpperCase() as 'B1' | 'B2' | 'C1' | 'C2';
+
   const newVocab: VocabItem = {
     id,
     word: cleanWord,
     ipa: input.ipa?.trim() || `/ˈ${cleanWord.toLowerCase()}/`,
     pos: mappedPos,
-    level: input.level || 'C1',
+    level: normalizedLevel,
     meaning: input.meaning.trim(),
     exampleEn: input.exampleEn.trim(),
     exampleVi: input.exampleVi.trim(),
@@ -130,8 +217,10 @@ export function addCustomVocabItem(input: {
       input.collocations && input.collocations.length > 0
         ? input.collocations
         : [`${cleanWord.toLowerCase()} framework`, `promote ${cleanWord.toLowerCase()}`],
-    detailedNote: `Từ vựng học thuật mở rộng do người dùng nạp (${input.topic || 'Academic Extension'}).`,
-    tags: [input.topic?.toLowerCase() || 'academic', 'custom', (input.level || 'c1').toLowerCase()]
+    synonyms: input.synonyms && input.synonyms.length > 0 ? input.synonyms : undefined,
+    antonyms: input.antonyms && input.antonyms.length > 0 ? input.antonyms : undefined,
+    detailedNote: `Từ vựng học thuật mở rộng thuộc chủ đề ${topicLabel} (Trình độ ${normalizedLevel}).`,
+    tags: [topicSlug, 'custom', normalizedLevel.toLowerCase()]
   };
 
   store.customVocab = [
@@ -140,7 +229,13 @@ export function addCustomVocabItem(input: {
   ];
 
   let addedToDay: number | undefined;
-  if (input.targetDay && input.targetDay >= 1 && input.targetDay <= 3650) {
+  const shouldAttachToDay =
+    !input.saveToWarehouseOnly &&
+    typeof input.targetDay === 'number' &&
+    input.targetDay >= 1 &&
+    input.targetDay <= 3650;
+
+  if (shouldAttachToDay && input.targetDay) {
     addedToDay = input.targetDay;
     const dayOverride = store.customChallengeDays[addedToDay] || {
       day: addedToDay,
@@ -178,6 +273,7 @@ export function addCustomVocabItem(input: {
   }
 
   saveCustomContentStore(store);
+  void syncVocabItemsToSupabase([newVocab]);
   return { vocabItem: newVocab, addedToDay };
 }
 
@@ -310,7 +406,12 @@ export function removeCustomVocabItem(id: string): void {
 export function importBulkContentFromText(
   mode: 'vocab' | 'structures' | 'challenge_day',
   rawText: string,
-  targetDay = 1
+  targetDay = 1,
+  options?: {
+    defaultTopic?: string;
+    defaultLevel?: 'B1' | 'B2' | 'C1' | 'C2';
+    saveToWarehouseOnly?: boolean;
+  }
 ): { importedCount: number; message: string } {
   assertAdminWriteAccess('Nạp dữ liệu hàng loạt JSON/CSV (importBulkContentFromText)');
   const trimmed = rawText.trim();
@@ -343,7 +444,9 @@ export function importBulkContentFromText(
           meaning: cols[3] || cols[1] || '',
           collocation: cols[4] || '',
           exampleEn: cols[5] || '',
-          exampleVi: cols[6] || ''
+          exampleVi: cols[6] || '',
+          topic: cols[7] || '',
+          level: cols[8] || ''
         };
       }
       return {
@@ -364,11 +467,16 @@ export function importBulkContentFromText(
       const word = String(item.word || item.term || '').trim();
       const meaning = String(item.meaning || item.meaningVi || '').trim();
       if (!word || !meaning || word.toLowerCase() === 'word') continue;
+      const itemSaveToWarehouseOnly =
+        options?.saveToWarehouseOnly !== undefined
+          ? options.saveToWarehouseOnly
+          : !item.day && (!targetDay || targetDay <= 0);
       addCustomVocabItem({
         word,
         ipa: item.ipa || `/ˈ${word.toLowerCase()}/`,
         type: item.pos || item.type || 'n.',
-        level: item.level || 'C1',
+        level: (item.level || options?.defaultLevel || 'C1') as 'B1' | 'B2' | 'C1' | 'C2',
+        topic: item.topic || options?.defaultTopic || 'technology',
         meaning,
         exampleEn:
           item.exampleEn ||
@@ -383,13 +491,17 @@ export function importBulkContentFromText(
           : item.collocation
             ? [String(item.collocation)]
             : [`foster ${word.toLowerCase()}`, `${word.toLowerCase()} strategy`],
-        targetDay: item.day ? Number(item.day) : targetDay
+        targetDay: itemSaveToWarehouseOnly ? undefined : item.day ? Number(item.day) : targetDay,
+        saveToWarehouseOnly: itemSaveToWarehouseOnly
       });
       importedCount++;
     }
+    const daySuffix = options?.saveToWarehouseOnly
+      ? 'vào Kho Chữ & Tổng Kho Tư Liệu chung'
+      : `vào Kho Chữ & Tổng Kho Tư Liệu (kèm đồng bộ Ngày ${targetDay})`;
     return {
       importedCount,
-      message: `Đã nạp thành công ${importedCount} từ vựng học thuật mới vào hệ thống (kèm đồng bộ Ngày ${targetDay}).`
+      message: `Đã nạp thành công ${importedCount} từ vựng học thuật mới ${daySuffix}.`
     };
   }
 

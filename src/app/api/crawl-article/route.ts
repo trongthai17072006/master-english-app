@@ -1,4 +1,14 @@
-import { NextResponse } from 'next/server';
+const NextResponse = {
+  json(body: unknown, init?: ResponseInit) {
+    return new Response(JSON.stringify(body), {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers || {}),
+      },
+    });
+  },
+};
 
 export async function POST(req: Request) {
   try {

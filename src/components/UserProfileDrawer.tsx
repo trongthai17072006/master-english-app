@@ -66,6 +66,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
 }) => {
   const {
     userProfile,
+    userLevel,
     updateUserProfile,
     profileCompletionPercent,
     totalUniqueMasteredWords,
@@ -429,6 +430,10 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                     "Thông tin định danh, cấp bậc bút lực (EXP) và dấu ấn thành tựu tại tòa soạn."
                   </p>
                   <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-[#2C2520]">
+                    <span className="font-mono font-bold text-[#C92532] bg-[#C92532]/15 px-1.5 py-0.5 rounded-[2px] border border-[#C92532]/40">
+                      Lv.{userLevel || 1}
+                    </span>
+                    <span aria-hidden="true">·</span>
                     <span className="text-[#2E5A36] font-bold uppercase tracking-wider">★ Thẻ Nhà Báo Chính Thức</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums font-bold text-[#C92532]">
@@ -1294,7 +1299,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                     </div>
 
                     <p className="text-xs font-serif italic text-[#2C2520]">
-                      “Được cấp toàn quyền truy cập kho 3,666+ từ vựng học thuật, 77 cấu trúc Band 8.0+ và Lộ trình 60 ngày.”
+                      “Được cấp toàn quyền truy cập kho 5,000+ từ vựng học thuật & hiện đại, 77 cấu trúc Band 8.0+ và Lộ trình 60 ngày.”
                     </p>
                   </div>
 

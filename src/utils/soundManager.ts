@@ -865,7 +865,7 @@ export function classifyElementSoundTier(el: HTMLElement): SoundTierKey | null {
     'kỳ xuất bản 60 số',
     'báo cáo phát hành',
     'trang chủ học tập',
-    'từ điển 3,666+ từ',
+    'từ điển 5,000+ từ',
     'lộ trình 60 ngày',
     'analytics báo chí',
     'tải thêm từ vựng'

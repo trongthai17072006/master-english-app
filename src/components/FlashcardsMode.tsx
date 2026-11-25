@@ -5,16 +5,20 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import vocabDatabaseRaw from '../data/vocabDatabase.json';
 import { VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
 import {
-  getOxford30AsVocabItems,
+  getMergedVocabularyPool,
   getSixCollocationsForWord,
-  getTwoExamplesForWord
+  getValidExamples,
+  resolveEnrichedWordEntry,
+  sanitizeNote,
+  isBlank
 } from '../data/academicLexiconEnrichment';
+import { isCustomVocabItem } from '../data/vocabSanitize';
 import { speakWord } from '../utils/soundAndSpeech';
 import { playTier1Major, playTier3PageFlip, playTier4Stamp, speakText } from '../utils/soundManager';
 import { getMasteredWordIds, toggleMasteredWord } from '../utils/storage';
-import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from './VintageNewspaperIllustrations';
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engravings';
 import { shuffleArray } from '../utils/shuffle';
 import { useAnalytics } from '../context/AnalyticsContext';
@@ -24,6 +28,38 @@ interface FlashcardsModeProps {
   onMasteryChange?: () => void;
   onBackToDashboard?: () => void;
 }
+
+interface RawVocabExtra {
+  topic?: string;
+  synonyms?: string[];
+  antonyms?: string[];
+}
+
+const RAW_DB_EXTRA_MAP: Map<string, RawVocabExtra> = (() => {
+  const map = new Map<string, RawVocabExtra>();
+  const list = Array.isArray(vocabDatabaseRaw) ? (vocabDatabaseRaw as any[]) : [];
+  for (const entry of list) {
+    if (!entry || typeof entry.word !== 'string') continue;
+    const key = entry.word.trim().toLowerCase();
+    if (!key) continue;
+    const cleanSyns = Array.isArray(entry.synonyms)
+      ? entry.synonyms
+          .map((s: any) => String(s || '').trim())
+          .filter((s: string) => /^[a-zA-Z][a-zA-Z\s-]{1,40}$/.test(s) && s.toLowerCase() !== key && s.toLowerCase() !== 'one')
+      : [];
+    const cleanAnts = Array.isArray(entry.antonyms)
+      ? entry.antonyms
+          .map((a: any) => String(a || '').trim())
+          .filter((a: string) => /^[a-zA-Z][a-zA-Z\s-]{1,40}$/.test(a) && a.toLowerCase() !== key)
+      : [];
+    map.set(key, {
+      topic: typeof entry.topic === 'string' && entry.topic.trim() ? entry.topic.trim() : undefined,
+      synonyms: cleanSyns,
+      antonyms: cleanAnts
+    });
+  }
+  return map;
+})();
 
 const TOPICS = [
   { id: 'all', label: 'Tất cả chủ đề' },
@@ -40,6 +76,27 @@ const TOPICS = [
   { id: 'science', label: 'Science & Research' }
 ];
 
+const TOPIC_DISPLAY_LABELS: Record<string, string> = {
+  technology: 'Technology & AI (Công nghệ & Trí tuệ nhân tạo)',
+  environment: 'Environment & Climate (Môi trường & Khí hậu)',
+  education: 'Education & Pedagogy (Giáo dục & Học thuật)',
+  health: 'Health & Medicine (Y tế & Sức khỏe)',
+  psychology: 'Psychology & Mind (Tâm lý & Nhận thức)',
+  economy: 'Economy & Business (Kinh tế & Thương mại)',
+  society: 'Society & Urban (Xã hội & Đô thị)',
+  culture: 'Culture & Arts (Văn hóa & Nghệ thuật)',
+  work: 'Work & Employment (Lao động & Việc làm)',
+  law: 'Law & Justice (Pháp luật & Quản trị)',
+  science: 'Science & Research (Khoa học & Nghiên cứu)'
+};
+
+function matchesTopicFilter(item: VocabItem, selectedTopic: string, rawTopic?: string): boolean {
+  if (selectedTopic === 'all') return true;
+  if (item.tags && item.tags.some(t => t.toLowerCase().includes(selectedTopic))) return true;
+  if (rawTopic && rawTopic.toLowerCase().includes(selectedTopic)) return true;
+  return false;
+}
+
 export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
   onMasteryChange,
   onBackToDashboard
@@ -55,17 +112,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
   const [shuffleSeed, setShuffleSeed] = useState<number>(() => Date.now());
 
   const allVocab = useMemo<VocabItem[]>(() => {
-    const oxfordItems = getOxford30AsVocabItems();
-    const seen = new Set<string>();
-    const combined: VocabItem[] = [];
-    for (const item of [...oxfordItems, ...customVocab, ...VOCAB_DATABASE]) {
-      const key = item.word.toLowerCase().trim();
-      if (!seen.has(key)) {
-        seen.add(key);
-        combined.push(item);
-      }
-    }
-    return combined;
+    return getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
   }, [customVocab]);
 
   const refreshMastered = useCallback(() => {
@@ -84,14 +131,15 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
     };
   }, [refreshMastered]);
 
-  // Dynamic random sampling + prioritizing SRS / learning words across the entire ~4,000-word store
+  // Dynamic random sampling + prioritizing SRS / learning words across the entire store
   const items = useMemo<VocabItem[]>(() => {
     const masteredSet = new Set(masteredIds);
     const filtered = allVocab.filter(item => {
       const isM = masteredSet.has(item.id);
       if (filter === 'mastered' && !isM) return false;
       if (filter === 'unmastered' && isM) return false;
-      if (selectedTopic !== 'all' && (!item.tags || !item.tags.includes(selectedTopic))) return false;
+      const rawExtra = RAW_DB_EXTRA_MAP.get(item.word.trim().toLowerCase());
+      if (!matchesTopicFilter(item, selectedTopic, rawExtra?.topic)) return false;
       if (selectedLevel !== 'all' && item.level !== selectedLevel) return false;
       return true;
     });
@@ -128,38 +176,47 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
   const currentItem = items[currentIndex] || items[0];
   const isMastered = currentItem ? masteredIds.includes(currentItem.id) : false;
 
-  const handleFlip = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    playTier3PageFlip();
-    if (!isFlipped && currentItem) {
-      recordFlashcardFlip(currentItem.id, currentItem.word);
-    }
-    setIsFlipped(prev => !prev);
-  };
+  const handleFlip = useCallback(
+    (e?: React.MouseEvent) => {
+      e?.stopPropagation();
+      playTier3PageFlip();
+      if (!isFlipped && currentItem) {
+        recordFlashcardFlip(currentItem.id, currentItem.word);
+      }
+      setIsFlipped(prev => !prev);
+    },
+    [isFlipped, currentItem, recordFlashcardFlip]
+  );
 
-  const handleNext = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    playTier3PageFlip();
-    setIsFlipped(false);
-    setCurrentIndex(prev => (prev + 1) % items.length);
-  };
+  const handleNext = useCallback(
+    (e?: React.MouseEvent) => {
+      e?.stopPropagation();
+      playTier3PageFlip();
+      setIsFlipped(false);
+      setCurrentIndex(prev => (prev + 1) % items.length);
+    },
+    [items.length]
+  );
 
-  const handlePrev = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    playTier3PageFlip();
-    setIsFlipped(false);
-    setCurrentIndex(prev => (prev - 1 + items.length) % items.length);
-  };
+  const handlePrev = useCallback(
+    (e?: React.MouseEvent) => {
+      e?.stopPropagation();
+      playTier3PageFlip();
+      setIsFlipped(false);
+      setCurrentIndex(prev => (prev - 1 + items.length) % items.length);
+    },
+    [items.length]
+  );
 
-  const handleShuffle = (e?: React.MouseEvent) => {
+  const handleShuffle = useCallback((e?: React.MouseEvent) => {
     e?.stopPropagation();
     playTier1Major();
     setIsFlipped(false);
     setShuffleSeed(Date.now() + Math.random());
     setCurrentIndex(0);
-  };
+  }, []);
 
-  const handleToggleMastery = (e?: React.MouseEvent) => {
+  const handleToggleMastery = useCallback((e?: React.MouseEvent) => {
     e?.stopPropagation();
     playTier4Stamp();
     if (!currentItem) return;
@@ -172,7 +229,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
       currentItem.id,
       currentItem.word,
       nowMastered ? 'mastered' : 'unmastered',
-      'Flashcard 3D',
+      'Thẻ Hồ Sơ Lưu Trữ',
       { ipa: currentItem.ipa, meaning: currentItem.meaning, level: currentItem.level }
     );
 
@@ -186,19 +243,29 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
         });
       } catch {}
     }
-  };
+  }, [currentItem, refreshMastered, refreshStorageState, onMasteryChange, recordLearningWord]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
         return;
+      }
+      if (target && target.tagName === 'BUTTON') {
+        if (e.key === ' ' || e.key === 'Enter') {
+          return;
+        }
       }
       if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
-        playTier3PageFlip();
-        setIsFlipped(f => !f);
+        handleFlip();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         handleNext();
@@ -210,13 +277,61 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [items.length]);
+  }, [handleFlip, handleNext, handlePrev]);
+
+  const rawExtra = useMemo<RawVocabExtra>(() => {
+    if (!currentItem) return {};
+    return RAW_DB_EXTRA_MAP.get(currentItem.word.trim().toLowerCase()) || {};
+  }, [currentItem]);
+
+  const topicTag = useMemo(() => {
+    if (!currentItem) return 'Academic';
+    const firstDomainTag = currentItem.tags?.find(
+      t => !['academic', 'b1', 'b2', 'c1', 'c2', 'oxford-c1-c2', 'vstep-pdf'].includes(t.toLowerCase())
+    );
+    return rawExtra.topic || firstDomainTag || currentItem.tags?.[0] || 'Academic';
+  }, [currentItem, rawExtra]);
+
+  const semanticFieldLabel = useMemo(() => {
+    const lowerTag = String(topicTag || '').toLowerCase();
+    for (const [key, label] of Object.entries(TOPIC_DISPLAY_LABELS)) {
+      if (lowerTag.includes(key)) return label;
+    }
+    return rawExtra.topic || topicTag || 'Academic & Scholarly Discourse';
+  }, [topicTag, rawExtra]);
+
+  const relatedSemanticWords = useMemo<VocabItem[]>(() => {
+    if (!currentItem) return [];
+    const curKey = currentItem.word.trim().toLowerCase();
+    const curTopicLower = String(topicTag || '').toLowerCase();
+    const primaryTopicSlug =
+      Object.keys(TOPIC_DISPLAY_LABELS).find(k => curTopicLower.includes(k)) || curTopicLower;
+
+    const sameTopicAndPos: VocabItem[] = [];
+    const sameTopicOnly: VocabItem[] = [];
+
+    for (const candidate of allVocab) {
+      if (candidate.id === currentItem.id || candidate.word.trim().toLowerCase() === curKey) continue;
+      const candRaw = RAW_DB_EXTRA_MAP.get(candidate.word.trim().toLowerCase());
+      const matchesTopic =
+        (candidate.tags && candidate.tags.some(t => t.toLowerCase().includes(primaryTopicSlug))) ||
+        (candRaw?.topic && candRaw.topic.toLowerCase().includes(primaryTopicSlug));
+      if (!matchesTopic) continue;
+
+      if (candidate.pos === currentItem.pos) {
+        sameTopicAndPos.push(candidate);
+      } else {
+        sameTopicOnly.push(candidate);
+      }
+      if (sameTopicAndPos.length >= 4) break;
+    }
+
+    return [...sameTopicAndPos, ...sameTopicOnly].slice(0, 4);
+  }, [currentItem, allVocab, topicTag]);
 
   if (!currentItem) {
     return null;
   }
-
-  const topicTag = currentItem.tags && currentItem.tags[0];
 
   return (
     <div className="w-full min-w-0 space-y-5">
@@ -225,46 +340,38 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
         engravingSrc={ENGRAVING_ASSETS.scholarCat.grandLibrary}
         engravingAlt="Scholar Cat Studying in Grand Archival Library Woodcut"
         figLabel="FIG. VI — ARCHIVAL INDEX CABINET"
-        className="min-h-[340px] sm:min-h-[380px] flex flex-col justify-center"
-        imagePositionClass="right-0 top-0 bottom-0"
-        imageWidthClass="w-[58%] sm:w-[54%] lg:w-[50%] max-w-none"
-        imageFitClass="h-full w-auto object-contain object-right-bottom"
-        imageStyle={{
-          height: '100%',
-          width: 'auto',
-          objectFit: 'contain',
-          objectPosition: 'right bottom'
-        }}
+        imageWidthClass="w-full md:w-[48%] lg:w-[48%]"
+        imageFitClass="w-full h-full object-cover object-center"
         timerPageId="the_ho_so"
       >
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="flex items-center gap-2 flex-wrap mb-1">
             {onBackToDashboard && (
               <button
                 type="button"
                 onClick={onBackToDashboard}
-                className="px-2.5 py-1 rounded-[2px] bg-[#E9DCC2] hover:bg-[#C92532] border border-[#181614] text-[11px] font-bold text-[#181614] hover:text-[#F1E7D3] transition-colors flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-[2px] bg-[#F3EAD6] hover:bg-[#C8202B] border border-[#1B1816] text-[10.5px] font-mono font-bold text-[#1B1816] hover:text-[#F3EAD6] transition-colors flex items-center gap-1 cursor-pointer"
               >
                 <ArrowLeft className="w-3 h-3" />
                 <span>Trang Nhất</span>
               </button>
             )}
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#181614] text-[#F1E7D3]">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#1B1816] text-[#F3EAD6]">
               ARCHIVAL INDEX CABINET
             </span>
-            <span className="font-mono text-[10px] font-bold uppercase px-2.5 py-1 bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#181614]">
+            <span className="font-mono text-[10px] font-bold uppercase px-2.5 py-1 bg-[#C8202B] text-[#F3EAD6] border border-[#1B1816] shadow-[2px_2px_0px_#1B1816]">
               THẺ HỒ SƠ LƯU TRỮ
             </span>
           </div>
 
-          <div className="font-headline uppercase text-[#181614] leading-[0.94] tracking-[-0.01em]">
-            <div className="text-3xl sm:text-4xl lg:text-[44px]">HỘP THẺ HỒ SƠ LƯU TRỮ —</div>
-            <div className="text-3xl sm:text-4xl lg:text-[42px] text-[#C92532] mt-0.5">
+          <div className="font-headline uppercase text-[#1B1816] leading-[0.98] tracking-[-0.01em] text-[clamp(34px,3.6vw,52px)]">
+            <div>HỘP THẺ HỒ SƠ LƯU TRỮ —</div>
+            <div className="text-[#C8202B] mt-0.5">
               INDEX CARDS BIÊN TẬP
             </div>
           </div>
 
-          <p className="font-serif italic font-bold text-sm sm:text-base text-[#51483D] pt-1">
+          <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
             "Phân loại và duyệt nhanh các phiếu tư liệu ngôn ngữ theo phương pháp lặp lại ngắt quãng."
           </p>
         </div>
@@ -300,7 +407,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
               data-sound="major"
               onClick={handleShuffle}
               className="px-3.5 py-2 text-xs font-mono font-bold uppercase btn-newspaper-red flex items-center gap-1.5 cursor-pointer"
-              title="Xáo trộn ngẫu nhiên bộ thẻ từ kho ~4.000 từ"
+              title={`Xáo trộn ngẫu nhiên bộ thẻ từ kho ${allVocab.length.toLocaleString('vi-VN')} TỪ`}
             >
               <Shuffle className="w-3.5 h-3.5" />
               <span>Đổi bộ thẻ</span>
@@ -387,220 +494,466 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
         </div>
       </motion.div>
 
-      {/* 19th-Century Archival Index Card (3D Interactive Flip) */}
+      {/* 3. 19th-Century Archival Index Card — 3D INTERACTIVE FLIP FLASHCARD */}
       <div
         onClick={handleFlip}
-        className="w-full min-h-[400px] sm:min-h-[440px] cursor-pointer perspective-1000 select-none"
+        role="button"
+        tabIndex={0}
+        aria-label={
+          isFlipped
+            ? `Mặt sau thẻ từ ${currentItem.word} — Nhấn để lật lại mặt trước`
+            : `Mặt trước thẻ từ ${currentItem.word} — Nhấn để lật xem nghĩa và trường từ vựng`
+        }
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleFlip();
+          }
+        }}
+        className="w-full min-h-[460px] cursor-pointer perspective-1000 select-none group"
       >
         <motion.div
+          key={currentItem.id}
           animate={{ rotateY: isFlipped ? 180 : 0 }}
-          transition={{ duration: 0.45, ease: 'easeOut' }}
-          className="w-full h-full min-h-[400px] sm:min-h-[440px] newspaper-card border-2 border-[#181614] p-2 shadow-[6px_6px_0px_#181614] flex flex-col justify-between relative"
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="relative w-full grid grid-cols-1 grid-rows-1"
           style={{ transformStyle: 'preserve-3d' }}
         >
-          {/* Inner Archival Hairline Frame */}
-          <div className="w-full h-full flex-1 border border-[#493B2D] p-5 sm:p-8 flex flex-col justify-between relative">
-            {/* Ornamental Corner Marks */}
-            <span className="absolute top-1.5 left-1.5 w-3 h-3 border-t-2 border-l-2 border-[#181614] pointer-events-none" />
-            <span className="absolute top-1.5 right-1.5 w-3 h-3 border-t-2 border-r-2 border-[#181614] pointer-events-none" />
-            <span className="absolute bottom-1.5 left-1.5 w-3 h-3 border-b-2 border-l-2 border-[#181614] pointer-events-none" />
-            <span className="absolute bottom-1.5 right-1.5 w-3 h-3 border-b-2 border-r-2 border-[#181614] pointer-events-none" />
+          {/* =========================================================
+             MẶT TRƯỚC (FRONT FACE — 0 DEG)
+             TỪ VỰNG, PHIÊN ÂM, POS, CEFR, CHỦ ĐỀ & NÚT PHÁT ÂM
+             ========================================================= */}
+          <div
+            className={`col-start-1 row-start-1 w-full h-full min-h-[460px] newspaper-card border-2 border-[#181614] p-2.5 sm:p-3 shadow-[6px_6px_0px_#181614] flex flex-col justify-between relative bg-[#F1E7D3] ${
+              isFlipped ? 'pointer-events-none' : ''
+            }`}
+            style={{
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              transform: 'rotateY(0deg)',
+            }}
+          >
+            {/* Inner Archival Hairline Frame */}
+            <div className="w-full h-full flex-1 border border-[#493B2D] p-5 sm:p-7 flex flex-col justify-between relative bg-[#F3EAD6]">
+              {/* Ornamental Corner Marks */}
+              <span className="absolute top-1.5 left-1.5 w-3 h-3 border-t-2 border-l-2 border-[#181614] pointer-events-none" />
+              <span className="absolute top-1.5 right-1.5 w-3 h-3 border-t-2 border-r-2 border-[#181614] pointer-events-none" />
+              <span className="absolute bottom-1.5 left-1.5 w-3 h-3 border-b-2 border-l-2 border-[#181614] pointer-events-none" />
+              <span className="absolute bottom-1.5 right-1.5 w-3 h-3 border-b-2 border-r-2 border-[#181614] pointer-events-none" />
 
-            {/* Card Top Stamp Badges */}
-            <div
-              className="flex items-center justify-between border-b border-dashed border-[#796B59] pb-3"
-              style={{ transform: isFlipped ? 'rotateY(180deg)' : 'none' }}
-            >
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#F1E7D3] bg-[#C92532] px-2.5 py-0.5 border border-[#181614] shadow-[1px_1px_0px_#181614]">
-                  {currentItem.pos}
-                </span>
-                {currentItem.level && (
-                  <span className="font-mono text-xs font-bold text-[#181614] bg-[#E9DCC2] px-2.5 py-0.5 border border-[#493B2D]">
-                    {currentItem.level}
+              {/* Card Top Stamp Badges + Audio & Mastery Controls */}
+              <div className="flex items-center justify-between border-b border-dashed border-[#796B59] pb-3 gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#F1E7D3] bg-[#C92532] px-2.5 py-0.5 border border-[#181614] shadow-[1px_1px_0px_#181614]">
+                    {currentItem.pos}
                   </span>
-                )}
-                {topicTag && (
+                  {currentItem.level && (
+                    <span className="font-mono text-xs font-bold text-[#181614] bg-[#E9DCC2] px-2.5 py-0.5 border border-[#493B2D]">
+                      {currentItem.level}
+                    </span>
+                  )}
                   <span className="font-mono text-xs font-bold uppercase text-[#51483D] bg-[#DCC9A8] px-2.5 py-0.5 border border-[#493B2D]">
                     {topicTag}
                   </span>
-                )}
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#796B59] hidden sm:inline-block">
+                    #CARD {currentIndex + 1}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    data-sound="stamp"
+                    onClick={handleToggleMastery}
+                    className={`p-2 border-[1.5px] transition-all cursor-pointer ${
+                      isMastered
+                        ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36]'
+                        : 'bg-[#E9DCC2] border-[#181614] text-[#51483D] hover:border-[#2E5A36] hover:text-[#2E5A36]'
+                    }`}
+                    title={isMastered ? 'Bỏ đánh dấu đã thuộc' : 'Đánh dấu đã thuộc'}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    data-sound="none"
+                    data-speak-only="true"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakWord(currentItem.word);
+                    }}
+                    className="p-2 bg-[#E9DCC2] border-[1.5px] border-[#181614] text-[#C92532] hover:bg-[#C92532] hover:text-[#F1E7D3] transition-colors cursor-pointer shadow-[2px_2px_0px_#181614]"
+                    title="Nghe phát âm chuẩn"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  data-sound="stamp"
-                  onClick={handleToggleMastery}
-                  className={`p-2 border-[1.5px] transition-all cursor-pointer ${
-                    isMastered
-                      ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36]'
-                      : 'bg-[#E9DCC2] border-[#181614] text-[#51483D] hover:border-[#2E5A36] hover:text-[#2E5A36]'
-                  }`}
-                  title={isMastered ? 'Bỏ đánh dấu đã thuộc' : 'Đánh dấu đã thuộc'}
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                </button>
+              {/* Front Center: Word, IPA, Divider, Flip Prompt */}
+              <div className="my-auto py-8 sm:py-12 text-center flex flex-col items-center justify-center space-y-4">
+                <div className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#51483D]">
+                  LEXICON ARCHIVE CARD #{currentIndex + 1}
+                </div>
 
-                <button
-                  type="button"
-                  data-sound="none"
-                  data-speak-only="true"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speakWord(currentItem.word);
-                  }}
-                  className="p-2 bg-[#E9DCC2] border-[1.5px] border-[#181614] text-[#C92532] hover:bg-[#C92532] hover:text-[#F1E7D3] transition-colors cursor-pointer shadow-[2px_2px_0px_#181614]"
-                  title="Nghe phát âm chuẩn"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
+                <h2 className="text-4xl sm:text-5xl md:text-6xl font-serif font-black text-[#181614] tracking-tight leading-none pt-1">
+                  {currentItem.word}
+                </h2>
+
+                {currentItem.ipa && (
+                  <p className="px-3 py-0.5 rounded-[2px] bg-[#E9DCC2] border border-[#181614]/40 font-mono text-lg sm:text-xl font-semibold text-[#362E25]">
+                    {currentItem.ipa}
+                  </p>
+                )}
+
+                {/* Centered Editorial Crimson Divider Rule */}
+                <div className="w-16 border-b-2 border-[#C92532] mx-auto my-2" />
+
+                <div className="pt-2 inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#E9DCC2] border border-[#493B2D] text-xs font-mono font-bold uppercase tracking-wider text-[#362E25] shadow-[2px_2px_0px_#181614]">
+                  <RotateCw className="w-3.5 h-3.5 text-[#C92532]" />
+                  <span>NHẤN VÀO THẺ HOẶC GÕ [SPACE] ĐỂ LẬT MẶT SAU</span>
+                </div>
+              </div>
+
+              {/* Front Footer: Shortcuts & Side Indicator */}
+              <div className="pt-3 border-t border-[#493B2D] flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#51483D]">
+                <span className="text-[11px] font-mono text-[#796B59]">
+                  PHÍM TẮT: [←] TRƯỚC • [→] TIẾP • [SPACE / CLICK] LẬT THẺ
+                </span>
+                <span className="font-bold uppercase text-[#C92532] bg-[#E9DCC2] px-2.5 py-0.5 border border-[#493B2D]">
+                  MẶT TRƯỚC (TỪ VỰNG &amp; PHIÊN ÂM)
+                </span>
               </div>
             </div>
+          </div>
 
-            {/* Card Center Content — Pure 19th-Century Archival Typographic Index Card */}
-            <div className="my-auto py-8 sm:py-10 text-center">
-              {!isFlipped ? (
-                // FRONT FACE — Pure Archival Typographic Index Card
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="space-y-4 flex flex-col items-center justify-center"
-                  style={{ backfaceVisibility: 'hidden' }}
-                >
-                  <div className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#51483D]">
-                    LEXICON ARCHIVE CARD #{currentIndex + 1}
-                  </div>
+          {/* =========================================================
+             MẶT SAU (BACK FACE — 180 DEG)
+             NGHĨA TIẾNG VIỆT, TRƯỜNG NGHĨA, ĐỒNG/TRÁI NGHĨA,
+             NHÓM TỪ LIÊN ĐỚI, GHI CHÚ NGỮ CẢNH, COLLOCATIONS & VÍ DỤ
+             ========================================================= */}
+          <div
+            className={`col-start-1 row-start-1 w-full h-full min-h-[460px] newspaper-card border-2 border-[#181614] p-2.5 sm:p-3 shadow-[6px_6px_0px_#181614] flex flex-col justify-between relative bg-[#F1E7D3] ${
+              !isFlipped ? 'pointer-events-none' : ''
+            }`}
+            style={{
+              backfaceVisibility: 'hidden',
+              WebkitBackfaceVisibility: 'hidden',
+              transform: 'rotateY(180deg)',
+            }}
+          >
+            {/* Inner Archival Hairline Frame */}
+            <div className="w-full h-full flex-1 border border-[#493B2D] p-5 sm:p-7 flex flex-col justify-between relative bg-[#F3EAD6]">
+              {/* Ornamental Corner Marks */}
+              <span className="absolute top-1.5 left-1.5 w-3 h-3 border-t-2 border-l-2 border-[#181614] pointer-events-none" />
+              <span className="absolute top-1.5 right-1.5 w-3 h-3 border-t-2 border-r-2 border-[#181614] pointer-events-none" />
+              <span className="absolute bottom-1.5 left-1.5 w-3 h-3 border-b-2 border-l-2 border-[#181614] pointer-events-none" />
+              <span className="absolute bottom-1.5 right-1.5 w-3 h-3 border-b-2 border-r-2 border-[#181614] pointer-events-none" />
 
-                  <h2 className="text-4xl sm:text-5xl font-serif font-black text-[#181614] tracking-tight leading-none pt-1">
-                    {currentItem.word}
-                  </h2>
-
-                  {currentItem.ipa && (
-                    <p className="font-mono text-lg sm:text-xl font-semibold text-[#362E25]">
-                      {currentItem.ipa}
-                    </p>
+              {/* Card Top Stamp Badges + Audio & Mastery Controls */}
+              <div className="flex items-center justify-between border-b border-dashed border-[#796B59] pb-3 gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#F1E7D3] bg-[#C92532] px-2.5 py-0.5 border border-[#181614] shadow-[1px_1px_0px_#181614]">
+                    {currentItem.pos}
+                  </span>
+                  {currentItem.level && (
+                    <span className="font-mono text-xs font-bold text-[#181614] bg-[#E9DCC2] px-2.5 py-0.5 border border-[#493B2D]">
+                      {currentItem.level}
+                    </span>
                   )}
+                  <span className="font-mono text-xs font-bold uppercase text-[#51483D] bg-[#DCC9A8] px-2.5 py-0.5 border border-[#493B2D]">
+                    {topicTag}
+                  </span>
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#796B59] hidden sm:inline-block">
+                    #CARD {currentIndex + 1}
+                  </span>
+                </div>
 
-                  {/* Centered Editorial Crimson Divider Rule */}
-                  <div className="w-16 border-b-2 border-[#C92532] mx-auto my-2" />
+                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    data-sound="stamp"
+                    onClick={handleToggleMastery}
+                    className={`p-2 border-[1.5px] transition-all cursor-pointer ${
+                      isMastered
+                        ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36]'
+                        : 'bg-[#E9DCC2] border-[#181614] text-[#51483D] hover:border-[#2E5A36] hover:text-[#2E5A36]'
+                    }`}
+                    title={isMastered ? 'Bỏ đánh dấu đã thuộc' : 'Đánh dấu đã thuộc'}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                  </button>
 
-                  <div className="pt-2 inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#E9DCC2] border border-[#493B2D] text-xs font-mono font-bold uppercase tracking-wider text-[#362E25]">
-                    <RotateCw className="w-3.5 h-3.5 text-[#C92532]" />
-                    <span>GÕ PHÍM CÁCH (SPACE) ĐỂ LẬT MẶT SAU</span>
+                  <button
+                    type="button"
+                    data-sound="none"
+                    data-speak-only="true"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakWord(currentItem.word);
+                    }}
+                    className="p-2 bg-[#E9DCC2] border-[1.5px] border-[#181614] text-[#C92532] hover:bg-[#C92532] hover:text-[#F1E7D3] transition-colors cursor-pointer shadow-[2px_2px_0px_#181614]"
+                    title="Nghe phát âm chuẩn"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Back Center: All Content in Natural Orientation */}
+              <div className="my-auto py-4 sm:py-5 space-y-4 text-left">
+                {/* 1. Headword + IPA (Primary Title) & Vietnamese Meaning Below */}
+                <div className="border-b-2 border-[#181614] pb-3.5 space-y-1.5">
+                  <div className="text-[32px] sm:text-[36px] font-serif font-bold text-[#111] leading-tight">
+                    {currentItem.word} {currentItem.ipa ? `(${currentItem.ipa})` : ''}
                   </div>
-                </motion.div>
-              ) : (
-                // BACK FACE — Pure Typographic Vietnamese Definition, Collocations & Editorial Example
-                <div
-                  className="text-left space-y-4"
-                  style={{ transform: 'rotateY(180deg)' }}
-                >
-                  <div className="border-b-2 border-[#181614] pb-3">
-                    <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#C92532] mb-1">
-                      ĐỊNH NGHĨA TIẾNG VIỆT CHUẨN HỌC THUẬT
-                    </div>
-                    <div className="text-2xl sm:text-3xl font-serif font-black text-[#181614] leading-snug">
-                      {currentItem.meaning}
-                    </div>
+                  <div className="text-[20px] sm:text-[22px] font-medium text-[#2c2c2c] leading-snug">
+                    {currentItem.meaning}
                   </div>
+                </div>
 
-                  {currentItem.detailedNote && (
-                    <div className="p-3 bg-[#DCC9A8] border-l-4 border-[#C92532] text-xs sm:text-sm text-[#181614] leading-relaxed">
-                      <strong className="font-mono uppercase text-[10px] text-[#C92532] mr-1.5">[Ghi chú biên tập]:</strong>
-                      {currentItem.detailedNote}
-                    </div>
-                  )}
+                {/* 2. Synonyms / Antonyms / Related Words */}
+                {(() => {
+                  const enriched = resolveEnrichedWordEntry(currentItem);
+                  const upg = enriched?.upgrade_from || (currentItem as any).upgradeFrom;
+                  const isValidUpg =
+                    !isBlank(upg) &&
+                    !/change\s*\/\s*affect|important\s*factor\s*\/\s*issue|\[(verb|noun|adj|adv)\]/i.test(String(upg));
+                  const synonyms = rawExtra.synonyms || [];
+                  const antonyms = rawExtra.antonyms || [];
 
-                  {(() => {
-                    const sixCollocations = getSixCollocationsForWord(currentItem);
-                    const twoExamples = getTwoExamplesForWord(currentItem);
-                    return (
-                      <>
-                        {sixCollocations.length > 0 && (
-                          <div data-sound="none" onClick={(e) => e.stopPropagation()}>
-                            <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#362E25] mb-1.5">
-                              COLLOCATIONS THÔNG DỤNG
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                              {sixCollocations.map((col, idx) => (
-                                <span
-                                  key={idx}
-                                  data-sound="none"
-                                  data-speak="true"
-                                  data-speak-only="true"
-                                  data-collocation="true"
+                  if (!isValidUpg && synonyms.length === 0 && antonyms.length === 0 && relatedSemanticWords.length === 0) {
+                    return null;
+                  }
+
+                  return (
+                    <div className="p-3.5 bg-[#E9DCC2]/90 border border-[#493B2D] space-y-3 text-sm">
+                      {isValidUpg && (
+                        <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-dashed border-[#796B59]">
+                          <span className="font-mono text-[13px] text-[#362E25] bg-[#F3EAD6] px-2.5 py-0.5 border border-[#493B2D]">
+                            Nâng cấp từ: <strong className="text-[#C92532]">{upg} → {currentItem.word}</strong>
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Synonyms & Antonyms if available */}
+                      {(synonyms.length > 0 || antonyms.length > 0) && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5" onClick={(e) => e.stopPropagation()}>
+                          {synonyms.length > 0 && (
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono text-[11px] font-bold uppercase text-[#2E5A36]">
+                                Đồng nghĩa (Synonyms):
+                              </span>
+                              {synonyms.map((syn, sIdx) => (
+                                <button
+                                  key={sIdx}
+                                  type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    speakText(col);
+                                    speakWord(syn);
                                   }}
-                                  title="Bấm để nghe phát âm cụm từ tiếng Anh"
-                                  className="collocation-tag text-xs font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] px-2.5 py-1 border border-[#493B2D] hover:border-[#C92532] transition-colors cursor-pointer"
+                                  title={`Nghe phát âm "${syn}"`}
+                                  className="px-2.5 py-1 bg-[#DCE6D5] hover:bg-[#2E5A36] text-[#181614] hover:text-[#F1E7D3] border border-[#2E5A36] font-mono text-[14px] font-bold transition-colors cursor-pointer inline-flex flex-wrap items-center"
                                 >
-                                  ⚡ {col}
-                                </span>
+                                  ≈ {syn}
+                                </button>
                               ))}
                             </div>
-                          </div>
-                        )}
+                          )}
 
-                        <div
-                          data-sound="none"
-                          data-example="true"
-                          onClick={(e) => e.stopPropagation()}
-                          className="example-box p-3.5 bg-[#E9DCC2] border border-[#493B2D] text-xs sm:text-sm space-y-1"
-                        >
-                          <p
-                            data-sound="none"
-                            data-speak="true"
-                            data-speak-only="true"
-                            data-example="true"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              speakText(twoExamples.en1);
-                            }}
-                            title="Bấm để nghe phát âm câu ví dụ"
-                            className="example-sentence text-sm sm:text-base font-serif italic font-bold text-[#181614] hover:text-[#C92532] transition-colors cursor-pointer"
-                          >
-                            “{twoExamples.en1}”
-                          </p>
-                          <p className="text-[#362E25]">
-                            ↳ {twoExamples.vi1}
-                          </p>
-                          <p
-                            data-sound="none"
-                            data-speak="true"
-                            data-speak-only="true"
-                            data-example="true"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              speakText(twoExamples.en2);
-                            }}
-                            title="Bấm để nghe phát âm câu ví dụ"
-                            className="example-sentence text-sm sm:text-base font-serif italic font-bold text-[#181614] hover:text-[#C92532] transition-colors cursor-pointer pt-1.5"
-                          >
-                            “{twoExamples.en2}”
-                          </p>
-                          <p className="text-[#362E25]">
-                            ↳ {twoExamples.vi2}
-                          </p>
+                          {antonyms.length > 0 && (
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono text-[11px] font-bold uppercase text-[#C92532]">
+                                Trái nghĩa (Antonyms):
+                              </span>
+                              {antonyms.map((ant, aIdx) => (
+                                <button
+                                  key={aIdx}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    speakWord(ant);
+                                  }}
+                                  title={`Nghe phát âm "${ant}"`}
+                                  className="px-2.5 py-1 bg-[#E8B7AC]/75 hover:bg-[#C92532] text-[#991D27] hover:text-[#F1E7D3] border border-[#C92532] font-mono text-[14px] font-bold transition-colors cursor-pointer inline-flex flex-wrap items-center"
+                                >
+                                  ≠ {ant}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      </>
-                    );
-                  })()}
-                </div>
-              )}
-            </div>
+                      )}
 
-            {/* Card Footer Bar */}
-            <div
-              className="pt-3 border-t border-[#493B2D] flex items-center justify-between text-xs font-mono text-[#51483D]"
-              style={{ transform: isFlipped ? 'rotateY(180deg)' : 'none' }}
-            >
-              <span>PHÍM TẮT: [←] TRƯỚC • [→] TIẾP • [SPACE] LẬT THẺ</span>
-              <span className="font-bold uppercase text-[#C92532]">
-                {isFlipped ? 'MẶT SAU (NGHĨA & VÍ DỤ)' : 'MẶT TRƯỚC (TỪ VỰNG)'}
-              </span>
+                      {/* Related Vocabulary Group in the Same Semantic Field */}
+                      {relatedSemanticWords.length > 0 && (
+                        <div className="pt-1 space-y-1.5" onClick={(e) => e.stopPropagation()}>
+                          <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#51483D]">
+                            NHÓM TỪ LIÊN ĐỚI CÙNG TRƯỜNG NGHĨA ({currentItem.pos.toUpperCase()}):
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {relatedSemanticWords.map((rel) => (
+                              <button
+                                key={rel.id}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  speakWord(rel.word);
+                                }}
+                                title={`Bấm để nghe phát âm: ${rel.word} — ${rel.meaning}`}
+                                className="inline-flex flex-wrap items-center gap-1.5 px-3 py-1 bg-[#F3EAD6] hover:bg-[#DCC9A8] border border-[#493B2D] text-[14px] text-[#181614] transition-colors cursor-pointer text-left"
+                              >
+                                <span className="font-mono font-bold text-[#C92532]">{rel.word}</span>
+                                <span className="text-[#51483D]">
+                                  ({rel.meaning.split(';')[0]})
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* 3. Contextual Explanations & Usage Notes (detailedNote / distinctionNote) */}
+                {(() => {
+                  const cleanNote = isCustomVocabItem(currentItem)
+                    ? !isBlank(currentItem.detailedNote)
+                      ? String(currentItem.detailedNote)
+                        : ''
+                    : sanitizeNote(currentItem.detailedNote);
+                  const distinction = !isBlank(currentItem.distinctionNote)
+                    ? String(currentItem.distinctionNote)
+                    : '';
+                  if (!cleanNote && !distinction) return null;
+                  return (
+                    <div className="p-3 bg-[#DCC9A8]/90 rounded-[2px] border border-[#493B2D]/50 border-l-4 border-l-[#C92532] text-xs sm:text-sm text-[#181614] space-y-1 leading-relaxed">
+                      {cleanNote && (
+                        <div className="flex items-start gap-2">
+                          <span className="text-[#C92532] font-bold text-sm shrink-0">⚡</span>
+                          <div>
+                            <strong className="font-mono uppercase text-[10.5px] text-[#C92532] mr-1.5">
+                              [Ghi chú ngữ cảnh &amp; Cách dùng]:
+                            </strong>
+                            <span className="font-serif font-medium">{cleanNote}</span>
+                          </div>
+                        </div>
+                      )}
+                      {distinction && (
+                        <div className="flex items-start gap-2 pt-1">
+                          <span className="text-[#2E5A36] font-bold text-sm shrink-0">⚖</span>
+                          <div>
+                            <strong className="font-mono uppercase text-[10.5px] text-[#2E5A36] mr-1.5">
+                              [Phân biệt sắc thái]:
+                            </strong>
+                            <span className="font-serif font-medium">{distinction}</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* 4. Collocations: COLLOCATIONS & CỤM TỪ KẾT HỢP */}
+                {(() => {
+                  const collocations = getSixCollocationsForWord(currentItem);
+                  if (!collocations || collocations.length === 0) return null;
+                  return (
+                    <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
+                      <div className="font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#51483D]">
+                        <span>COLLOCATIONS &amp; CỤM TỪ KẾT HỢP</span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {collocations.map((col, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            data-sound="none"
+                            data-speak="true"
+                            data-speak-only="true"
+                            data-collocation="true"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              speakText(col);
+                            }}
+                            title="Bấm để nghe phát âm cụm từ"
+                            className="collocation-tag inline-flex flex-wrap items-center gap-1.5 px-3 py-1 text-[14px] font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] border border-[#493B2D] hover:border-[#C92532] transition-colors cursor-pointer shadow-[1px_1px_0px_#181614] text-left"
+                          >
+                            <span className="text-[#C92532]">⚡</span>
+                            <span>{col}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* 5. Example Sentences & Vietnamese Translations */}
+                {(() => {
+                  const validExamples = getValidExamples(currentItem);
+                  if (!validExamples || validExamples.length === 0) return null;
+
+                  return (
+                    <div className="space-y-2 pt-1" onClick={(e) => e.stopPropagation()}>
+                      <div className="font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#51483D]">
+                        <span>CÂU VÍ DỤ NGỮ CẢNH ({validExamples.length})</span>
+                      </div>
+                      <div className="space-y-2.5">
+                        {validExamples.map((ex, idx) => (
+                          <div
+                            key={idx}
+                            className="p-3 sm:p-3.5 bg-[#E9DCC2] border border-[#493B2D] space-y-1 text-xs sm:text-sm"
+                          >
+                            <div className="flex items-start justify-between gap-2.5">
+                              <p
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  speakWord(ex.en);
+                                }}
+                                title="Bấm để nghe phát âm câu ví dụ"
+                                className="example-sentence font-serif italic font-bold text-[13.5px] sm:text-[14.5px] text-[#181614] hover:text-[#C92532] transition-colors cursor-pointer leading-relaxed flex-1"
+                              >
+                                “{ex.en}”
+                              </p>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  speakWord(ex.en);
+                                }}
+                                className="p-1.5 rounded-[2px] bg-[#F1E7D3] hover:bg-[#DCC9A8] border border-[#493B2D]/60 text-[#C92532] shrink-0 cursor-pointer transition-colors shadow-[1px_1px_0px_#181614]"
+                                title="Nghe phát âm cả câu ví dụ"
+                              >
+                                <Volume2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            {ex.vi &&
+                              ex.vi.trim() !== '' &&
+                              ex.vi.trim() !== '""' &&
+                              ex.vi.trim() !== '“”' &&
+                              ex.vi.trim() !== '--' && (
+                                <p className="font-dm text-[#51483D] text-xs sm:text-[13px] flex items-start gap-1.5 pt-0.5">
+                                  <span className="text-[#C92532] font-bold">↳</span>
+                                  <span>{ex.vi}</span>
+                                </p>
+                              )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Back Footer: Shortcuts */}
+              <div className="pt-3 border-t border-[#493B2D] flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#51483D]">
+                <span className="text-[11px] font-mono text-[#796B59]">
+                  PHÍM TẮT: [←] TRƯỚC • [→] TIẾP • [SPACE / CLICK] LẬT LẠI MẶT TRƯỚC
+                </span>
+              </div>
             </div>
           </div>
         </motion.div>
@@ -645,3 +998,4 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
     </div>
   );
 };
+

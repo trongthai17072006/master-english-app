@@ -20,42 +20,35 @@
    OFFICIAL BRAND COLOR PALETTE & AUTHENTIC FIVE-LAYER SVG NEWSPAPER SYSTEM
    ========================================================================== */
 :root {
-  /* 1. Paper Background Colors */
-  --paper-main: #E9DCC2;       /* Nền chính: Màu giấy nền */
-  --paper-writing: #F1E7D3;    /* Giấy viết: Sáng hơn nền một chút */
-  --paper-aged: #DCC9A8;       /* Bàn phím / Vùng tối (aged): Tối hơn, tạo độ sâu */
+  /* 1. Paper Background Colors (Mandatory Broadsheet Palette) */
+  --paper-main: #E9DCC2;       /* Nền giấy chính (Aged Newsprint) */
+  --paper-writing: #E1D2B5;    /* Nền khối phụ (Warm Parchment - Không dùng #FFFFFF) */
+  --paper-aged: #D6C4A3;       /* Vùng tối (aged): Tối hơn, tạo độ sâu */
 
   /* 2. Border & Vignette */
-  --border-warm: rgba(120, 84, 40, 0.3); /* Viền: Nâu đỏ ấm ở góc */
+  --border-warm: #181614;
 
   /* 3. Button Gradient */
-  --btn-parchment-gradient: linear-gradient(180deg, #F6EEDC 0%, #EADDC0 100%); /* Nút bấm: Gradient sáng -> đậm */
+  --btn-parchment-gradient: linear-gradient(180deg, #E9DCC2 0%, #E1D2B5 100%);
 
-  /* 4. Ink & Text Colors (Retained for high contrast) */
-  --ink-primary: #181614;
-  --ink-secondary: #51483D;
-  --editorial-red: #C92532;
+  /* 4. Ink & Text Colors */
+  --ink-primary: #181614;      /* Carbon Ink */
+  --ink-secondary: #5C5549;    /* Faded Lead */
+  --editorial-red: #8C1D18;    /* Editorial Crimson */
 
   /* Mapped Aliases for Five-Layer Newspaper System */
   --paper: var(--paper-main);
   --paper-secondary: var(--paper-writing);
   --paper-dark: #C9B38E;
-  --ink-muted: #362E25;
-  --ink-border: #493B2D;
-  --editorial-red-dark: #991D27;
-  --editorial-red-light: #E8B7AC;
+  --ink-muted: #5C5549;
+  --ink-border: #181614;
+  --editorial-red-dark: #6E1511;
+  --editorial-red-light: #E5C5BE;
 
-  /* Layer 1: Organic Paper Blotting (~720px scale feTurbulence)
-     Simulates subtle natural paper discoloration, organic stains and uneven ink absorption */
-  --blot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='720' viewBox='0 0 720 720'%3E%3Cfilter id='blot' x='0%25' y='0%25' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0065 0.008' numOctaves='4' seed='19' stitchTiles='stitch' result='noise'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.44  0 0 0 0 0.32  0 0 0 0 0.18  0 0 0 0.14 -0.03' in='noise'/%3E%3C/filter%3E%3Crect width='720' height='720' filter='url(%23blot)'/%3E%3C/svg%3E");
-
-  /* Layer 2: Natural Paper Fibers (~520px scale feTurbulence)
-     Simulates fine natural paper fibers and recycled paper material */
-  --fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520' viewBox='0 0 520 520'%3E%3Cfilter id='fiber' x='0%25' y='0%25' width='100%25' height='100%25'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.028 0.11' numOctaves='3' seed='42' stitchTiles='stitch' result='fibers'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.35  0 0 0 0 0.27  0 0 0 0 0.17  0 0 0 0.075 -0.015' in='fibers'/%3E%3C/filter%3E%3Crect width='520' height='520' filter='url(%23fiber)'/%3E%3C/svg%3E");
-
-  /* Layer 3: Fine Paper Grain (~260px scale feTurbulence)
-     Adds tiny printed-paper imperfections and tactile newsprint grain */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cfilter id='grain' x='0%25' y='0%25' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='3' seed='7' stitchTiles='stitch' result='speckle'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.12  0 0 0 0 0.09  0 0 0 0 0.07  0 0 0 0.055 0' in='speckle'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23grain)'/%3E%3C/svg%3E");
+  /* Layer 1–3: GPU-Accelerated Lightweight Paper Wash (No feTurbulence CPU Repaint on Scroll) */
+  --blot: radial-gradient(ellipse at 25% 20%, rgba(112, 82, 46, 0.05) 0%, transparent 65%);
+  --fiber: linear-gradient(180deg, rgba(89, 69, 43, 0.025) 0%, rgba(89, 69, 43, 0.01) 100%);
+  --grain: radial-gradient(circle at 75% 80%, rgba(30, 23, 18, 0.025) 0%, transparent 60%);
 
   /* Typography Variables */
   --font-serif: 'Playfair Display', Georgia, serif;
@@ -68,19 +61,19 @@
 
   /* Mapped Legacy Tokens to Official Newspaper Palette */
   --bg-main: #E9DCC2;
-  --bg-card: #F1E7D3;
-  --bg-secondary: #DCC9A8;
-  --bg-card-hover: #F1E7D3;
-  --border-subtle: #493B2D;
-  --border-muted: #493B2D;
-  --border-primary: #C92532;
-  --primary-red: #C92532;
-  --primary-red-alt: #991D27;
-  --primary-red-hover: #991D27;
-  --primary-red-tint: #E8B7AC;
+  --bg-card: #E1D2B5;
+  --bg-secondary: #D6C4A3;
+  --bg-card-hover: #E1D2B5;
+  --border-subtle: #181614;
+  --border-muted: #5C5549;
+  --border-primary: #8C1D18;
+  --primary-red: #8C1D18;
+  --primary-red-alt: #6E1511;
+  --primary-red-hover: #6E1511;
+  --primary-red-tint: #E5C5BE;
   --text-primary: #181614;
-  --text-secondary: #2C2520;
-  --text-muted: #362E25;
+  --text-secondary: #181614;
+  --text-muted: #5C5549;
   --ease-out-quart: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -95,17 +88,12 @@
     line-height: 1.6;
     font-size: 16px;
     color: var(--ink-primary);
-    background:
-      radial-gradient(
-        ellipse at 50% 45%,
-        transparent 55%,
-        rgba(120, 84, 40, 0.18) 100%
-      ),
-      var(--blot),
-      var(--fiber),
-      var(--grain),
-      var(--paper);
-    background-attachment: fixed;
+    background-color: var(--paper);
+    background-image: radial-gradient(
+      ellipse at 50% 45%,
+      transparent 55%,
+      rgba(120, 84, 40, 0.14) 100%
+    );
     min-height: 100vh;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -244,7 +232,7 @@
   background-image: var(--fiber), var(--grain);
   border: 1.5px solid #493B2D;
   border-radius: 2px;
-  box-shadow: 3px 3px 0px rgba(24, 22, 20, 0.22), inset 0 0 24px rgba(201, 179, 142, 0.25);
+  box-shadow: 3px 3px 0px rgba(24, 22, 20, 0.22), inset 0 0 24px rgba(120, 84, 40, 0.08);
   color: #181614;
 }
 
@@ -674,4 +662,22 @@ body.allow-copy * {
   -webkit-user-select: text !important;
   user-select: text !important;
 }
+
+/* Hero Banner ("Trang bìa báo") responsive height rules */
+.editorial-strip-banner {
+  min-height: 200px;
+}
+
+@media (min-width: 768px) {
+  .editorial-strip-banner {
+    min-height: 240px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .editorial-strip-banner {
+    min-height: 300px;
+  }
+}
+
 

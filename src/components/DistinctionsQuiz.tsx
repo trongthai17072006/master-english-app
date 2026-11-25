@@ -5,9 +5,12 @@ import { TRICKY_DISTINCTIONS, DistinctionPair, VOCAB_DATABASE, VocabItem } from 
 import { EXTRA_TRICKY_DISTINCTIONS } from '../data/doubledWorkspaceData';
 import {
   getOxford30AsVocabItems,
+  getMergedVocabularyPool,
   getSixCollocationsForWord,
-  getTwoExamplesForWord
+  getTwoExamplesForWord,
+  isBlank
 } from '../data/academicLexiconEnrichment';
+import { filterQuizPool } from '../data/vocabSanitize';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
 import { recordQuizAnswer, saveMistake } from '../utils/storage';
 import { QuizCompletionModal, QuizHistoryItem } from './QuizCompletionModal';
@@ -105,17 +108,8 @@ export const DistinctionsQuiz: React.FC<DistinctionsQuizProps> = ({
   }, []);
 
   const allVocab = useMemo<VocabItem[]>(() => {
-    const oxfordItems = getOxford30AsVocabItems();
-    const seen = new Set<string>();
-    const combined: VocabItem[] = [];
-    for (const item of [...oxfordItems, ...customVocab, ...VOCAB_DATABASE]) {
-      const k = item.word.toLowerCase().trim();
-      if (!seen.has(k)) {
-        seen.add(k);
-        combined.push(item);
-      }
-    }
-    return combined;
+    const merged = getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
+    return filterQuizPool(merged, 8);
   }, [customVocab]);
 
   const allDistinctionPairs = useMemo<DistinctionPair[]>(() => {
@@ -249,46 +243,38 @@ export const DistinctionsQuiz: React.FC<DistinctionsQuizProps> = ({
         engravingSrc={ENGRAVING_ASSETS.architecture.statueOfLiberty}
         engravingAlt="Statue of Liberty 19th-Century Copperplate Engraving"
         figLabel="FIG. VIII — LIBERTY ENLIGHTENING"
-        className="min-h-[340px] sm:min-h-[380px] flex flex-col justify-center"
-        imagePositionClass="right-0 top-0 bottom-0"
-        imageWidthClass="w-[58%] sm:w-[54%] lg:w-[50%] max-w-none"
-        imageFitClass="h-full w-auto object-contain object-right-bottom"
-        imageStyle={{
-          height: '100%',
-          width: 'auto',
-          objectFit: 'contain',
-          objectPosition: 'right bottom'
-        }}
+        imageWidthClass="w-full md:w-[48%] lg:w-[48%]"
+        imageFitClass="w-full h-full object-cover object-center"
         timerPageId="tham_dinh"
       >
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="flex items-center gap-2 flex-wrap mb-1">
             {onBackToDashboard && (
               <button
                 type="button"
                 onClick={onBackToDashboard}
-                className="px-2.5 py-1 rounded-[2px] bg-[#E9DCC2] hover:bg-[#C92532] border border-[#181614] text-[11px] font-bold text-[#181614] hover:text-[#F1E7D3] transition-colors flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-[2px] bg-[#F3EAD6] hover:bg-[#C8202B] border border-[#1B1816] text-[10.5px] font-mono font-bold text-[#1B1816] hover:text-[#F3EAD6] transition-colors flex items-center gap-1 cursor-pointer"
               >
                 <ArrowLeft className="w-3 h-3" />
                 <span>Trang Nhất</span>
               </button>
             )}
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#181614] text-[#F1E7D3]">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#1B1816] text-[#F3EAD6]">
               NUANCE &amp; SEMANTIC TRIBUNAL
             </span>
-            <span className="font-mono text-[10px] font-bold uppercase px-2.5 py-1 bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#181614]">
+            <span className="font-mono text-[10px] font-bold uppercase px-2.5 py-1 bg-[#C8202B] text-[#F3EAD6] border border-[#1B1816] shadow-[2px_2px_0px_#1B1816]">
               THẨM ĐỊNH NGỮ NGHĨA
             </span>
           </div>
 
-          <div className="font-headline uppercase text-[#181614] leading-[0.94] tracking-[-0.01em]">
-            <div className="text-3xl sm:text-4xl lg:text-[44px]">THẨM ĐỊNH NGỮ NGHĨA —</div>
-            <div className="text-3xl sm:text-4xl lg:text-[42px] text-[#C92532] mt-0.5">
+          <div className="font-headline uppercase text-[#1B1816] leading-[0.98] tracking-[-0.01em] text-[clamp(34px,3.6vw,52px)]">
+            <div>THẨM ĐỊNH NGỮ NGHĨA —</div>
+            <div className="text-[#C8202B] mt-0.5">
               BÀN CÂN SẮC THÁI TỪ VỰNG
             </div>
           </div>
 
-          <p className="font-serif italic font-bold text-sm sm:text-base text-[#51483D] pt-1">
+          <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
             "Đối chiếu, phân tích và làm rõ ranh giới sử dụng giữa các thuật ngữ dễ nhầm lẫn."
           </p>
         </div>
@@ -574,69 +560,82 @@ export const DistinctionsQuiz: React.FC<DistinctionsQuizProps> = ({
                         };
                         const sixCols = getSixCollocationsForWord(matchedVocab);
                         const twoEx = getTwoExamplesForWord(matchedVocab);
+                        if (sixCols.length === 0 && isBlank(twoEx.en1)) return null;
                         return (
                           <div
                             data-sound="none"
                             onClick={(e) => e.stopPropagation()}
                             className="pt-2 border-t border-dashed border-[#796B59] text-xs space-y-1.5"
                           >
-                            <div className="flex flex-wrap gap-1.5">
-                              {sixCols.map((col, cIdx) => (
-                                <span
-                                  key={cIdx}
+                            {sixCols.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {sixCols.map((col, cIdx) => (
+                                  <span
+                                    key={cIdx}
+                                    data-sound="none"
+                                    data-speak-only="true"
+                                    data-speak="true"
+                                    data-collocation="true"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      speakWord(col);
+                                    }}
+                                    title="Bấm để nghe phát âm cụm từ tiếng Anh"
+                                    className="collocation-tag font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] px-2 py-0.5 border border-[#493B2D] hover:border-[#C92532] cursor-pointer transition-colors"
+                                  >
+                                    ⚡ {col}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {!isBlank(twoEx.en1) && (
+                              <div
+                                data-sound="none"
+                                data-speak-only="true"
+                                data-example="true"
+                                onClick={(e) => e.stopPropagation()}
+                                className="example-box space-y-1 pt-1"
+                              >
+                                <p
                                   data-sound="none"
                                   data-speak-only="true"
                                   data-speak="true"
-                                  data-collocation="true"
+                                  data-example="true"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    speakWord(col);
+                                    speakWord(twoEx.en1);
                                   }}
-                                  title="Bấm để nghe phát âm cụm từ tiếng Anh"
-                                  className="collocation-tag font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] px-2 py-0.5 border border-[#493B2D] hover:border-[#C92532] cursor-pointer transition-colors"
+                                  title="Bấm để nghe phát âm câu ví dụ"
+                                  className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] cursor-pointer transition-colors"
                                 >
-                                  ⚡ {col}
-                                </span>
-                              ))}
-                            </div>
-                            <div
-                              data-sound="none"
-                              data-speak-only="true"
-                              data-example="true"
-                              onClick={(e) => e.stopPropagation()}
-                              className="example-box space-y-1 pt-1"
-                            >
-                              <p
-                                data-sound="none"
-                                data-speak-only="true"
-                                data-speak="true"
-                                data-example="true"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  speakWord(twoEx.en1);
-                                }}
-                                title="Bấm để nghe phát âm câu ví dụ"
-                                className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] cursor-pointer transition-colors"
-                              >
-                                “{twoEx.en1}”
-                              </p>
-                              <p className="text-[#51483D]">↳ {twoEx.vi1}</p>
-                              <p
-                                data-sound="none"
-                                data-speak-only="true"
-                                data-speak="true"
-                                data-example="true"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  speakWord(twoEx.en2);
-                                }}
-                                title="Bấm để nghe phát âm câu ví dụ"
-                                className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] pt-0.5 cursor-pointer transition-colors"
-                              >
-                                “{twoEx.en2}”
-                              </p>
-                              <p className="text-[#51483D]">↳ {twoEx.vi2}</p>
-                            </div>
+                                  “{twoEx.en1}”
+                                </p>
+                                {!isBlank(twoEx.vi1) && (
+                                  <p className="text-[#51483D]">↳ {twoEx.vi1}</p>
+                                )}
+                                {!isBlank(twoEx.en2) && twoEx.en2 !== twoEx.en1 && (
+                                  <>
+                                    <p
+                                      data-sound="none"
+                                      data-speak-only="true"
+                                      data-speak="true"
+                                      data-example="true"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        speakWord(twoEx.en2);
+                                      }}
+                                      title="Bấm để nghe phát âm câu ví dụ"
+                                      className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] pt-0.5 cursor-pointer transition-colors"
+                                    >
+                                      “{twoEx.en2}”
+                                    </p>
+                                    {!isBlank(twoEx.vi2) && (
+                                      <p className="text-[#51483D]">↳ {twoEx.vi2}</p>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            )}
                           </div>
                         );
                       })()}

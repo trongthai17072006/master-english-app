@@ -5,7 +5,7 @@ import {
   EXTRA_CONTEXT_QUESTIONS,
   getSecondContextExample
 } from '../data/doubledWorkspaceData';
-import { getSixCollocationsForWord } from '../data/academicLexiconEnrichment';
+import { getSixCollocationsForWord, isBlank } from '../data/academicLexiconEnrichment';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
 import { recordQuizAnswer, saveMistake } from '../utils/storage';
 import { shuffleArray, shuffleOptionsWithStringAnswer } from '../utils/shuffle';
@@ -101,46 +101,38 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
         engravingSrc={ENGRAVING_ASSETS.architecture.empireState}
         engravingAlt="Empire State Building 19th-Century Architectural Etching"
         figLabel="FIG. IX — EMPIRE STATE DISCOURSE"
-        className="min-h-[340px] sm:min-h-[380px] flex flex-col justify-center"
-        imagePositionClass="right-0 top-0 bottom-0"
-        imageWidthClass="w-[58%] sm:w-[54%] lg:w-[50%] max-w-none"
-        imageFitClass="h-full w-auto object-contain object-right-bottom"
-        imageStyle={{
-          height: '100%',
-          width: 'auto',
-          objectFit: 'contain',
-          objectPosition: 'right bottom'
-        }}
+        imageWidthClass="w-full md:w-[48%] lg:w-[48%]"
+        imageFitClass="w-full h-full object-cover object-center"
         timerPageId="chuyen_de"
       >
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="flex items-center gap-2 flex-wrap mb-1">
             {onBackToDashboard && (
               <button
                 type="button"
                 onClick={onBackToDashboard}
-                className="px-2.5 py-1 rounded-[2px] bg-[#E9DCC2] hover:bg-[#C92532] border border-[#181614] text-[11px] font-bold text-[#181614] hover:text-[#F1E7D3] transition-colors flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-[2px] bg-[#F3EAD6] hover:bg-[#C8202B] border border-[#1B1816] text-[10.5px] font-mono font-bold text-[#1B1816] hover:text-[#F3EAD6] transition-colors flex items-center gap-1 cursor-pointer"
               >
                 <ArrowLeft className="w-3 h-3" />
                 <span>Trang Nhất</span>
               </button>
             )}
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#181614] text-[#F1E7D3]">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#1B1816] text-[#F3EAD6]">
               SCHOLARLY &amp; EDITORIAL DISCOURSE
             </span>
-            <span className="font-mono text-[10px] font-bold text-[#F1E7D3] bg-[#C92532] border border-[#181614] px-2.5 py-1 uppercase shadow-[2px_2px_0px_#181614]">
+            <span className="font-mono text-[10px] font-bold text-[#F3EAD6] bg-[#C8202B] border border-[#1B1816] px-2.5 py-1 uppercase shadow-[2px_2px_0px_#1B1816]">
               CHUYÊN ĐỀ HỌC THUẬT
             </span>
           </div>
 
-          <div className="font-headline uppercase text-[#181614] leading-[0.94] tracking-[-0.01em]">
-            <div className="text-3xl sm:text-4xl lg:text-[44px]">CHUYÊN ĐỀ HỌC THUẬT —</div>
-            <div className="text-3xl sm:text-4xl lg:text-[42px] text-[#C92532] mt-0.5">
+          <div className="font-headline uppercase text-[#1B1816] leading-[0.98] tracking-[-0.01em] text-[clamp(34px,3.6vw,52px)]">
+            <div>CHUYÊN ĐỀ HỌC THUẬT —</div>
+            <div className="text-[#C8202B] mt-0.5">
               BÌNH LUẬN &amp; NGỮ CẢNH
             </div>
           </div>
 
-          <p className="font-serif italic font-bold text-sm sm:text-base text-[#51483D] pt-1">
+          <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
             "Phân tích ngữ cảnh thực tiễn qua các bài viết, ấn phẩm nghiên cứu và bình luận học thuật."
           </p>
         </div>
@@ -234,6 +226,7 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
                   </div>
                   {(() => {
                     const secondEx = getSecondContextExample(currentQ);
+                    if (isBlank(secondEx.sentenceEn)) return null;
                     return (
                       <div className="pt-1.5 border-t border-dashed border-[#796B59] space-y-0.5">
                         <p
@@ -250,10 +243,12 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
                         >
                           “{secondEx.sentenceEn}”
                         </p>
-                        <p>
-                          <span className="font-mono font-bold uppercase text-[10px] text-[#C92532] mr-1.5">[Dịch nghĩa câu 2]:</span>
-                          <span>{secondEx.translationVi}</span>
-                        </p>
+                        {!isBlank(secondEx.translationVi) && (
+                          <p>
+                            <span className="font-mono font-bold uppercase text-[10px] text-[#C92532] mr-1.5">[Dịch nghĩa câu 2]:</span>
+                            <span>{secondEx.translationVi}</span>
+                          </p>
+                        )}
                       </div>
                     );
                   })()}
@@ -335,22 +330,28 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
                       [PHÂN TÍCH ĐÁP ÁN]:
                     </p>
                     <p className="text-[#181614] leading-relaxed">{currentQ.explanation}</p>
-                    <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-dashed border-[#796B59]">
-                      {getSixCollocationsForWord({ word: currentQ.correctAnswer }).map((col, cIdx) => (
-                        <span
-                          key={cIdx}
-                          data-speak="true"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            speakWord(col);
-                          }}
-                          title="Bấm để nghe phát âm cụm từ tiếng Anh"
-                          className="text-[11px] font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] px-2 py-0.5 border border-[#493B2D] hover:border-[#C92532] cursor-pointer transition-colors"
-                        >
-                          ⚡ {col}
-                        </span>
-                      ))}
-                    </div>
+                    {(() => {
+                      const colls = getSixCollocationsForWord({ word: currentQ.correctAnswer });
+                      if (colls.length === 0) return null;
+                      return (
+                        <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-dashed border-[#796B59]">
+                          {colls.map((col, cIdx) => (
+                            <span
+                              key={cIdx}
+                              data-speak="true"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                speakWord(col);
+                              }}
+                              title="Bấm để nghe phát âm cụm từ tiếng Anh"
+                              className="text-[11px] font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] px-2 py-0.5 border border-[#493B2D] hover:border-[#C92532] cursor-pointer transition-colors"
+                            >
+                              ⚡ {col}
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 

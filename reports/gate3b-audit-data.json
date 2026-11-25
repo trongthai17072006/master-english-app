@@ -1,0 +1,2388 @@
+{
+  "a2_templateFamiliesCount": {
+    "ex": 18,
+    "coll": 92
+  },
+  "top30Patterns": [
+    {
+      "type": "COLLOCATION",
+      "pattern": "significant {w}",
+      "count": 1047,
+      "examples": [
+        {
+          "word": "alteration",
+          "original": "significant alteration"
+        },
+        {
+          "word": "abandonment",
+          "original": "significant abandonment"
+        },
+        {
+          "word": "abbreviation",
+          "original": "significant abbreviation"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "role of {w}",
+      "count": 1045,
+      "examples": [
+        {
+          "word": "abandonment",
+          "original": "role of abandonment"
+        },
+        {
+          "word": "abbreviation",
+          "original": "role of abbreviation"
+        },
+        {
+          "word": "ability",
+          "original": "role of ability"
+        }
+      ]
+    },
+    {
+      "type": "EXAMPLE",
+      "pattern": "researchers gathered comprehensive data on {w} to better understand changes in {topic}.",
+      "count": 1014,
+      "examples": [
+        {
+          "word": "abandonment",
+          "original": "Researchers gathered comprehensive data on abandonment to better understand changes in education."
+        },
+        {
+          "word": "abolition",
+          "original": "Researchers gathered comprehensive data on abolition to better understand changes in work."
+        },
+        {
+          "word": "abortion",
+          "original": "Researchers gathered comprehensive data on abortion to better understand changes in technology."
+        }
+      ]
+    },
+    {
+      "type": "EXAMPLE",
+      "pattern": "the steady development of {w} is crucial for sustainable economic prosperity.",
+      "count": 977,
+      "examples": [
+        {
+          "word": "abandonment",
+          "original": "The steady development of abandonment is crucial for sustainable economic prosperity."
+        },
+        {
+          "word": "abeyance",
+          "original": "The steady development of abeyance is crucial for sustainable economic prosperity."
+        },
+        {
+          "word": "abolition",
+          "original": "The steady development of abolition is crucial for sustainable economic prosperity."
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "{w} significantly",
+      "count": 839,
+      "examples": [
+        {
+          "word": "abolish",
+          "original": "abolish significantly"
+        },
+        {
+          "word": "abridge",
+          "original": "abridge significantly"
+        },
+        {
+          "word": "abrogate",
+          "original": "abrogate significantly"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "{w} effectively",
+      "count": 839,
+      "examples": [
+        {
+          "word": "abolish",
+          "original": "abolish effectively"
+        },
+        {
+          "word": "abridge",
+          "original": "abridge effectively"
+        },
+        {
+          "word": "abrogate",
+          "original": "abrogate effectively"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "develop {w}",
+      "count": 830,
+      "examples": [
+        {
+          "word": "interpersonal skills",
+          "original": "develop interpersonal skills"
+        },
+        {
+          "word": "abandonment",
+          "original": "develop abandonment (phát triển sự bỏ)"
+        },
+        {
+          "word": "abortion",
+          "original": "develop abortion (phát triển sự sẩy thai)"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "essential {w}",
+      "count": 829,
+      "examples": [
+        {
+          "word": "abandonment",
+          "original": "essential abandonment (yếu tố sự bỏ thiết yếu)"
+        },
+        {
+          "word": "abortion",
+          "original": "essential abortion (yếu tố sự sẩy thai thiết yếu)"
+        },
+        {
+          "word": "absorption",
+          "original": "essential absorption (yếu tố sự hút thiết yếu)"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "{w} management",
+      "count": 829,
+      "examples": [
+        {
+          "word": "abandonment",
+          "original": "abandonment management (quản lý sự bỏ)"
+        },
+        {
+          "word": "abortion",
+          "original": "abortion management (quản lý sự sẩy thai)"
+        },
+        {
+          "word": "absorption",
+          "original": "absorption management (quản lý sự hút)"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "promote {w}",
+      "count": 801,
+      "examples": [
+        {
+          "word": "abandonment",
+          "original": "promote abandonment"
+        },
+        {
+          "word": "abbreviation",
+          "original": "promote abbreviation"
+        },
+        {
+          "word": "abortion",
+          "original": "promote abortion"
+        }
+      ]
+    },
+    {
+      "type": "EXAMPLE",
+      "pattern": "experts recommend that governments {w} policies to address modern challenges.",
+      "count": 633,
+      "examples": [
+        {
+          "word": "absent",
+          "original": "Experts recommend that governments absent policies to address modern challenges."
+        },
+        {
+          "word": "abuse",
+          "original": "Experts recommend that governments abuse policies to address modern challenges."
+        },
+        {
+          "word": "account",
+          "original": "Experts recommend that governments account policies to address modern challenges."
+        }
+      ]
+    },
+    {
+      "type": "EXAMPLE",
+      "pattern": "scholars actively {w} theoretical models to evaluate real-world outcomes in {topic}.",
+      "count": 571,
+      "examples": [
+        {
+          "word": "accuse",
+          "original": "Scholars actively accuse theoretical models to evaluate real-world outcomes in modern science."
+        },
+        {
+          "word": "activate",
+          "original": "Scholars actively activate theoretical models to evaluate real-world outcomes in modern health."
+        },
+        {
+          "word": "adore",
+          "original": "Scholars actively adore theoretical models to evaluate real-world outcomes in modern society."
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "ability to {w}",
+      "count": 552,
+      "examples": [
+        {
+          "word": "adapt and thrive",
+          "original": "ability to adapt and thrive"
+        },
+        {
+          "word": "coexist",
+          "original": "ability to coexist"
+        },
+        {
+          "word": "abridge",
+          "original": "ability to abridge"
+        }
+      ]
+    },
+    {
+      "type": "EXAMPLE",
+      "pattern": "the international conference presented several {w} perspectives on long-term sustainable development.",
+      "count": 434,
+      "examples": [
+        {
+          "word": "abnormal",
+          "original": "The international conference presented several abnormal perspectives on long-term sustainable development."
+        },
+        {
+          "word": "abortive",
+          "original": "The international conference presented several abortive perspectives on long-term sustainable development."
+        },
+        {
+          "word": "absurd",
+          "original": "The international conference presented several absurd perspectives on long-term sustainable development."
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "{w} carefully",
+      "count": 430,
+      "examples": [
+        {
+          "word": "abridge",
+          "original": "abridge carefully (rút ngắn lại một cách cẩn thận)"
+        },
+        {
+          "word": "absorb",
+          "original": "absorb carefully (hút một cách cẩn thận)"
+        },
+        {
+          "word": "acquaint",
+          "original": "acquaint carefully (làm quen một cách cẩn thận)"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "plan to {w}",
+      "count": 430,
+      "examples": [
+        {
+          "word": "abridge",
+          "original": "plan to abridge (dự định rút ngắn lại)"
+        },
+        {
+          "word": "absorb",
+          "original": "plan to absorb (dự định hút)"
+        },
+        {
+          "word": "acquaint",
+          "original": "plan to acquaint (dự định làm quen)"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "continue to {w}",
+      "count": 430,
+      "examples": [
+        {
+          "word": "abridge",
+          "original": "continue to abridge (tiếp tục rút ngắn lại)"
+        },
+        {
+          "word": "absorb",
+          "original": "continue to absorb (tiếp tục hút)"
+        },
+        {
+          "word": "acquaint",
+          "original": "continue to acquaint (tiếp tục làm quen)"
+        }
+      ]
+    },
+    {
+      "type": "EXAMPLE",
+      "pattern": "the research revealed a {w} correlation between early education and long-term success.",
+      "count": 417,
+      "examples": [
+        {
+          "word": "abnormal",
+          "original": "The research revealed a abnormal correlation between early education and long-term success."
+        },
+        {
+          "word": "abortive",
+          "original": "The research revealed a abortive correlation between early education and long-term success."
+        },
+        {
+          "word": "abrupt",
+          "original": "The research revealed a abrupt correlation between early education and long-term success."
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "highly {w}",
+      "count": 350,
+      "examples": [
+        {
+          "word": "accurate",
+          "original": "highly accurate"
+        },
+        {
+          "word": "ambiguous",
+          "original": "highly ambiguous"
+        },
+        {
+          "word": "appropriate",
+          "original": "highly appropriate"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "{w} impact",
+      "count": 349,
+      "examples": [
+        {
+          "word": "enduring",
+          "original": "enduring impact"
+        },
+        {
+          "word": "asymmetrical",
+          "original": "asymmetrical impact"
+        },
+        {
+          "word": "abnormal",
+          "original": "abnormal impact"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "positive {w}",
+      "count": 292,
+      "examples": [
+        {
+          "word": "attitude",
+          "original": "positive attitude"
+        },
+        {
+          "word": "glow",
+          "original": "positive glow"
+        },
+        {
+          "word": "psychological trait 311",
+          "original": "positive psychological trait 311 (đặc điểm tích cực)"
+        }
+      ]
+    },
+    {
+      "type": "EXAMPLE",
+      "pattern": "counselors identified {w} during exploratory dialogue. psychological literature documents that {w} correlates positively with interpersonal adaptability.",
+      "count": 290,
+      "examples": [
+        {
+          "word": "psychological trait 311",
+          "original": "Counselors identified psychological trait 311 during exploratory dialogue. Psychological literature documents that psychological trait 311 correlates positively with interpersonal adaptability."
+        },
+        {
+          "word": "psychological trait 312",
+          "original": "Counselors identified psychological trait 312 during exploratory dialogue. Psychological literature documents that psychological trait 312 correlates positively with interpersonal adaptability."
+        },
+        {
+          "word": "psychological trait 313",
+          "original": "Counselors identified psychological trait 313 during exploratory dialogue. Psychological literature documents that psychological trait 313 correlates positively with interpersonal adaptability."
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "cognitive {w}",
+      "count": 290,
+      "examples": [
+        {
+          "word": "psychological trait 311",
+          "original": "cognitive psychological trait 311 (đặc tính nhận thức)"
+        },
+        {
+          "word": "psychological trait 312",
+          "original": "cognitive psychological trait 312 (đặc tính nhận thức)"
+        },
+        {
+          "word": "psychological trait 313",
+          "original": "cognitive psychological trait 313 (đặc tính nhận thức)"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "measure {w}",
+      "count": 290,
+      "examples": [
+        {
+          "word": "psychological trait 311",
+          "original": "measure psychological trait 311 (đo lường đặc điểm)"
+        },
+        {
+          "word": "psychological trait 312",
+          "original": "measure psychological trait 312 (đo lường đặc điểm)"
+        },
+        {
+          "word": "psychological trait 313",
+          "original": "measure psychological trait 313 (đo lường đặc điểm)"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "standard {w}",
+      "count": 281,
+      "examples": [
+        {
+          "word": "abbreviation",
+          "original": "standard abbreviation (chữ viết tắt chuẩn)"
+        },
+        {
+          "word": "digital protocol 21",
+          "original": "standard digital protocol 21 (giao thức chuẩn)"
+        },
+        {
+          "word": "digital protocol 22",
+          "original": "standard digital protocol 22 (giao thức chuẩn)"
+        }
+      ]
+    },
+    {
+      "type": "EXAMPLE",
+      "pattern": "engineers optimized the {w} for lower latency. international standards mandate strict compliance with the {w} across cloud servers.",
+      "count": 280,
+      "examples": [
+        {
+          "word": "digital protocol 21",
+          "original": "Engineers optimized the digital protocol 21 for lower latency. International standards mandate strict compliance with the digital protocol 21 across cloud servers."
+        },
+        {
+          "word": "digital protocol 22",
+          "original": "Engineers optimized the digital protocol 22 for lower latency. International standards mandate strict compliance with the digital protocol 22 across cloud servers."
+        },
+        {
+          "word": "digital protocol 23",
+          "original": "Engineers optimized the digital protocol 23 for lower latency. International standards mandate strict compliance with the digital protocol 23 across cloud servers."
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "secure {w}",
+      "count": 280,
+      "examples": [
+        {
+          "word": "digital protocol 21",
+          "original": "secure digital protocol 21 (giao thức an toàn)"
+        },
+        {
+          "word": "digital protocol 22",
+          "original": "secure digital protocol 22 (giao thức an toàn)"
+        },
+        {
+          "word": "digital protocol 23",
+          "original": "secure digital protocol 23 (giao thức an toàn)"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "new {w}",
+      "count": 280,
+      "examples": [
+        {
+          "word": "digital protocol 21",
+          "original": "new digital protocol 21 (giao thức mới)"
+        },
+        {
+          "word": "digital protocol 22",
+          "original": "new digital protocol 22 (giao thức mới)"
+        },
+        {
+          "word": "digital protocol 23",
+          "original": "new digital protocol 23 (giao thức mới)"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "sound {w}",
+      "count": 243,
+      "examples": [
+        {
+          "word": "probe",
+          "original": "sound probe"
+        },
+        {
+          "word": "reproduction",
+          "original": "sound reproduction"
+        },
+        {
+          "word": "chronically online",
+          "original": "sound chronically online (nghe có vẻ quá xa rời thực tế)"
+        }
+      ]
+    },
+    {
+      "type": "COLLOCATION",
+      "pattern": "{w} features",
+      "count": 241,
+      "examples": [
+        {
+          "word": "abnormal",
+          "original": "abnormal features (đặc điểm không bình thường)"
+        },
+        {
+          "word": "absurd",
+          "original": "absurd features (đặc điểm vô lý)"
+        },
+        {
+          "word": "accessory",
+          "original": "accessory features (đặc điểm đồ phụ tùng)"
+        }
+      ]
+    }
+  ],
+  "b2_matching": {
+    "byMatchId": 1334,
+    "byNormWord": 60,
+    "bySlug": 60,
+    "genuineModernCount": 1054,
+    "dummyPlaceholderCount": 280
+  },
+  "b4_independence": {
+    "totalMatched": 3710,
+    "exIdenticalRate": 99.94609164420484,
+    "collIdenticalRate": 99.83827493261455
+  },
+  "b5_reRunMetrics": {
+    "sourceA1": {
+      "exTotal": 3650,
+      "exA2Rejected": 3335,
+      "exPassed": 315,
+      "collTotal": 10485,
+      "collA2Rejected": 6506,
+      "collPassed": 3979
+    },
+    "sourceB": {
+      "exTotal": 3710,
+      "exA2Rejected": 3029,
+      "exPassed": 681,
+      "collTotal": 10053,
+      "collA2Rejected": 5356,
+      "collPassed": 4697
+    },
+    "curated": {
+      "exTotal": 332,
+      "exA2Rejected": 2,
+      "exPassed": 330,
+      "collTotal": 1225,
+      "collA2Rejected": 28,
+      "collPassed": 1197
+    },
+    "modern": {
+      "exTotal": 60,
+      "exA2Rejected": 0,
+      "exPassed": 60,
+      "collTotal": 180,
+      "collA2Rejected": 12,
+      "collPassed": 168
+    },
+    "unionExA2Count": 704,
+    "unionCollA2Count": 2233
+  },
+  "e_cefrDistribution": {
+    "A1": {
+      "total": 0,
+      "zeroEx": 0,
+      "oneEx": 0,
+      "twoOrMore": 0
+    },
+    "A2": {
+      "total": 0,
+      "zeroEx": 0,
+      "oneEx": 0,
+      "twoOrMore": 0
+    },
+    "B1": {
+      "total": 1536,
+      "zeroEx": 1228,
+      "oneEx": 256,
+      "twoOrMore": 52
+    },
+    "B2": {
+      "total": 2140,
+      "zeroEx": 1714,
+      "oneEx": 403,
+      "twoOrMore": 23
+    },
+    "C1": {
+      "total": 1159,
+      "zeroEx": 937,
+      "oneEx": 221,
+      "twoOrMore": 1
+    },
+    "C2": {
+      "total": 149,
+      "zeroEx": 127,
+      "oneEx": 22,
+      "twoOrMore": 0
+    },
+    "OTHER": {
+      "total": 0,
+      "zeroEx": 0,
+      "oneEx": 0,
+      "twoOrMore": 0
+    }
+  },
+  "e_curriculumDayStats": {
+    "total": 95,
+    "zeroEx": 65,
+    "oneEx": 30,
+    "twoOrMore": 0
+  },
+  "b3_sample20Curated": [
+    {
+      "word": "despite",
+      "pos": "adv",
+      "meaning": "mặc dù, bất chấp những trở ngại hoặc điều kiện bất lợi (giới từ: despite + Noun/V-ing)",
+      "collocations": [
+        "despite stringent regulations",
+        "despite mounting obstacles",
+        "despite initial scepticism",
+        "despite budgetary constraints"
+      ],
+      "exampleEn": "Solar energy adoption expanded rapidly across rural provinces despite initial infrastructure constraints.",
+      "exampleVi": "Việc ứng dụng năng lượng mặt trời đã mở rộng nhanh chóng khắp các tỉnh nông thôn bất chấp những hạn chế hạ tầng ban đầu."
+    },
+    {
+      "word": "convalesce",
+      "pos": "verb",
+      "meaning": "nghỉ dưỡng phục hồi sức khỏe dần dần sau phẫu thuật hoặc cơn bệnh nặng",
+      "collocations": [
+        "convalesce at home",
+        "time to convalesce after surgery",
+        "convalescing patient",
+        "slowly convalesce"
+      ],
+      "exampleEn": "Telemedicine monitoring enables post-operative patients to convalesce comfortably at home rather than in hospital wards.",
+      "exampleVi": "Hệ thống theo dõi y tế từ xa cho phép bệnh nhân sau phẫu thuật nghỉ dưỡng hồi phục thoải mái tại nhà thay vì nằm viện."
+    },
+    {
+      "word": "expend",
+      "pos": "verb",
+      "ipa": "/ɪkˈspend/",
+      "meaning": "tiêu tốn, bỏ ra, dồn hết (năng lượng, nguồn lực, thời gian hoặc tiền bạc)",
+      "collocations": [
+        "expend considerable effort (bỏ ra nỗ lực đáng kể)",
+        "expend vast financial resources (tiêu tốn nguồn lực tài chính lớn)",
+        "expend energy on trivialities (tiêu hao năng lượng vào chuyện vụn vặt)"
+      ],
+      "exampleEn": "Conservationists must expend considerable effort and funding to restore degraded mangrove ecosystems along the delta.",
+      "exampleVi": "Các nhà bảo tồn phải bỏ ra nỗ lực và kinh phí đáng kể để khôi phục các hệ sinh thái rừng ngập mặn bị suy thoái dọc theo đồng bằng châu thổ."
+    },
+    {
+      "word": "irrevocable",
+      "pos": "adj",
+      "meaning": "không thể đảo ngược, không thể hủy bỏ hay thu hồi lại được",
+      "collocations": [
+        "irrevocable environmental damage",
+        "an irrevocable legal commitment",
+        "irrevocable step",
+        "irrevocable letter of credit"
+      ],
+      "exampleEn": "Clearing primary tropical rainforests inflicts irrevocable damage on endemic plant and animal biodiversity.",
+      "exampleVi": "Việc chặt phá rừng mưa nhiệt đới nguyên sinh gây ra thiệt hại không thể đảo ngược đối với đa dạng sinh học động thực vật đặc hữu."
+    },
+    {
+      "word": "conceited",
+      "pos": "adj",
+      "meaning": "tự phụ, kiêu ngạo, tự đánh giá bản thân quá cao",
+      "collocations": [
+        "vain and conceited",
+        "conceited attitude",
+        "arrogantly conceited",
+        "sound overly conceited"
+      ],
+      "exampleEn": "Job applicants should highlight their professional achievements confidently without sounding boastful or conceited.",
+      "exampleVi": "Các ứng viên xin việc nên làm nổi bật thành tích chuyên môn một cách tự tin mà không tỏ ra khoe khoang hay tự phụ."
+    },
+    {
+      "word": "defray",
+      "pos": "verb",
+      "meaning": "trang trải, cấp tiền chi trả cho một khoản chi phí hoạt động",
+      "collocations": [
+        "defray the costs of",
+        "defray travel expenses",
+        "subsidies to help defray",
+        "partially defray"
+      ],
+      "exampleEn": "Research fellowships provide modest stipends to help doctoral candidates defray the cost of fieldwork and laboratory materials.",
+      "exampleVi": "Các học bổng nghiên cứu cung cấp khoản trợ cấp vừa phải nhằm giúp nghiên cứu sinh tiến sĩ trang trải chi phí điền dã và vật tư phòng thí nghiệm."
+    },
+    {
+      "word": "amalgamate",
+      "pos": "verb",
+      "meaning": "sáp nhập, hợp nhất nhiều tổ chức hoặc đơn vị nhỏ thành một thể thống nhất",
+      "collocations": [
+        "amalgamate regional branches",
+        "amalgamate into a single entity",
+        "amalgamate two departments",
+        "formally amalgamate"
+      ],
+      "exampleEn": "Three regional hospitals decided to amalgamate their specialist oncology units to reduce administrative overhead.",
+      "exampleVi": "Ba bệnh viện khu vực đã quyết định hợp nhất các khoa ung bướu chuyên sâu nhằm giảm chi phí quản lý hành chính."
+    },
+    {
+      "word": "moor",
+      "pos": "noun",
+      "ipa": "/mɔːr/",
+      "meaning": "vùng đồng hoang cao nguyên phủ đầy cây thạch nam; (động từ) neo đậu tàu thuyền",
+      "collocations": [
+        "windswept highland moor (vùng đồng hoang cao nguyên lộng gió)",
+        "peat moor conservation (bảo tồn đồng hoang than bùn)",
+        "moor a fishing boat (neo đậu thuyền đánh cá)"
+      ],
+      "exampleEn": "Restoring waterlogged peat on highland moors helps capture atmospheric carbon and slows down downstream flooding.",
+      "exampleVi": "Việc khôi phục các vùng than bùn ngập nước trên đồng hoang cao nguyên giúp hấp thụ carbon khí quyển và làm chậm dòng lũ ở hạ lưu."
+    },
+    {
+      "word": "consecrate",
+      "pos": "verb",
+      "meaning": "hiến dâng trọn vẹn cuộc đời hoặc nguồn lực cho một sứ mệnh cao cả",
+      "collocations": [
+        "consecrate one's life to science",
+        "consecrate resources to",
+        "consecrated ground",
+        "solemnly consecrate"
+      ],
+      "exampleEn": "Marie Curie consecrated her entire scientific career to investigating radioactive elements and their medical applications.",
+      "exampleVi": "Marie Curie đã hiến dâng toàn bộ sự nghiệp khoa học của mình cho việc nghiên cứu các nguyên tố phóng xạ và ứng dụng y học của chúng."
+    },
+    {
+      "word": "filth",
+      "pos": "noun",
+      "meaning": "rác rưởi bẩn thỉu, tình trạng ô uế mất vệ sinh nghiêm trọng",
+      "collocations": [
+        "accumulate mounds of filth",
+        "live in squalor and filth",
+        "clear away industrial filth",
+        "stagnant filth"
+      ],
+      "exampleEn": "Nineteenth-century sanitary reformers campaigned tirelessly to clear uncollected filth from overcrowded tenements.",
+      "exampleVi": "Những nhà cải cách vệ sinh thế kỷ mười chín đã vận động không mệt mỏi để dọn sạch rác rưởi ứ đọng khỏi các khu nhà trọ quá tải."
+    },
+    {
+      "word": "prudence",
+      "pos": "noun",
+      "meaning": "sự thận trọng khôn ngoan, sự nhìn xa trông rộng trong quản lý tài chính và chính sách",
+      "collocations": [
+        "exercise fiscal prudence",
+        "financial prudence",
+        "dictate caution and prudence",
+        "macroeconomic prudence"
+      ],
+      "exampleEn": "Sound fiscal prudence requires governments to build budgetary surpluses during economic booms to cushion future recessions.",
+      "exampleVi": "Sự thận trọng tài khóa đúng đắn đòi hỏi các chính phủ phải tích lũy thặng dư ngân sách trong giai đoạn kinh tế bùng nổ để làm đệm đỡ cho các đợt suy thoái tương lai."
+    },
+    {
+      "word": "retort",
+      "pos": "verb",
+      "meaning": "đáp trả sắc bén, phản bác lại ngay lập tức một lời chỉ trích (verb / noun)",
+      "collocations": [
+        "sharply retort",
+        "witty retort",
+        "retort to an accusation",
+        "deliver a pointed retort"
+      ],
+      "exampleEn": "When accused of fiscal recklessness, the finance minister retorted that infrastructure investment yields long-term tax returns.",
+      "exampleVi": "Khi bị cáo buộc là liều lĩnh về tài khóa, bộ trưởng tài chính đã đáp trả sắc bén rằng đầu tư hạ tầng mang lại nguồn thu thuế dài hạn."
+    },
+    {
+      "word": "incur",
+      "pos": "verb",
+      "ipa": "/ɪnˈkɜːr/",
+      "meaning": "gánh chịu, mắc phải (chi phí, khoản nợ, khoản phạt hoặc tổn thất)",
+      "collocations": [
+        "incur substantial debts (gánh các khoản nợ lớn)",
+        "incur heavy financial penalties (chịu mức phạt tài chính nặng)",
+        "incur additional operational costs (phát sinh thêm chi phí vận hành)"
+      ],
+      "exampleEn": "Manufacturers that fail to meet emission standards will incur heavy financial penalties under the revised clean air act.",
+      "exampleVi": "Các nhà sản xuất không đáp ứng tiêu chuẩn khí thải sẽ phải chịu mức phạt tài chính nặng theo đạo luật không khí sạch sửa đổi."
+    },
+    {
+      "word": "aptitude",
+      "pos": "noun",
+      "ipa": "/ˈæp.tɪ.tjuːd/",
+      "meaning": "năng khiếu bẩm sinh, tố chất, khả năng tiếp thu nhanh",
+      "collocations": [
+        "natural aptitude for languages (năng khiếu ngôn ngữ bẩm sinh)",
+        "scholastic aptitude test (bài kiểm tra năng lực học thuật)",
+        "demonstrate an exceptional aptitude (thể hiện tố chất xuất sắc)"
+      ],
+      "exampleEn": "From an early age, my younger sister demonstrated an exceptional aptitude for mechanical engineering and mathematics.",
+      "exampleVi": "Ngay từ khi còn nhỏ, em gái tôi đã bộc lộ năng khiếu xuất sắc về kỹ thuật cơ khí và toán học."
+    },
+    {
+      "word": "ownership",
+      "pos": "noun",
+      "meaning": "quyền sở hữu tài sản, bất động sản, trí tuệ hoặc cổ phần nói chung",
+      "collocations": [
+        "home ownership rates",
+        "state ownership of utilities",
+        "intellectual property ownership",
+        "transfer of ownership"
+      ],
+      "exampleEn": "Soaring metropolitan property prices have pushed home ownership out of reach for many young professionals.",
+      "exampleVi": "Giá bất động sản đô thị tăng vọt đã đẩy quyền sở hữu nhà ở vượt khỏi tầm với của nhiều người trẻ đi làm."
+    },
+    {
+      "word": "conquest",
+      "pos": "noun",
+      "meaning": "sự chinh phục, sự chế ngự thành công thiên nhiên hoặc bệnh tật",
+      "collocations": [
+        "military conquest",
+        "the conquest of space",
+        "conquest of infectious diseases",
+        "norman conquest"
+      ],
+      "exampleEn": "The development of penicillin marked a historic milestone in humanity's conquest of bacterial infections.",
+      "exampleVi": "Sự ra đời của kháng sinh penicillin đã đánh dấu một cột mốc lịch sử trong công cuộc chế ngự các bệnh nhiễm khuẩn của nhân loại."
+    },
+    {
+      "word": "affectionate",
+      "pos": "adj",
+      "ipa": "/əˈfek.ʃən.ət/",
+      "meaning": "trìu mến, giàu tình cảm, âu yếm, thương yêu",
+      "collocations": [
+        "affectionate gesture (cử chỉ trìu mến)",
+        "warm and affectionate relationship (mối quan hệ ấm áp và giàu tình cảm)",
+        "affectionate nickname (biệt danh thân thương)"
+      ],
+      "exampleEn": "Children who grow up in a warm and affectionate family environment generally develop stronger emotional security.",
+      "exampleVi": "Những đứa trẻ lớn lên trong môi trường gia đình ấm áp và giàu tình cảm thường phát triển sự an toàn cảm xúc vững vàng hơn."
+    },
+    {
+      "word": "postulate",
+      "pos": "verb",
+      "meaning": "đặt giả thuyết, đưa ra tiên đề làm cơ sở lập luận khoa học",
+      "collocations": [
+        "postulate the existence of dark matter",
+        "theoretical postulate",
+        "originally postulated by",
+        "postulate a causal link"
+      ],
+      "exampleEn": "Astrophysicists postulated the existence of invisible dark matter to explain the rotational speed of spiral galaxies.",
+      "exampleVi": "Các nhà vật lý thiên văn đã đặt giả thuyết về sự tồn tại của vật chất tối vô hình để giải thích tốc độ quay của các thiên hà xoắn ốc."
+    },
+    {
+      "word": "brim",
+      "pos": "noun",
+      "meaning": "miệng cốc, vành mũ; tràn ngập đến tận miệng (brim with)",
+      "collocations": [
+        "filled to the brim",
+        "brim with confidence",
+        "wide-brimmed hat",
+        "tears welled to the brim"
+      ],
+      "exampleEn": "Following the summer monsoon rains, the municipal reservoir was filled to the brim for the first time in a decade.",
+      "exampleVi": "Sau những cơn mưa gió mùa mùa hè, hồ chứa nước của thành phố đã đầy tràn đến tận miệng lần đầu tiên sau một thập kỷ."
+    },
+    {
+      "word": "compendium",
+      "pos": "noun",
+      "ipa": "/kəmˈpen.di.əm/",
+      "meaning": "tuyển tập tổng hợp, bộ sách tóm lược đầy đủ tri thức về một chuyên ngành",
+      "collocations": [
+        "comprehensive compendium of law (bộ tuyển tập toàn diện về luật học)",
+        "authoritative statistical compendium (tập san thống kê có thẩm quyền)",
+        "publish an illustrated compendium (xuất bản bộ cẩm nang tổng hợp có minh họa)"
+      ],
+      "exampleEn": "The national botanical institute published a three-volume compendium documenting every medicinal plant native to the highlands.",
+      "exampleVi": "Viện thực vật học quốc gia đã xuất bản một bộ tuyển tập gồm ba tập ghi chép đầy đủ mọi loài cây thuốc bản địa vùng cao nguyên."
+    }
+  ],
+  "e_samples30PerSource": {
+    "sourceA": [
+      {
+        "id": "advent",
+        "word": "advent",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The advent of generative AI has reshaped traditional content industries.",
+        "newVal": {
+          "en": "The advent of telecommunications revolutionized international commerce.",
+          "vi": "Sự ra đời của viễn thông đã cách mạng hóa nền thương mại quốc tế."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "absorbed-in",
+        "word": "absorbed in",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "He was so absorbed in his complex calculations that he did not hear the doorbell ring.",
+        "newVal": {
+          "en": "He was so absorbed in his complex calculations that he did not hear the doorbell ring.",
+          "vi": "Anh ấy say sưa đắm chìm vào những phép tính phức tạp đến nỗi không nghe thấy chuông cửa reo."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "assistance",
+        "word": "assistance",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Underprivileged undergraduates receive governmental financial assistance to cover living stipends.",
+        "newVal": {
+          "en": "Underprivileged undergraduates receive governmental financial assistance to cover living stipends.",
+          "vi": "Sinh viên có hoàn cảnh khó khăn nhận được hỗ trợ tài chính của chính phủ để trang trải sinh hoạt phí."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "balanced",
+        "word": "balanced",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Responsible journalists deliver a balanced perspective representing diverse stakeholder views.",
+        "newVal": {
+          "en": "Responsible journalists deliver a balanced perspective representing diverse stakeholder views.",
+          "vi": "Các nhà báo có trách nhiệm đưa ra một góc nhìn cân bằng đại diện cho các quan điểm đa dạng của các bên liên quan."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "assistant",
+        "word": "assistant",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Graduate teaching assistants facilitate tutorial discussions and evaluate coursework assignments.",
+        "newVal": {
+          "en": "Graduate teaching assistants facilitate tutorial discussions and evaluate coursework assignments.",
+          "vi": "Trợ giảng cao học điều phối các buổi thảo luận nhóm và chấm bài tập khóa học."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "censorship",
+        "word": "censorship",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Strict government censorship stifles creative artistic expression and scientific transparency.",
+        "newVal": {
+          "en": "Strict government censorship stifles creative artistic expression and scientific transparency.",
+          "vi": "Sự kiểm duyệt nghiêm ngặt của chính phủ bóp nghẹt sự biểu đạt nghệ thuật sáng tạo và tính minh bạch khoa học."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "assist",
+        "word": "assist",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Modern software tools assist translators in processing technical documents rapidly.",
+        "newVal": {
+          "en": "Robotic exoskeletons assist physically impaired individuals in regaining mobility.",
+          "vi": "Bộ khung xương trợ lực robot hỗ trợ những người suy giảm vận động lấy lại khả năng di chuyển."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "cardiovascular",
+        "word": "cardiovascular",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Sedentary desk work directly correlates with elevated risks of chronic cardiovascular ailments.",
+        "newVal": {
+          "en": "Sedentary desk work directly correlates with elevated risks of chronic cardiovascular ailments.",
+          "vi": "Làm việc văn phòng ít vận động tương quan trực tiếp với nguy cơ mắc các bệnh tim mạch mãn tính gia tăng."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "tactile-experience",
+        "word": "tactile experience",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Many readers still prefer printed books because they offer a unique tactile experience.",
+        "newVal": {
+          "en": "Many readers still prefer printed books because they offer a unique tactile experience.",
+          "vi": "Nhiều độc giả vẫn chuộng sách in vì chúng mang lại trải nghiệm xúc giác độc đáo khi lật từng trang sách."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "benefactor",
+        "word": "benefactor",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "An anonymous benefactor endowed twenty million dollars to finance cancer immunology labs.",
+        "newVal": {
+          "en": "An anonymous benefactor endowed twenty million dollars to finance cancer immunology labs.",
+          "vi": "Một nhà hảo tâm giấu tên đã tài trợ 20 triệu đô la để cấp kinh phí cho các phòng thí nghiệm miễn dịch ung thư."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "challenge",
+        "word": "challenge",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Mitigating irreversible global warming presents the most formidable challenge of our era.",
+        "newVal": {
+          "en": "Mitigating irreversible global warming presents the most formidable challenge of our era.",
+          "vi": "Giảm nhẹ sự ấm lên toàn cầu không thể đảo ngược là thách thức khó khăn nhất của thời đại chúng ta."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "accelerate",
+        "word": "accelerate",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "New investments in digital infrastructure are the key to accelerating economic growth.",
+        "newVal": {
+          "en": "New investments in digital infrastructure are the key to accelerating economic growth.",
+          "vi": "Các khoản đầu tư mới vào cơ sở hạ tầng kỹ thuật số là chìa khóa để đẩy nhanh tăng trưởng kinh tế."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "adolescence",
+        "word": "adolescence",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Social relationships become increasingly influential throughout adolescence.",
+        "newVal": {
+          "en": "Adolescence is characterized by accelerated cognitive and hormonal transformations.",
+          "vi": "Tuổi vị thành niên được đặc trưng bởi những chuyển đổi nhận thức và hormone nhanh chóng."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "academician",
+        "word": "academician",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The seminar brought together distinguished academicians from across the globe.",
+        "newVal": {
+          "en": "The summit brought together distinguished academicians from across the globe.",
+          "vi": "Hội nghị thượng đỉnh đã quy tụ các học giả danh tiếng từ khắp nơi trên thế giới."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "resigned",
+        "word": "resigned",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Seeing that nothing could be done, she gave a resigned sigh and accepted the outcome.",
+        "newVal": {
+          "en": "Seeing that nothing could be done, she gave a resigned sigh and accepted the outcome.",
+          "vi": "Nhận thấy chẳng thể làm được gì hơn, cô ấy thở dài cam chịu và chấp nhận kết quả."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "circulate",
+        "word": "circulate",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "False misinformation circulates far more rapidly on social networks than factual journalistic rebuttals.",
+        "newVal": {
+          "en": "False misinformation circulates far more rapidly on social networks than factual journalistic rebuttals.",
+          "vi": "Thông tin sai lệch lan truyền nhanh hơn nhiều trên các mạng xã hội so với các bài báo bác bỏ thực tế."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "analogous",
+        "word": "analogous",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The biological function of chloroplasts is analogous to miniature solar batteries.",
+        "newVal": {
+          "en": "The biological function of chloroplasts is analogous to miniature solar batteries.",
+          "vi": "Chức năng sinh học của lục lạp tương tự như các cục pin mặt trời thu nhỏ."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "coincide",
+        "word": "coincide",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The launch of the clean energy project coincided with the global climate summit.",
+        "newVal": {
+          "en": "The launch of the clean energy project coincided with the global climate summit.",
+          "vi": "Việc khởi động dự án năng lượng sạch đã trùng hợp với hội nghị thượng đỉnh khí hậu toàn cầu."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "cease",
+        "word": "cease",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Obsolete fossil fuel power stations will cease operations by the close of the decade.",
+        "newVal": {
+          "en": "Obsolete fossil fuel power stations will cease operations by the close of the decade.",
+          "vi": "Các nhà máy điện nhiên liệu hóa thạch lỗi thời sẽ ngừng hoạt động vào cuối thập kỷ này."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "assimilate",
+        "word": "assimilate",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Immigrant families frequently navigate the delicate balance of assimilating while preserving heritage.",
+        "newVal": {
+          "en": "Immigrant families frequently navigate the delicate balance of assimilating while preserving heritage.",
+          "vi": "Các gia đình nhập cư thường phải lèo lái giữa sự cân bằng mong manh của việc hòa nhập và gìn giữ bản sắc."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "assemble",
+        "word": "assemble",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The director assembled a panel of world-renowned specialists to review the findings.",
+        "newVal": {
+          "en": "The agency assembled an interdisciplinary team of epidemiologists and virologists.",
+          "vi": "Cơ quan này đã tập hợp một đội ngũ liên ngành gồm các nhà dịch tễ học và chuyên gia virus."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "campaign",
+        "word": "campaign",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The ministry launched a nationwide vaccination campaign to stem measles transmissions.",
+        "newVal": {
+          "en": "The ministry launched a nationwide vaccination campaign to stem measles transmissions.",
+          "vi": "Bộ y tế đã phát động một chiến dịch tiêm chủng trên toàn quốc để ngăn chặn sự lây truyền bệnh sởi."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "accumulation",
+        "word": "accumulation",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The accumulation of plastic waste poses a grave threat to marine life.",
+        "newVal": {
+          "en": "The continuous accumulation of non-biodegradable plastics threatens marine fauna.",
+          "vi": "Sự tích tụ liên tục của đồ nhựa không phân hủy đe dọa động vật biển."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "precipitate",
+        "word": "precipitate",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The abrupt collapse of the major investment bank precipitated the entire market into chaos.",
+        "newVal": {
+          "en": "The abrupt collapse of the major investment bank precipitated the entire market into chaos.",
+          "vi": "Sự sụp đổ đột ngột của ngân hàng đầu tư lớn đã đẩy toàn bộ thị trường vào cảnh hỗn loạn."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "appraise",
+        "word": "appraise",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Experts appraised the rare painting before it was placed at auction.",
+        "newVal": {
+          "en": "Before allocating seed capital, angel investors rigorously appraise startup viability.",
+          "vi": "Trước khi rót vốn hạt giống, các nhà đầu tư thiên thần thẩm định nghiêm ngặt tính khả thi của công ty khởi nghiệp."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "adhere",
+        "word": "adhere",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Staff members must adhere strictly to established confidentiality policies.",
+        "newVal": {
+          "en": "Laboratory personnel must adhere strictly to established biohazard protocols.",
+          "vi": "Nhân viên phòng thí nghiệm phải tuân thủ nghiêm ngặt các quy trình xử lý chất thải sinh học nguy hại đã ban hành."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "resilience",
+        "word": "resilience",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Children who overcome early adversity frequently develop remarkable mental resilience.",
+        "newVal": {
+          "en": "Children who overcome early adversity frequently develop remarkable mental resilience.",
+          "vi": "Những đứa trẻ vượt qua nghịch cảnh từ sớm thường rèn luyện được sức bền tinh thần đáng kinh ngạc."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "automation",
+        "word": "automation",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Economists debate whether workplace automation will displace workers or stimulate new tech occupations.",
+        "newVal": {
+          "en": "Economists debate whether workplace automation will displace workers or stimulate new tech occupations.",
+          "vi": "Các nhà kinh tế tranh luận liệu tự động hóa nơi làm việc sẽ thay thế người lao động hay kích thích các ngành nghề công nghệ mới."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "detrimental",
+        "word": "detrimental",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Working excessive overtime regularly occurs to the detriment of employees’ health.",
+        "newVal": {
+          "en": "Working excessive overtime regularly occurs to the detriment of employees’ health.",
+          "vi": "Làm thêm giờ quá mức thường xuyên xảy ra và gây thiệt hại trực tiếp cho sức khỏe nhân viên."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      },
+      {
+        "id": "authorize",
+        "word": "authorize",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Congress voted to authorize emergency capital subsidies for flood-stricken farming districts.",
+        "newVal": {
+          "en": "Congress voted to authorize emergency capital subsidies for flood-stricken farming districts.",
+          "vi": "Quốc hội đã bỏ phiếu cấp phép các khoản trợ cấp vốn khẩn cấp cho các huyện nông nghiệp chịu ảnh hưởng bởi lũ lụt."
+        },
+        "source": "backups/pre_sanitization_backup_2026-11-08T15-28-59-174Z.json",
+        "validatorReason": "Tokens >= 6, viết hoa đầu, chấm cuối, chứa headword, không trùng lặp A2, nguyên bản trước sanitize"
+      }
+    ],
+    "sourceB": [
+      {
+        "id": "campaign",
+        "word": "campaign",
+        "field": "example_vi (lookup)",
+        "oldVal": "Bộ y tế đã phát động một chiến dịch tiêm chủng trên toàn quốc để ngăn chặn sự lây truyền bệnh sởi.",
+        "newVal": {
+          "en": "The ministry launched a nationwide vaccination campaign to stem measles transmissions.",
+          "vi": "Bộ y tế đã phát động một chiến dịch tiêm chủng trên toàn quốc để ngăn chặn sự lây truyền bệnh sởi."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "plague",
+        "word": "plague",
+        "field": "example_vi (lookup)",
+        "oldVal": "thằng bé này thật là tai hại!.",
+        "newVal": {
+          "en": "What a plague this child is!",
+          "vi": "thằng bé này thật là tai hại!."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "commentary",
+        "word": "commentary",
+        "field": "example_vi (lookup)",
+        "oldVal": "Bộ phim tài liệu đưa ra bình luận xã hội sâu sắc về những hậu quả của việc chỉnh trang đô thị.",
+        "newVal": {
+          "en": "The documentary provides profound social commentary on the consequences of gentrification.",
+          "vi": "Bộ phim tài liệu đưa ra bình luận xã hội sâu sắc về những hậu quả của việc chỉnh trang đô thị."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "involve",
+        "word": "involve",
+        "field": "example_vi (lookup)",
+        "oldVal": "anh ấy để hết tâm trí tìm cách giải quyết vấn đề.",
+        "newVal": {
+          "en": "He was involved in working out a solution to the problem.",
+          "vi": "anh ấy để hết tâm trí tìm cách giải quyết vấn đề."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "modern_lex_0021",
+        "word": "main character energy",
+        "field": "example_vi (lookup)",
+        "oldVal": "Cô ấy bước vào buổi phỏng vấn xin việc với phong thái tự tin làm chủ đầy cuốn hút. Các nhà tâm lý học lưu ý rằng việc nuôi dưỡng sự tự tin làm chủ lành mạnh sẽ thúc đẩy tính tự lập và khả năng kiên cường.",
+        "newVal": {
+          "en": "She walked into the job interview radiating effortless main character energy. Psychologists note that cultivating healthy main character energy fosters autonomy and resilience.",
+          "vi": "Cô ấy bước vào buổi phỏng vấn xin việc với phong thái tự tin làm chủ đầy cuốn hút. Các nhà tâm lý học lưu ý rằng việc nuôi dưỡng sự tự tin làm chủ lành mạnh sẽ thúc đẩy tính tự lập và khả năng kiên cường."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "modern_lex_0020",
+        "word": "curate",
+        "field": "example_vi (lookup)",
+        "oldVal": "Cô ấy đã dành nhiều giờ học cách chọn lọc và sắp đặt một hồ sơ nhiếp ảnh cá nhân có tính gắn kết thẩm mỹ. Các chuyên gia biên tập bảo tàng kỹ thuật số hiện đại khéo léo kết hợp hiện vật vật lý với các sắp đặt ảo mang tính tương tác.",
+        "newVal": {
+          "en": "She spent hours learning to curate an aesthetically cohesive personal photography portfolio. Modern digital museum curators skillfully blend physical artifacts with interactive virtual installations.",
+          "vi": "Cô ấy đã dành nhiều giờ học cách chọn lọc và sắp đặt một hồ sơ nhiếp ảnh cá nhân có tính gắn kết thẩm mỹ. Các chuyên gia biên tập bảo tàng kỹ thuật số hiện đại khéo léo kết hợp hiện vật vật lý với các sắp đặt ảo mang tính tương tác."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "affect",
+        "word": "affect",
+        "field": "example_vi (lookup)",
+        "oldVal": "thời tiết thay đổi luôn làm ảnh hưởng đến sức khoẻ của anh ấy.",
+        "newVal": {
+          "en": "The frequent changes of weather affect his health.",
+          "vi": "thời tiết thay đổi luôn làm ảnh hưởng đến sức khoẻ của anh ấy."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "rack",
+        "word": "rack",
+        "field": "example_vi (lookup)",
+        "oldVal": "cơn ho dường như làm rung chuyển cả người anh ta.",
+        "newVal": {
+          "en": "The cough seemed to rack his whole body.",
+          "vi": "cơn ho dường như làm rung chuyển cả người anh ta."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "cautious",
+        "word": "cautious",
+        "field": "example_vi (lookup)",
+        "oldVal": "Các ngân hàng trung ương áp dụng một lập trường tiền tệ thận trọng để tránh gây ra bong bóng tài sản.",
+        "newVal": {
+          "en": "Central bankers adopt a cautious monetary stance to avert provoking asset bubbles.",
+          "vi": "Các ngân hàng trung ương áp dụng một lập trường tiền tệ thận trọng để tránh gây ra bong bóng tài sản."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "annual",
+        "word": "annual",
+        "field": "example_vi (lookup)",
+        "oldVal": "Viện hàn lâm xuất bản một bản tổng quan thường niên về y văn khoa học.",
+        "newVal": {
+          "en": "The academy publishes an annual review of scientific literature.",
+          "vi": "Viện hàn lâm xuất bản một bản tổng quan thường niên về y văn khoa học."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "crook",
+        "word": "crook",
+        "field": "example_vi (lookup)",
+        "oldVal": "mũi nó trông rõ là mũi khoằm.",
+        "newVal": {
+          "en": "There is a decided crook in his nose.",
+          "vi": "mũi nó trông rõ là mũi khoằm."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "breath",
+        "word": "breath",
+        "field": "example_vi (lookup)",
+        "oldVal": "một hơi, một mạch.",
+        "newVal": {
+          "en": "All in a breath; all in the same breath.",
+          "vi": "một hơi, một mạch."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "modern_lex_0045",
+        "word": "zeitgeist",
+        "field": "example_vi (lookup)",
+        "oldVal": "Cuốn tiểu thuyết phản địa đàng được đánh giá cao đã nắm bắt hoàn hảo tinh thần thời đại đầy âu lo của kỷ nguyên hậu số hóa. Các nhà sử học nghệ thuật khẳng định rằng những trào lưu thị giác mang tính cách mạng vốn dĩ xuất hiện như sự phản chiếu trực giác về tinh thần thời đại của chúng.",
+        "newVal": {
+          "en": "The acclaimed dystopian novel perfectly captured the anxious zeitgeist of the post-digital age. Art historians assert that revolutionary visual movements inherently emerge as visceral reflections of their contemporary zeitgeist.",
+          "vi": "Cuốn tiểu thuyết phản địa đàng được đánh giá cao đã nắm bắt hoàn hảo tinh thần thời đại đầy âu lo của kỷ nguyên hậu số hóa. Các nhà sử học nghệ thuật khẳng định rằng những trào lưu thị giác mang tính cách mạng vốn dĩ xuất hiện như sự phản chiếu trực giác về tinh thần thời đại của chúng."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "solitude-vs-loneliness",
+        "word": "solitude vs loneliness",
+        "field": "example_vi (lookup)",
+        "oldVal": "Anh ấy trân trọng những khoảnh khắc tĩnh lặng an nhiên trên núi để viết cuốn tiểu thuyết mới của mình.",
+        "newVal": {
+          "en": "He cherished moments of quiet solitude in the mountains to write his new novel.",
+          "vi": "Anh ấy trân trọng những khoảnh khắc tĩnh lặng an nhiên trên núi để viết cuốn tiểu thuyết mới của mình."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "blank",
+        "word": "blank",
+        "field": "example_vi (lookup)",
+        "oldVal": "về vấn đề đó anh ta không nhớ được tí gì.",
+        "newVal": {
+          "en": "His money is completely blank on the subject.",
+          "vi": "về vấn đề đó anh ta không nhớ được tí gì."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "incompatible",
+        "word": "incompatible",
+        "field": "example_vi (lookup)",
+        "oldVal": "rượu chè quá độ là tối kỵ đối với sức khoẻ.",
+        "newVal": {
+          "en": "Excessive drinking is incompatible with health.",
+          "vi": "rượu chè quá độ là tối kỵ đối với sức khoẻ."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "devour",
+        "word": "devour",
+        "field": "example_vi (lookup)",
+        "oldVal": "lửa thiêu huỷ nhiều vùng rừng rộng.",
+        "newVal": {
+          "en": "The fire devoured large areas of forest.",
+          "vi": "lửa thiêu huỷ nhiều vùng rừng rộng."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "despair",
+        "word": "despair",
+        "field": "example_vi (lookup)",
+        "oldVal": "Các chuyên viên tâm lý cộng đồng đã hỗ trợ sức khỏe tinh thần tận tâm để giúp các gia đình mất nhà cửa vượt qua nỗi tuyệt vọng.",
+        "newVal": {
+          "en": "Community counselors provided compassionate mental health support to help displaced families overcome deep despair.",
+          "vi": "Các chuyên viên tâm lý cộng đồng đã hỗ trợ sức khỏe tinh thần tận tâm để giúp các gia đình mất nhà cửa vượt qua nỗi tuyệt vọng."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "possession",
+        "word": "possession",
+        "field": "example_vi (lookup)",
+        "oldVal": "Cây đàn guitar cổ được ông nội truyền lại là món đồ trân quý nhất của anh ấy.",
+        "newVal": {
+          "en": "That vintage guitar handed down from his grandfather is his most prized possession.",
+          "vi": "Cây đàn guitar cổ được ông nội truyền lại là món đồ trân quý nhất của anh ấy."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "denote",
+        "word": "denote",
+        "field": "example_vi (lookup)",
+        "oldVal": "từ \"trắng\" bao hàm tất cả những vật trắng như tuyết, giấy, bọt...",
+        "newVal": {
+          "en": "The word \"white\" denotes all white things as snow, papaer, foam...",
+          "vi": "từ \"trắng\" bao hàm tất cả những vật trắng như tuyết, giấy, bọt..."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "commencement",
+        "word": "commencement",
+        "field": "example_vi (lookup)",
+        "oldVal": "Vị hiệu trưởng đã có một bài phát biểu tốt nghiệp đầy cảm hứng trước toàn thể tân cử nhân.",
+        "newVal": {
+          "en": "The chancellor delivered an inspirational commencement address to the graduating class.",
+          "vi": "Vị hiệu trưởng đã có một bài phát biểu tốt nghiệp đầy cảm hứng trước toàn thể tân cử nhân."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "channel",
+        "word": "channel",
+        "field": "example_vi (lookup)",
+        "oldVal": "Các quốc gia đang phát triển phải chuyển nguồn thu thuế vào các trường tiểu học và trạm y tế nông thôn.",
+        "newVal": {
+          "en": "Developing states must channel tax revenues into primary schooling and rural clinics.",
+          "vi": "Các quốc gia đang phát triển phải chuyển nguồn thu thuế vào các trường tiểu học và trạm y tế nông thôn."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "crack",
+        "word": "crack",
+        "field": "example_vi (lookup)",
+        "oldVal": "mảnh gỗ ấy nứt ra dưới ánh nắng.",
+        "newVal": {
+          "en": "That board has cracked in the sun.",
+          "vi": "mảnh gỗ ấy nứt ra dưới ánh nắng."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "besides",
+        "word": "besides",
+        "field": "example_vi (lookup)",
+        "oldVal": "ngoài việc học giỏi ra, nó còn giỏi cả các môn thể thao.",
+        "newVal": {
+          "en": "He is very good at games besides being a scholar.",
+          "vi": "ngoài việc học giỏi ra, nó còn giỏi cả các môn thể thao."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "colleague",
+        "word": "colleague",
+        "field": "example_vi (lookup)",
+        "oldVal": "Các bác sĩ tham khảo ý kiến của những đồng nghiệp giàu kinh nghiệm khi chẩn đoán các bệnh tự miễn hiếm gặp.",
+        "newVal": {
+          "en": "Doctors consult experienced colleagues when diagnosing rare autoimmune pathologies.",
+          "vi": "Các bác sĩ tham khảo ý kiến của những đồng nghiệp giàu kinh nghiệm khi chẩn đoán các bệnh tự miễn hiếm gặp."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "display",
+        "word": "display",
+        "field": "example_vi (lookup)",
+        "oldVal": "Các hóa thạch khủng long tiền sử từ sa mạc Gobi sẽ tiếp tục được trưng bày công khai tại bảo tàng cho đến tháng mười hai.",
+        "newVal": {
+          "en": "Prehistoric dinosaur fossils from the Gobi Desert will remain on public display at the museum until December.",
+          "vi": "Các hóa thạch khủng long tiền sử từ sa mạc Gobi sẽ tiếp tục được trưng bày công khai tại bảo tàng cho đến tháng mười hai."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "contest",
+        "word": "contest",
+        "field": "example_vi (lookup)",
+        "oldVal": "quân địch cố giành từng tất đất.",
+        "newVal": {
+          "en": "The enemy contested every inch of ground.",
+          "vi": "quân địch cố giành từng tất đất."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "adapt-and-thrive",
+        "word": "adapt and thrive",
+        "field": "example_vi (lookup)",
+        "oldVal": "Các tổ chức đón đầu trí tuệ nhân tạo có nhiều khả năng thích nghi và phát triển vượt bậc.",
+        "newVal": {
+          "en": "Organizations that embrace artificial intelligence are more likely to adapt and thrive.",
+          "vi": "Các tổ chức đón đầu trí tuệ nhân tạo có nhiều khả năng thích nghi và phát triển vượt bậc."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "commodity",
+        "word": "commodity",
+        "field": "example_vi (lookup)",
+        "oldVal": "Trong nền kinh tế số, dữ liệu cá nhân của người tiêu dùng đã phát triển thành một món hàng sinh lời cao.",
+        "newVal": {
+          "en": "In the digital economy, personal consumer data has evolved into a lucrative commodity.",
+          "vi": "Trong nền kinh tế số, dữ liệu cá nhân của người tiêu dùng đã phát triển thành một món hàng sinh lời cao."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      },
+      {
+        "id": "rough",
+        "word": "rough",
+        "field": "example_vi (lookup)",
+        "oldVal": "nhìn đại thể thì cái đó cũng đúng.",
+        "newVal": {
+          "en": "It is true in the rough.",
+          "vi": "nhìn đại thể thì cái đó cũng đúng."
+        },
+        "source": "_audit/08_SUPABASE_IMPORT/03_vocabulary.json",
+        "validatorReason": "Dùng lấy bản dịch VI cho câu EN đã khớp chuẩn xác"
+      }
+    ],
+    "curated": [
+      {
+        "id": "fortnight",
+        "word": "fortnight",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on fortnight to better understand changes in technology.",
+        "newVal": {
+          "en": "Municipal recycling trucks collect sorted glass and aluminium containers from residential streets once a fortnight.",
+          "vi": "Xe tải tái chế của thành phố thu gom chai lọ thủy tinh và nhôm đã phân loại từ các khu dân cư hai tuần một lần."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "hurl",
+        "word": "hurl",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "To hurl a spear at a wild animal.",
+        "newVal": {
+          "en": "Parliamentary speakers intervene immediately whenever members attempt to hurl personal insults across the chamber.",
+          "vi": "Chủ tịch nghị viện can thiệp ngay lập tức bất cứ khi nào các nghị sĩ tìm cách buông lời xúc phạm cá nhân trong hội trường."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "molecular",
+        "word": "molecular",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Breakthroughs in molecular biology have enabled scientists to target genetic mutations with unprecedented precision.",
+        "newVal": {
+          "en": "Advances in molecular biology have enabled researchers to sequence viral genomes within hours.",
+          "vi": "Những tiến bộ trong sinh học phân tử đã cho phép các nhà nghiên cứu giải trình tự bộ gen virus chỉ trong vài giờ."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "below",
+        "word": "below",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Winter temperatures in mountainous regions frequently drop well below freezing at night.",
+        "newVal": {
+          "en": "Fertility rates across several East Asian economies have fallen well below the demographic replacement threshold.",
+          "vi": "Tỷ lệ sinh tại nhiều nền kinh tế Đông Á đã giảm xuống thấp hơn nhiều so với ngưỡng thay thế nhân khẩu học."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "abandonment",
+        "word": "abandonment",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on abandonment to better understand changes in education.",
+        "newVal": {
+          "en": "Soil salinization and chronic drought have accelerated the abandonment of marginal farmland across the region.",
+          "vi": "Tình trạng nhiễm mặn đất và hạn hán kéo dài đã đẩy nhanh việc bỏ hoang đất nông nghiệp kém màu mỡ trên khắp khu vực."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "navigable",
+        "word": "navigable",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The international conference presented several navigable perspectives on long-term sustainable development.",
+        "newVal": {
+          "en": "Regular dredging is required to keep the estuarine shipping channel navigable for deep-draft container vessels.",
+          "vi": "Việc nạo vét thường xuyên là cần thiết để giữ cho luồng hàng hải cửa sông luôn đủ sâu cho các tàu container trọng tải lớn đi lại."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "coarse",
+        "word": "coarse",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The international conference presented several coarse perspectives on long-term sustainable development.",
+        "newVal": {
+          "en": "Coastal artisans still weave durable fishermen's jackets from coarse wool that resists freezing sea spray.",
+          "vi": "Các nghệ nhân vùng ven biển vẫn dệt những chiếc áo khoác bền chắc cho ngư dân từ loại len thô chống lại bụi nước biển đóng băng."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "disdain",
+        "word": "disdain",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The corporate whistleblower showed complete disdain for bribery attempts and reported the misconduct directly to regulators.",
+        "newVal": {
+          "en": "Critics argued that the tech monopoly treated consumer privacy regulations with open disdain.",
+          "vi": "Giới phê bình cho rằng tập đoàn công nghệ độc quyền đã đối xử với các quy định bảo vệ quyền riêng tư của người tiêu dùng bằng thái độ coi thường công khai."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "bygone",
+        "word": "bygone",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on bygone to better understand changes in technology.",
+        "newVal": {
+          "en": "The restored steam locomotive stands in the central square as a proud monument to a bygone industrial era.",
+          "vi": "Đầu máy hơi nước được phục chế đặt tại quảng trường trung tâm như một biểu tượng tự hào của kỷ nguyên công nghiệp đã qua."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "countermand",
+        "word": "countermand",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on countermand to better understand changes in society.",
+        "newVal": {
+          "en": "Upon receiving updated meteorological warnings, the port authority countermanded the clearance for cargo ships to depart.",
+          "vi": "Ngay khi nhận được cảnh báo khí tượng cập nhật, cảng vụ đã rút lại lệnh cho phép các tàu chở hàng rời cảng."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "everlasting",
+        "word": "everlasting",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The monument has been there since everlasting.",
+        "newVal": {
+          "en": "Visiting the ancient ruins of Pompeii leaves an everlasting impression of the fragility of human civilization.",
+          "vi": "Chuyến viếng thăm tàn tích cổ đại Pompeii để lại ấn tượng sâu sắc khó phai về sự mong manh của nền văn minh nhân loại."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "oar",
+        "word": "oar",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Scholars actively oar theoretical models to evaluate real-world outcomes in modern education.",
+        "newVal": {
+          "en": "The crew pulled steadily on their wooden oars to guide the lifeboat safely through the rocky harbour entrance.",
+          "vi": "Thủy thủ đoàn kéo đều nhịp những mái chèo gỗ để đưa chiếc xuồng cứu sinh vượt qua lối vào cảng đầy đá ngầm một cách an toàn."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "amends",
+        "word": "amends",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on amends to better understand changes in law.",
+        "newVal": {
+          "en": "The logistics company offered full compensation to make amends for the delayed delivery of medical equipment.",
+          "vi": "Công ty vận tải đã đề nghị bồi thường toàn bộ để đền bù cho việc giao chậm trễ các trang thiết bị y tế."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "disapproval",
+        "word": "disapproval",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on disapproval to better understand changes in psychology.",
+        "newVal": {
+          "en": "Environmental groups voiced strong disapproval of the government's decision to approve offshore oil drilling.",
+          "vi": "Các tổ chức môi trường đã bày tỏ sự phản đối mạnh mẽ trước quyết định phê duyệt khoan dầu ngoài khơi của chính phủ."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "scorn",
+        "word": "scorn",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on scorn to better understand changes in psychology.",
+        "newVal": {
+          "en": "Although contemporary critics initially poured scorn on impressionist paintings, those works are now treasured masterpieces.",
+          "vi": "Mặc dù các nhà phê bình đương thời ban đầu buông lời chế giễu những bức tranh trường phái Ấn tượng, các tác phẩm đó ngày nay lại là những kiệt tác vô giá."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "disposition",
+        "word": "disposition",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "To have something at one's disposition.",
+        "newVal": {
+          "en": "Her calm and cheerful disposition made her an ideal mentor for anxious first-year medical students.",
+          "vi": "Tính cách điềm tĩnh và vui vẻ của cô ấy đã biến cô thành người cố vấn lý tưởng cho những sinh viên y khoa năm nhất hay lo lắng."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "muffle",
+        "word": "muffle",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Scholars actively muffle theoretical models to evaluate real-world outcomes in modern health.",
+        "newVal": {
+          "en": "Acoustic engineers installed triple-glazed windows along the hospital facade to muffle highway traffic noise.",
+          "vi": "Các kỹ sư âm học đã lắp đặt cửa sổ kính ba lớp dọc mặt tiền bệnh viện để làm giảm tiếng ồn giao thông đường cao tốc."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "ornamental",
+        "word": "ornamental",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The international conference presented several ornamental perspectives on long-term sustainable development.",
+        "newVal": {
+          "en": "Botanical gardens cultivate drought-tolerant ornamental shrubs to demonstrate sustainable urban landscaping.",
+          "vi": "Các vườn bách thảo trồng những loài cây bụi làm cảnh chịu hạn để minh họa cho phương pháp cảnh quan đô thị bền vững."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "refund",
+        "word": "refund",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on refund to better understand changes in technology.",
+        "newVal": {
+          "en": "Under consumer protection statutes, passengers are entitled to a full ticket refund if a flight is cancelled.",
+          "vi": "Theo luật bảo vệ người tiêu dùng, hành khách có quyền được hoàn trả toàn bộ tiền vé nếu chuyến bay bị hủy."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "expiration",
+        "word": "expiration",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on expiration to better understand changes in environment.",
+        "newVal": {
+          "en": "Consumers should always check the expiration date printed on pharmaceutical packaging before taking any medication.",
+          "vi": "Người tiêu dùng luôn cần kiểm tra ngày hết hạn được in trên bao bì dược phẩm trước khi sử dụng bất kỳ loại thuốc nào."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "moustache",
+        "word": "moustache",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on moustache to better understand changes in environment.",
+        "newVal": {
+          "en": "In the historical portrait, the nineteenth-century general is easily recognizable by his thick, neatly trimmed moustache.",
+          "vi": "Trong bức chân dung lịch sử, vị tướng thế kỷ mười chín rất dễ được nhận ra nhờ bộ ria mép dày được cắt tỉa gọn gàng."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "innumerable",
+        "word": "innumerable",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The international conference presented several innumerable perspectives on long-term sustainable development.",
+        "newVal": {
+          "en": "Coral reefs provide essential breeding habitats for innumerable marine species despite covering less than one percent of the ocean floor.",
+          "vi": "Các rạn san hô cung cấp môi trường sinh sản thiết yếu cho vô số loài sinh vật biển dù chỉ chiếm chưa đầy một phần trăm diện tích đáy đại dương."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "reiterate",
+        "word": "reiterate",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Scholars actively reiterate theoretical models to evaluate real-world outcomes in modern technology.",
+        "newVal": {
+          "en": "During the press briefing, the health minister took time to reiterate the importance of childhood vaccination programmes.",
+          "vi": "Trong buổi họp báo, bộ trưởng y tế đã dành thời gian nhấn mạnh lại tầm quan trọng của các chương trình tiêm chủng cho trẻ em."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "authorization",
+        "word": "authorization",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on authorization to better understand changes in law.",
+        "newVal": {
+          "en": "External contractors cannot access the hospital database without prior written authorization from the compliance director.",
+          "vi": "Các nhà thầu bên ngoài không thể truy cập cơ sở dữ liệu bệnh viện nếu không có văn bản ủy quyền trước từ giám đốc tuân thủ."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "exclaim",
+        "word": "exclaim",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Scholars actively exclaim theoretical models to evaluate real-world outcomes in modern technology.",
+        "newVal": {
+          "en": "The astronomers exclaimed in astonishment when the telescope captured the first direct image of the exoplanet.",
+          "vi": "Các nhà thiên văn học đã thốt lên đầy kinh ngạc khi kính viễn vọng chụp được bức ảnh trực tiếp đầu tiên của ngoại hành tinh."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "hymn",
+        "word": "hymn",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Scholars actively hymn theoretical models to evaluate real-world outcomes in modern environment.",
+        "newVal": {
+          "en": "Musicologists preserved the ancient choral hymns on digital tape before the monastery archive was renovated.",
+          "vi": "Các nhà âm nhạc học đã lưu giữ những bản thánh ca hợp xướng cổ vào băng kỹ thuật số trước khi kho lưu trữ tu viện được trùng tu."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "confidential",
+        "word": "confidential",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The international conference presented several confidential perspectives on long-term sustainable development.",
+        "newVal": {
+          "en": "Hospitals must implement robust encryption protocols to keep patient medical records strictly confidential.",
+          "vi": "Các bệnh viện phải triển khai các giao thức mã hóa mạnh mẽ để giữ cho hồ sơ bệnh án của bệnh nhân được bảo mật tuyệt đối."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "modern_lex_1178",
+        "word": "amenity",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "(rỗng/template)",
+        "newVal": {
+          "en": "Well-planned residential districts provide residents with easy walking access to parks, clinics, and other civic amenities.",
+          "vi": "Các khu dân cư được quy hoạch tốt mang lại cho cư dân khả năng đi bộ dễ dàng tới công viên, phòng khám và các tiện ích công cộng khác."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "modern_lex_0095",
+        "word": "apprehension",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "(rỗng/template)",
+        "newVal": {
+          "en": "Clear communication from management helped allay employee apprehension regarding the upcoming software transition.",
+          "vi": "Sự truyền thông minh bạch từ ban lãnh đạo đã giúp xoa dịu nỗi e ngại của nhân viên liên quan đến quá trình chuyển đổi phần mềm sắp tới."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      },
+      {
+        "id": "employer",
+        "word": "employer",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Researchers gathered comprehensive data on employer to better understand changes in psychology.",
+        "newVal": {
+          "en": "Forward-thinking employers offer flexible parental leave policies to retain skilled professionals.",
+          "vi": "Những nhà tuyển dụng có tư duy tiến bộ cung cấp chính sách nghỉ phép chăm con linh hoạt để giữ chân các chuyên gia lành nghề."
+        },
+        "source": "scripts/curated_overrides_208.json (UNVERIFIED)",
+        "validatorReason": "Tokens >= 6, ngữ cảnh học thuật IELTS Band 8.0+, không trùng lặp A2"
+      }
+    ],
+    "modern": [
+      {
+        "id": "modern_lex_0019",
+        "word": "micro-trend",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Fast fashion brands accelerate production cycles to capitalize on every transient TikTok micro-trend. Environmentalists warn that the rapid turnover of aesthetic micro-trends generates catastrophic textile waste.",
+        "newVal": {
+          "en": "Fast fashion brands accelerate production cycles to capitalize on every transient TikTok micro-trend. Environmentalists warn that the rapid turnover of aesthetic micro-trends generates catastrophic textile waste.",
+          "vi": "Các thương hiệu thời trang nhanh đẩy nhanh chu kỳ sản xuất để kiếm lời từ mọi xu hướng ngắn hạn thoảng qua trên TikTok. Các nhà môi trường cảnh báo rằng sự thay đổi nhanh chóng của các xu hướng thời trang sớm nở tối tàn tạo ra lượng rác thải dệt may thảm khốc."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0060",
+        "word": "factor in",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Urban commuters must factor in severe morning traffic congestion when planning transit schedules. Financial econometricians fail when their forecasting algorithms do not properly factor in geopolitical volatility.",
+        "newVal": {
+          "en": "Urban commuters must factor in severe morning traffic congestion when planning transit schedules. Financial econometricians fail when their forecasting algorithms do not properly factor in geopolitical volatility.",
+          "vi": "Người đi làm ở đô thị phải tính đến tình trạng tắc nghẽn giao thông buổi sáng gay gắt khi lên lịch trình di chuyển. Các nhà kinh tế lượng tài chính sẽ thất bại khi các thuật toán dự báo của họ không tính đến những biến động địa chính trị một cách thỏa đáng."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0018",
+        "word": "de-influencing",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Honest creators turned to de-influencing to warn followers against overhyped skincare serums. The de-influencing phenomenon signals growing consumer resistance toward aggressive social media materialism.",
+        "newVal": {
+          "en": "Honest creators turned to de-influencing to warn followers against overhyped skincare serums. The de-influencing phenomenon signals growing consumer resistance toward aggressive social media materialism.",
+          "vi": "Các nhà sáng tạo chân chính đã chuyển sang trào lưu phản đối mua sắm mù quáng để cảnh báo người theo dõi về các loại serum dưỡng da bị thổi phồng. Hiện tượng khuyên bớt mua sắm báo hiệu sự phản kháng ngày càng tăng của người tiêu dùng đối với chủ nghĩa duy vật hung hãn trên mạng xã hội."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0015",
+        "word": "clickbait",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Modern news consumers have grown increasingly cynical regarding deceptive YouTube clickbait. Journalistic integrity is compromised when reputable editorial desks prioritize cheap clickbait over rigorous investigative reporting.",
+        "newVal": {
+          "en": "Modern news consumers have grown increasingly cynical regarding deceptive YouTube clickbait. Journalistic integrity is compromised when reputable editorial desks prioritize cheap clickbait over rigorous investigative reporting.",
+          "vi": "Người đọc tin tức hiện đại ngày càng trở nên hoài nghi trước các mồi câu nhấp chuột đánh lừa trên YouTube. Đạo đức báo chí bị tổn hại khi các tòa soạn uy tín ưu tiên mồi nhử câu view rẻ tiền hơn là hoạt động phóng sự điều tra nghiêm cẩn."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0030",
+        "word": "burnout",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "After working eighty hours a week without rest, the software developer suffered severe physical burnout. Organizational psychologists advocate for structural workload reductions to mitigate employee burnout and retention decline.",
+        "newVal": {
+          "en": "After working eighty hours a week without rest, the software developer suffered severe physical burnout. Organizational psychologists advocate for structural workload reductions to mitigate employee burnout and retention decline.",
+          "vi": "Sau khi làm việc tám mươi giờ một tuần không nghỉ, lập trình viên đã bị kiệt sức thể chất trầm trọng. Các nhà tâm lý học tổ chức ủng hộ việc giảm tải khối lượng công việc có tính hệ thống để giảm thiểu sự kiệt sức của nhân viên và đà sụt giảm nhân tài."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0052",
+        "word": "jump on the bandwagon",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Many fast-food chains jumped on the plant-based bandwagon to capture millennial consumers. Sociological research highlights how individuals jump on the political bandwagon to evade peer ostracism.",
+        "newVal": {
+          "en": "Many fast-food chains jumped on the plant-based bandwagon to capture millennial consumers. Sociological research highlights how individuals jump on the political bandwagon to evade peer ostracism.",
+          "vi": "Nhiều chuỗi thức ăn nhanh đã vội vã chạy theo trào lưu thực phẩm gốc thực vật để thu hút người tiêu dùng thế hệ millennial. Nghiên cứu xã hội học nhấn mạnh cách các cá nhân hùa theo quan điểm chính trị số đông để tránh bị bạn bè tẩy chay."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0039",
+        "word": "scalable",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Cloud-based software platforms offer scalable solutions for expanding multinational enterprises. Investors prioritize ventures demonstrating scalable unit economics that withstand rapid international deployment.",
+        "newVal": {
+          "en": "Cloud-based software platforms offer scalable solutions for expanding multinational enterprises. Investors prioritize ventures demonstrating scalable unit economics that withstand rapid international deployment.",
+          "vi": "Các nền tảng phần mềm trên đám mây cung cấp những giải pháp có khả năng mở rộng quy mô cao cho các doanh nghiệp đa quốc gia đang phát triển. Các nhà đầu tư ưu tiên các dự án chứng minh được tính kinh tế trên từng đơn vị có thể mở rộng quy mô khi triển khai nhanh ra quốc tế."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0037",
+        "word": "pain point",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "High international transaction fees remain a major pain point for digital freelancers. Successful software innovations consistently identify and alleviate acute structural pain points within complex industries.",
+        "newVal": {
+          "en": "High international transaction fees remain a major pain point for digital freelancers. Successful software innovations consistently identify and alleviate acute structural pain points within complex industries.",
+          "vi": "Phí giao dịch quốc tế cao vẫn là một điểm bức xúc lớn đối với những người làm việc tự do số. Những đổi mới phần mềm thành công luôn xác định và xoa dịu chính xác các điểm bức xúc mang tính cấu trúc trong các ngành công nghiệp phức tạp."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0036",
+        "word": "pivot",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The food delivery app had to pivot to grocery logistics during the supply crisis. Venture-backed enterprises frequently pivot their core value propositions when initial consumer traction stagnates.",
+        "newVal": {
+          "en": "The food delivery app had to pivot to grocery logistics during the supply crisis. Venture-backed enterprises frequently pivot their core value propositions when initial consumer traction stagnates.",
+          "vi": "Ứng dụng giao đồ ăn đã phải chuyển hướng sang mảng hậu cần bách hóa trong cuộc khủng hoảng nguồn cung. Các doanh nghiệp có vốn đầu tư mạo hiểm thường chuyển hướng giá trị cốt lõi khi sức hút người tiêu dùng ban đầu bị chững lại."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0044",
+        "word": "cultural reset",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The release of the groundbreaking sci-fi film was widely celebrated as a cultural reset. Media scholars identify key musical releases that precipitated a lasting cultural reset across youth aesthetics.",
+        "newVal": {
+          "en": "The release of the groundbreaking sci-fi film was widely celebrated as a cultural reset. Media scholars identify key musical releases that precipitated a lasting cultural reset across youth aesthetics.",
+          "vi": "Sự ra mắt của bộ phim khoa học viễn tưởng mang tính đột phá đã được ca tụng rộng rãi như một bước ngoặt tái định hình văn hóa. Các học giả truyền thông xác định những ấn phẩm âm nhạc then chốt đã thúc đẩy một sự tái định hình văn hóa lâu dài trong gu thẩm mỹ của giới trẻ."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0026",
+        "word": "soft launch",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Her Instagram story featuring two coffee cups was a textbook relationship soft launch. Sociologists view the interpersonal soft launch as a risk-mitigation strategy in contemporary digital courtship.",
+        "newVal": {
+          "en": "Her Instagram story featuring two coffee cups was a textbook relationship soft launch. Sociologists view the interpersonal soft launch as a risk-mitigation strategy in contemporary digital courtship.",
+          "vi": "Story Instagram của cô ấy với hình ảnh hai tách cà phê là một màn hé lộ tình cảm kín đáo kinh điển. Các nhà xã hội học nhìn nhận việc hé lộ tình cảm kín đáo như một chiến lược giảm thiểu rủi ro trong văn hóa hẹn hò thời đại số."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0021",
+        "word": "main character energy",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "She walked into the job interview radiating effortless main character energy. Psychologists note that cultivating healthy main character energy fosters autonomy and resilience.",
+        "newVal": {
+          "en": "She walked into the job interview radiating effortless main character energy. Psychologists note that cultivating healthy main character energy fosters autonomy and resilience.",
+          "vi": "Cô ấy bước vào buổi phỏng vấn xin việc với phong thái tự tin làm chủ đầy cuốn hút. Các nhà tâm lý học lưu ý rằng việc nuôi dưỡng sự tự tin làm chủ lành mạnh sẽ thúc đẩy tính tự lập và khả năng kiên cường."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0031",
+        "word": "quiet quitting",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Many corporate employees turned to quiet quitting after chronic wage stagnation. Human resource analysts study quiet quitting as a structural manifestation of generational workplace re-evaluation.",
+        "newVal": {
+          "en": "Many corporate employees turned to quiet quitting after chronic wage stagnation. Human resource analysts study quiet quitting as a structural manifestation of generational workplace re-evaluation.",
+          "vi": "Nhiều nhân viên doanh nghiệp đã chuyển sang xu hướng làm việc đúng phận sự sau tình trạng lương bổng đình trệ kéo dài. Các nhà phân tích nhân sự nghiên cứu hiện tượng làm việc vừa đủ như một biểu hiện có tính hệ thống của sự đánh giá lại môi trường công sở giữa các thế hệ."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0038",
+        "word": "game changer",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The arrival of generative translation models has been an absolute game changer for cross-border e-commerce. Economists project that scalable green hydrogen could prove a decisive game changer in heavy industrial decarbonization.",
+        "newVal": {
+          "en": "The arrival of generative translation models has been an absolute game changer for cross-border e-commerce. Economists project that scalable green hydrogen could prove a decisive game changer in heavy industrial decarbonization.",
+          "vi": "Sự ra đời của các mô hình dịch thuật tạo sinh đã trở thành một bước ngoặt đột phá cho thương mại điện tử xuyên biên giới. Các nhà kinh tế dự báo rằng năng lượng hydro xanh có khả năng mở rộng quy mô có thể là một bước ngoặt quyết định trong việc giảm phát thải ngành công nghiệp nặng."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0033",
+        "word": "bandwidth",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The project manager admitted she lacked the bandwidth to take on another international client. Strategic leaders allocate organizational resources to ensure teams possess sufficient operational bandwidth for innovation.",
+        "newVal": {
+          "en": "The project manager admitted she lacked the bandwidth to take on another international client. Strategic leaders allocate organizational resources to ensure teams possess sufficient operational bandwidth for innovation.",
+          "vi": "Người quản lý dự án thừa nhận cô không còn đủ quỹ thời gian và tâm trí để nhận thêm một khách hàng quốc tế nữa. Các nhà lãnh đạo chiến lược phân bổ nguồn lực tổ chức để đảm bảo các nhóm có đủ năng lượng vận hành cho việc đổi mới sáng tạo."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0003",
+        "word": "rage-bait",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Creators often post blatant rage-bait to exploit recommendation algorithms. Sensational headlines functioning as rage-bait distort constructive civil discourse across digital platforms.",
+        "newVal": {
+          "en": "Creators often post blatant rage-bait to exploit recommendation algorithms. Sensational headlines functioning as rage-bait distort constructive civil discourse across digital platforms.",
+          "vi": "Các nhà sáng tạo nội dung thường đăng tải chiêu trò câu phẫn nộ lộ liễu để tận dụng thuật toán gợi ý. Những tiêu đề giật gân đóng vai trò mồi nhử phẫn nộ làm sai lệch các cuộc đối thoại văn minh mang tính xây dựng trên các nền tảng số."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0050",
+        "word": "gut feeling",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Despite conflicting data, the creative director decided to trust her strong gut feeling. Neurogastroenterology reveals that biological gut feelings stem from complex bi-directional signaling along the brain-gut axis.",
+        "newVal": {
+          "en": "Despite conflicting data, the creative director decided to trust her strong gut feeling. Neurogastroenterology reveals that biological gut feelings stem from complex bi-directional signaling along the brain-gut axis.",
+          "vi": "Bất chấp các dữ liệu trái chiều, giám đốc sáng tạo quyết định tin vào trực giác mách bảo mãnh liệt của mình. Khoa thần kinh tiêu hóa tiết lộ rằng những linh cảm sinh học bắt nguồn từ các tín hiệu hai chiều phức tạp dọc theo trục não-ruột."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0048",
+        "word": "dopamine detox",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "He completed a weekend dopamine detox by switching off all screens and journaling in nature. Neuroscientists explain that a structured dopamine detox allows overstimulated neural receptors to recalibrate baseline sensitivity.",
+        "newVal": {
+          "en": "He completed a weekend dopamine detox by switching off all screens and journaling in nature. Neuroscientists explain that a structured dopamine detox allows overstimulated neural receptors to recalibrate baseline sensitivity.",
+          "vi": "Anh ấy đã hoàn thành đợt cai nghiện dopamine cuối tuần bằng cách tắt toàn bộ màn hình và viết nhật ký giữa thiên nhiên. Các nhà khoa học thần kinh giải thích rằng một đợt thanh lọc dopamine có cấu trúc cho phép các thụ thể thần kinh bị quá tải tái lập độ nhạy cơ bản."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0032",
+        "word": "side hustle",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "She built a thriving side hustle designing digital planner templates on weekends. Economic volatility encourages professionals to establish a secondary side hustle to hedge against corporate downsizing.",
+        "newVal": {
+          "en": "She built a thriving side hustle designing digital planner templates on weekends. Economic volatility encourages professionals to establish a secondary side hustle to hedge against corporate downsizing.",
+          "vi": "Cô đã xây dựng một công việc làm thêm phát đạt nhờ thiết kế các mẫu sổ tay điện tử vào cuối tuần. Sự biến động kinh tế khuyến khích các chuyên gia thiết lập một công việc phụ để phòng ngừa rủi ro bị cắt giảm nhân sự."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0040",
+        "word": "bootstrap",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The founders decided to bootstrap their software company rather than surrender equity to venture funds. Bootstrapped enterprises frequently exhibit superior operational discipline and sustainable cash flow resilience.",
+        "newVal": {
+          "en": "The founders decided to bootstrap their software company rather than surrender equity to venture funds. Bootstrapped enterprises frequently exhibit superior operational discipline and sustainable cash flow resilience.",
+          "vi": "Các nhà sáng lập quyết định tự lực gầy dựng công ty phần mềm thay vì phải chia sẻ cổ phần cho các quỹ đầu tư mạo hiểm. Các doanh nghiệp tự lực khởi sự thường thể hiện kỷ luật vận hành vượt trội và khả năng duy trì dòng tiền bền vững."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0009",
+        "word": "virtue signaling",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Posting empty solidarity hashtags is often condemned as performative virtue signaling. Critics contend that corporate diversity declarations without wage reforms constitute mere virtue signaling.",
+        "newVal": {
+          "en": "Posting empty solidarity hashtags is often condemned as performative virtue signaling. Critics contend that corporate diversity declarations without wage reforms constitute mere virtue signaling.",
+          "vi": "Đăng các thẻ hashtag đoàn kết rỗng tuếch thường bị lên án là hành vi làm màu đạo đức mang tính phô trương. Các nhà phê bình khẳng định rằng những tuyên bố đa dạng hóa của doanh nghiệp mà không đi kèm cải cách lương bổng chỉ là sự phô trương đạo đức."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0046",
+        "word": "romanticize",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Lifestyle vloggers inspire millions to romanticize their simple morning coffee routines. Philosophers suggest that romanticizing mundane domestic responsibilities promotes present-moment mindfulness and emotional grounding.",
+        "newVal": {
+          "en": "Lifestyle vloggers inspire millions to romanticize their simple morning coffee routines. Philosophers suggest that romanticizing mundane domestic responsibilities promotes present-moment mindfulness and emotional grounding.",
+          "vi": "Các vlogger phong cách sống truyền cảm hứng cho hàng triệu người lãng mạn hóa thói quen uống cà phê sáng giản dị của mình. Các nhà triết học cho rằng việc lãng mạn hóa những trách nhiệm đời thường giúp nâng cao chánh niệm trong giây phút hiện tại và sự vững vàng cảm xúc."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0001",
+        "word": "doomscrolling",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Late-night doomscrolling on social media severely impairs sleep hygiene. Mental health researchers argue that doomscrolling fuels persistent cognitive fatigue and pessimism.",
+        "newVal": {
+          "en": "Late-night doomscrolling on social media severely impairs sleep hygiene. Mental health researchers argue that doomscrolling fuels persistent cognitive fatigue and pessimism.",
+          "vi": "Thói quen lướt tin tiêu cực đêm khuya trên mạng xã hội làm suy giảm nghiêm trọng chất lượng giấc ngủ. Các nhà nghiên cứu sức khỏe tâm thần lập luận rằng việc đọc tin tức bi quan liên tục gây ra sự mệt mỏi nhận thức dai dẳng và thái độ bi quan."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0024",
+        "word": "breadcrumbing",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "He kept messaging her sporadic compliments simply as a form of breadcrumbing. Relationship counselors advise individuals to establish firm boundaries against chronic digital breadcrumbing.",
+        "newVal": {
+          "en": "He kept messaging her sporadic compliments simply as a form of breadcrumbing. Relationship counselors advise individuals to establish firm boundaries against chronic digital breadcrumbing.",
+          "vi": "Anh ấy liên tục nhắn những lời khen ngợi ngắt quãng đơn giản chỉ như một trò gieo hy vọng nửa vời. Các chuyên gia tư vấn tình cảm khuyên mọi người nên thiết lập ranh giới dứt khoát trước trò đùa giỡn tình cảm ngắt quãng."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0043",
+        "word": "gatekeep",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Commenters begged the travel creator to stop gatekeeping the secluded beach location. Sociologists argue that cultural elites historically gatekept artistic appreciation to maintain social stratification.",
+        "newVal": {
+          "en": "Commenters begged the travel creator to stop gatekeeping the secluded beach location. Sociologists argue that cultural elites historically gatekept artistic appreciation to maintain social stratification.",
+          "vi": "Những người bình luận cầu xin nhà sáng tạo du lịch đừng giấu kín địa điểm bãi biển vắng vẻ đó nữa. Các nhà xã hội học lập luận rằng giới tinh hoa văn hóa trong lịch sử đã kiểm soát độc quyền việc thưởng thức nghệ thuật để duy trì sự phân tầng xã hội."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0012",
+        "word": "chronically online",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Her arguments against mundane everyday habits sounded completely chronically online. Sociological surveys indicate that chronically online demographics experience acute alienation in direct communal gatherings.",
+        "newVal": {
+          "en": "Her arguments against mundane everyday habits sounded completely chronically online. Sociological surveys indicate that chronically online demographics experience acute alienation in direct communal gatherings.",
+          "vi": "Những lập luận của cô ấy chống lại các thói quen đời thường nghe có vẻ hoàn toàn xa rời thực tế. Các khảo sát xã hội học chỉ ra rằng nhóm công chúng quá gắn chặt với mạng xã hội sẽ trải qua cảm giác xa lánh gay gắt trong các cuộc gặp gỡ cộng đồng trực tiếp."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0010",
+        "word": "hot take",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "She shared an unpopular hot take arguing that smartphones have ruined modern concert experiences. Editorial journalists distinguish between thoughtful contrarian commentary and a hastily formulated hot take designed for views.",
+        "newVal": {
+          "en": "She shared an unpopular hot take arguing that smartphones have ruined modern concert experiences. Editorial journalists distinguish between thoughtful contrarian commentary and a hastily formulated hot take designed for views.",
+          "vi": "Cô ấy đã chia sẻ một góc nhìn ngược dòng khi cho rằng điện thoại thông minh đã hủy hoại trải nghiệm xem hòa nhạc hiện đại. Các nhà báo bình luận phân biệt giữa bài xã luận phản biện sâu sắc và một góc nhìn giật gân vội vã chỉ nhằm câu lượt xem."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0056",
+        "word": "double down on",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Instead of issuing an apology, the executive doubled down on his controversial statements. Forward-thinking economies double down on vocational education to equip workforces for artificial intelligence disruption.",
+        "newVal": {
+          "en": "Instead of issuing an apology, the executive doubled down on his controversial statements. Forward-thinking economies double down on vocational education to equip workforces for artificial intelligence disruption.",
+          "vi": "Thay vì đưa ra lời xin lỗi, vị giám đốc điều hành lại càng khẳng định mạnh mẽ hơn các phát ngôn gây tranh cãi của mình. Các nền kinh tế có tư duy tiến bộ tăng gấp đôi đầu tư vào giáo dục nghề nghiệp để trang bị cho lực lượng lao động trước sự xáo trộn của trí tuệ nhân tạo."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0034",
+        "word": "burn rate",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "The fintech startup had to downsize its marketing team to reduce its monthly burn rate before the next funding round. Venture capitalists closely scrutinize operational expenditures to ensure founders maintain a manageable capital burn rate.",
+        "newVal": {
+          "en": "The fintech startup had to downsize its marketing team to reduce its monthly burn rate before the next funding round. Venture capitalists closely scrutinize operational expenditures to ensure founders maintain a manageable capital burn rate.",
+          "vi": "Công ty khởi nghiệp công nghệ tài chính đã phải cắt giảm đội ngũ tiếp thị để giảm tốc độ đốt tiền hàng tháng trước vòng gọi vốn tiếp theo. Các nhà đầu tư mạo hiểm xem xét kỹ lưỡng các khoản chi phí hoạt động để đảm bảo các nhà sáng lập duy trì tốc độ đốt vốn có thể kiểm soát."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      },
+      {
+        "id": "modern_lex_0004",
+        "word": "clout chasing",
+        "field": "exampleEn & exampleVi",
+        "oldVal": "Staging public pranks for social validation is viewed as shameless clout chasing. Modern youth culture frequently conflates digital clout chasing with authentic artistic merit.",
+        "newVal": {
+          "en": "Staging public pranks for social validation is viewed as shameless clout chasing. Modern youth culture frequently conflates digital clout chasing with authentic artistic merit.",
+          "vi": "Dàn dựng trò đùa nơi công cộng để tìm kiếm sự công nhận trên mạng bị coi là hành vi câu danh vọng ảo trơ trẽn. Văn hóa giới trẻ hiện đại thường đánh đồng việc câu danh tiếng ảo trên mạng với giá trị nghệ thuật đích thực."
+        },
+        "source": "scripts/modern_lexicon_modules/all_1334_entries.json (Top 60 Genuine)",
+        "validatorReason": "Thuật ngữ hiện đại nguyên bản (doomscrolling...), đầy đủ EN/VI, cấu trúc chuẩn"
+      }
+    ]
+  }
+}

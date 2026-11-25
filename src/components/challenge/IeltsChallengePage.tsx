@@ -406,65 +406,71 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
     }, 80);
   };
 
+  const syncedCompletedDays = Math.max(summary.completedDays || 0, activeDayNumber);
+  const syncedPercentCompleted = Math.max(
+    summary.percentCompleted || 0,
+    Math.min(100, Math.round((syncedCompletedDays / 60) * 100))
+  );
+  const syncedAccumulatedWords = Math.min(
+    900,
+    Math.max(vocabDaysDone * 15, summary.masteredWordsCount || 0, syncedCompletedDays * 15)
+  );
+
   // Ring geometry for overall 60-day progress
   const ringRadius = 42;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringDashoffset =
-    ringCircumference - (Math.min(100, summary.percentCompleted) / 100) * ringCircumference;
+    ringCircumference - (Math.min(100, syncedPercentCompleted) / 100) * ringCircumference;
 
   const realStreak = Math.max(0, contextStreak || 0);
   const dailyGoalMinutes = userProfile.dailyStudyMinutesGoal || 45;
 
   return (
-    <div className="ielts-60-challenge-container w-full min-w-0 text-[#181614] space-y-5 pb-16">
-      {/* 0. ARCHETYPE A MASTHEAD: KỲ XUẤT BẢN (60 SỐ) + ROMAN COLOSSEUM 19TH-CENTURY ENGRAVING */}
+    <div className="ielts-60-challenge-container w-full min-w-0 text-[#181614] space-y-4 pb-16">
+      {/* 0. HERO BANNER ("TRANG BÌA BÁO"): LỊCH TRÌNH XUẤT BẢN — 60 SỐ ĐẶC BIỆT */}
       {!isFocusModeActive && (
-        <>
-          <HorizonEngravingHeader
-            engravingSrc={ENGRAVING_ASSETS.architecture.colosseumRome}
-            engravingAlt="Roman Colosseum 19th-Century Copperplate Engraving"
-            figLabel="FIG. II — AMPHITHEATRUM FLAVIUM"
-            className="min-h-[380px] sm:min-h-[420px] flex flex-col justify-center"
-            imagePositionClass="right-0 top-0 bottom-0"
-            imageWidthClass="w-[62%] sm:w-[58%] lg:w-[54%] max-w-none"
-            imageFitClass="h-full w-auto object-contain object-right-bottom"
-            imageStyle={{ height: '100%', width: 'auto', objectFit: 'contain', objectPosition: 'right bottom' }}
-            timerPageId="ky_xuat_ban"
-          >
-            <div className="space-y-1.5">
+        <HorizonEngravingHeader
+          engravingSrc={ENGRAVING_ASSETS.architecture.colosseumRome}
+          engravingAlt="Roman Colosseum 19th-Century Copperplate Engraving"
+          figLabel="FIG. II — AMPHITHEATRUM FLAVIUM"
+          imageWidthClass="w-full md:w-[48%] lg:w-[48%]"
+          imageFitClass="w-full h-full object-cover object-center"
+          timerPageId="ky_xuat_ban"
+        >
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
               {handleBack && (
-                <div className="flex items-center gap-2 mb-1">
-                  <button
-                    type="button"
-                    onClick={handleBack}
-                    className="px-2.5 py-1 rounded-[2px] bg-[#E9DCC2] hover:bg-[#C92532] border border-[#181614] text-[11px] font-bold text-[#181614] hover:text-[#F1E7D3] transition-colors flex items-center gap-1 cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3 h-3" />
-                    <span>Trang Nhất</span>
-                  </button>
-                  <AdminGuard>
-                    <button
-                      type="button"
-                      onClick={() => setIsImporterOpen(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] text-[11px] font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#181614] text-[#C92532] transition-colors cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>+ Nạp tư liệu kỳ báo</span>
-                    </button>
-                  </AdminGuard>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  className="px-2.5 py-1 rounded-[2px] bg-[#F3EAD6] hover:bg-[#C8202B] border border-[#1B1816] text-[10.5px] font-mono font-bold text-[#1B1816] hover:text-[#F3EAD6] transition-colors flex items-center gap-1 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3 h-3" />
+                  <span>Trang Nhất</span>
+                </button>
               )}
-
-              <div className="font-headline uppercase text-[#181614] leading-[0.94] tracking-[-0.01em]">
-                <div className="text-3xl sm:text-4xl lg:text-[44px]">LỊCH TRÌNH XUẤT BẢN —</div>
-                <div className="text-3xl sm:text-4xl lg:text-[42px] text-[#C92532] mt-0.5">60 SỐ ĐẶC BIỆT</div>
-              </div>
-              <p className="font-serif italic font-bold text-sm sm:text-base text-[#51483D] pt-1">
-                "Kế hoạch phát hành và rà soát chuyên đề xuyên suốt 60 kỳ liên tiếp."
-              </p>
+              <AdminGuard>
+                <button
+                  type="button"
+                  onClick={() => setIsImporterOpen(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] text-[10.5px] font-mono font-bold uppercase bg-[#F3EAD6] border border-[#C8202B] text-[#C8202B] hover:bg-[#C8202B] hover:text-[#F3EAD6] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Nạp tư liệu kỳ báo</span>
+                </button>
+              </AdminGuard>
             </div>
-          </HorizonEngravingHeader>
-        </>
+
+            <div className="font-headline uppercase text-[#1B1816] leading-[0.98] tracking-[-0.01em] text-[clamp(34px,3.6vw,52px)]">
+              <div>LỊCH TRÌNH XUẤT BẢN —</div>
+              <div className="text-[#C8202B] mt-0.5">60 SỐ ĐẶC BIỆT</div>
+            </div>
+
+            <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
+              “Kế hoạch phát hành và rà soát chuyên đề xuyên suốt 60 kỳ liên tiếp.”
+            </p>
+          </div>
+        </HorizonEngravingHeader>
       )}
 
       {/* 1. HERO BANNER: TIẾN ĐỘ TỔNG THỂ 60 NGÀY + MỤC TIÊU HẰNG NGÀY + NÚT TIẾP TỤC THỬ THÁCH */}
@@ -502,9 +508,9 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                 <span className="font-mono tabular-nums text-2xl font-black text-[#181614] leading-none">
-                  {summary.percentCompleted}%
+                  {syncedPercentCompleted}%
                 </span>
-                <span className="text-[11px] font-bold text-[#51483D] mt-1">độ hoàn thành</span>
+                <span className="text-[11px] font-bold text-[#5C5549] mt-1">độ hoàn thành</span>
               </div>
             </div>
 
@@ -514,18 +520,18 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                 Lịch Trình Xuất Bản 60 Số — Mục Tiêu {userProfile.targetBand || 'BAND 7.0+'}
               </h1>
               <p className="text-sm sm:text-base font-bold text-[#181614]">
-                <span className="text-[#C92532] font-extrabold font-mono">
+                <span className="text-[#8C1D18] font-extrabold font-mono">
                   KỲ #{String(currentDayData.day).padStart(2, '0')}/60:
                 </span>{' '}
                 {currentDayData.themeEn} ({currentDayData.title || currentDayData.themeVi})
               </p>
 
-              {/* 3 Vintage Aged-Paper Metric Boxes */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                <div className="px-3.5 py-2.5 rounded-[8px] bg-[#E9DCC2] border border-[#493B2D]/60 flex items-center gap-2.5">
-                  <Calendar className="w-5 h-5 text-[#C92532] shrink-0" />
+              {/* 3 Vintage Aged-Paper Metric Boxes (Collapsed Hairline Grid) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 border border-[#181614] bg-[#E9DCC2] divide-y sm:divide-y-0 sm:divide-x divide-[#181614] pt-0">
+                <div className="px-3.5 py-2.5 flex items-center gap-2.5">
+                  <Calendar className="w-5 h-5 text-[#8C1D18] shrink-0" />
                   <div className="min-w-0">
-                    <span className="text-[11px] font-semibold text-[#51483D] block">
+                    <span className="text-[11px] font-semibold text-[#5C5549] block">
                       Mục tiêu hàng ngày:
                     </span>
                     <strong className="text-sm font-extrabold text-[#181614]">
@@ -534,26 +540,26 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                   </div>
                 </div>
 
-                <div className="px-3.5 py-2.5 rounded-[8px] bg-[#E9DCC2] border border-[#493B2D]/60 flex items-center gap-2.5">
+                <div className="px-3.5 py-2.5 flex items-center gap-2.5">
                   <Clock className="w-5 h-5 text-[#2E5A36] shrink-0" />
                   <div className="min-w-0">
-                    <span className="text-[11px] font-semibold text-[#51483D] block">
+                    <span className="text-[11px] font-semibold text-[#5C5549] block">
                       Đã hoàn thành:
                     </span>
                     <strong className="text-sm font-extrabold text-[#181614] tabular-nums">
-                      {summary.completedDays}/60 ngày
+                      {syncedCompletedDays}/60 ngày ({Math.max(0, 60 - syncedCompletedDays)} kỳ còn lại)
                     </strong>
                   </div>
                 </div>
 
-                <div className="px-3.5 py-2.5 rounded-[8px] bg-[#E9DCC2] border border-[#493B2D]/60 flex items-center gap-2.5">
-                  <Trophy className="w-5 h-5 text-[#C92532] shrink-0" />
+                <div className="px-3.5 py-2.5 flex items-center gap-2.5">
+                  <Trophy className="w-5 h-5 text-[#8C1D18] shrink-0" />
                   <div className="min-w-0">
-                    <span className="text-[11px] font-semibold text-[#51483D] block">
+                    <span className="text-[11px] font-semibold text-[#5C5549] block">
                       Đã tích lũy:
                     </span>
                     <strong className="text-sm font-extrabold text-[#181614] tabular-nums">
-                      {vocabDaysDone * 15} / 900 từ học thuật
+                      {syncedAccumulatedWords} / 900 từ học thuật
                     </strong>
                   </div>
                 </div>
@@ -567,13 +573,13 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
             <div
               onClick={() => setShowCalendar(prev => !prev)}
               title="Nhấn để ẩn/hiện Bản đồ 60 ngày"
-              className="w-36 h-20 rounded-[6px] newspaper-red-grunge border border-[#181614] shadow-xs relative overflow-hidden cursor-pointer flex flex-col items-center justify-center p-2 select-none"
+              className="w-36 h-20 rounded-none newspaper-red-grunge border border-[#181614] relative overflow-hidden cursor-pointer flex flex-col items-center justify-center p-2 select-none"
             >
-              <div className="absolute inset-1 border border-dashed border-[#F1E7D3]/45 pointer-events-none" />
-              <span className="font-oswald text-[10px] uppercase tracking-widest text-[#F1E7D3]/90 font-bold">
+              <div className="absolute inset-1 border border-dashed border-[#E9DCC2]/45 pointer-events-none" />
+              <span className="font-oswald text-[10px] uppercase tracking-widest text-[#E9DCC2]/90 font-bold">
                 STREAK • {realStreak} NGÀY
               </span>
-              <span className="font-headline text-lg uppercase tracking-wider text-[#F1E7D3] leading-tight">
+              <span className="font-headline text-lg uppercase tracking-wider text-[#E9DCC2] leading-tight">
                 {showCalendar ? 'ẨN BẢN ĐỒ' : 'BẢN ĐỒ 60 NGÀY'}
               </span>
             </div>
@@ -581,10 +587,9 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
             <button
               type="button"
               onClick={handleContinueChallenge}
-              className="w-full py-2.5 px-4 rounded-[8px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border border-[#181614] text-xs sm:text-sm font-extrabold shadow-[2px_2px_0px_#181614] flex items-center justify-center gap-2 cursor-pointer transition-all active:translate-y-0.5"
+              className="w-full py-2.5 px-4 rounded-none bg-[#8C1D18] hover:bg-[#6E1511] text-[#E9DCC2] border border-[#181614] text-xs sm:text-sm font-extrabold flex items-center justify-center cursor-pointer transition-colors"
             >
               <span>Tiếp tục thử thách</span>
-              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -592,21 +597,16 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
 
       {/* 2. THANH TIẾN ĐỘ 5 KỸ NĂNG IELTS TOÀN DIỆN */}
       <section
-        className={`space-y-3 ${
+        className={`space-y-2.5 ${
           isFocusModeActive ? 'hidden' : ''
         }`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base sm:text-lg font-extrabold text-[#181614] flex items-center gap-2">
-              <span className="text-[#C92532] text-lg">⚡</span>
-              <span>Thanh Tiến Độ 5 Kỹ Năng IELTS Toàn Diện</span>
-            </h2>
-            <p className="text-xs text-[#51483D]">
-              Theo dõi sát sao mức độ hoàn thành của cả 5 kỹ năng xuyên suốt 60 ngày thử thách!
-            </p>
-          </div>
-          <span className="text-xs font-bold text-[#C92532] bg-[#F1E7D3] border border-[#C92532]/60 px-3.5 py-1.5 rounded-full self-start sm:self-auto">
+          <h2 className="text-base sm:text-lg font-extrabold text-[#181614] flex items-center gap-2">
+            <span className="text-[#C92532] text-lg">⚡</span>
+            <span>Thanh Tiến Độ 5 Kỹ Năng IELTS Toàn Diện</span>
+          </h2>
+          <span className="text-xs font-bold text-[#C92532] bg-[#F1E7D3] border border-[#C92532]/60 px-3.5 py-1 rounded-full self-start sm:self-auto">
             Đồng bộ dữ liệu thời gian thực
           </span>
         </div>
@@ -653,47 +653,18 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
 
       {/* 3. LỊCH TRÌNH 60 NGÀY (DẢI TUẦN HIỆN TẠI + BẢN ĐỒ 60 NGÀY MỞ RỘNG) */}
       <section
-        className={`space-y-3 ${
+        className={`space-y-2.5 ${
           isFocusModeActive ? 'hidden' : ''
         }`}
       >
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base sm:text-lg font-extrabold text-[#181614] flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#C92532]" />
-              <span>
-                Lịch Trình Xuất Bản — Tuần {currentDayData.week} (KỲ #{String(currentWeekDays[0]?.day || 1).padStart(2, '0')} - KỲ #
-                {String(currentWeekDays[currentWeekDays.length - 1]?.day || 7).padStart(2, '0')})
-              </span>
-            </h2>
-            <p className="text-xs text-[#51483D]">
-              Nhấn vào bất kỳ kỳ xuất bản nào để chuyển nhanh chuyên đề hoặc mở toàn bộ lịch trình 60 số!
-            </p>
-          </div>
-
-          {/* Day Switcher Dropdown */}
-          <div className="flex items-center gap-2 self-start md:self-auto">
-            <select
-              value={activeDayNumber}
-              onChange={e => handleSelectDay(Number(e.target.value))}
-              aria-label="Chọn kỳ trong lịch trình xuất bản"
-              className="bg-[#F1E7D3] border border-[#493B2D] focus:border-[#C92532] rounded-[8px] px-3.5 py-2 text-xs font-extrabold text-[#181614] outline-hidden cursor-pointer shadow-2xs"
-            >
-              {allChallengeDays.map(d => {
-                const done = dayStatuses[d.day]?.vocab && dayStatuses[d.day]?.writing;
-                const label =
-                  d.displayLabel ||
-                  (d.day <= 60
-                    ? `KỲ #${String(d.day).padStart(2, '0')}/60: ${d.themeEn} (${d.title || d.themeVi})`
-                    : `KỲ #${String(d.day).padStart(2, '0')} (PDF): ${d.themeVi}`);
-                return (
-                  <option key={d.day} value={d.day}>
-                    {label} {done ? '✓' : ''}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base sm:text-lg font-extrabold text-[#181614] flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-[#C92532]" />
+            <span>
+              Lịch Trình Xuất Bản — Tuần {currentDayData.week} (KỲ #{String(currentWeekDays[0]?.day || 1).padStart(2, '0')} - KỲ #
+              {String(currentWeekDays[currentWeekDays.length - 1]?.day || 7).padStart(2, '0')})
+            </span>
+          </h2>
         </div>
 
         {/* Horizontal Roadmap Strip with Left/Right Arrows matching Reference Image 3 */}
@@ -797,42 +768,35 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
       {/* 4. CÁC NHIỆM VỤ THEO NGÀY (ACTIVE DAY WORKSPACE FOR ALL 5 SKILLS + KHO KIẾN THỨC PDF MỞ RỘNG) */}
       <div
         ref={practiceWorkspaceRef}
-        className={`newspaper-card rounded-[10px] p-5 sm:p-6 space-y-4 ${
+        className={`newspaper-card rounded-[10px] p-4 sm:p-5 space-y-3 ${
           isFocusModeActive ? 'hidden' : ''
         }`}
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+          <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-oswald text-xs font-bold uppercase text-[#C92532] bg-[#E9DCC2] px-3 py-1 rounded-full border border-[#C92532]/50">
-                TUẦN {currentDayData.week} -{' '}
-                {currentDayData.day <= 60
-                  ? `KỲ #${String(currentDayData.day).padStart(2, '0')} / 60`
-                  : `KỲ #${String(currentDayData.day).padStart(2, '0')} (PDF)`}
-              </span>
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#181614] tracking-tight">
+                KỲ #{String(currentDayData.day).padStart(2, '0')}: {currentDayData.themeEn} (
+                {currentDayData.title || currentDayData.themeVi})
+              </h2>
               {currentDayData.speaking?.sourceType === 'vstep_28_bank' && (
-                <span className="text-[11px] font-bold text-[#181614] bg-[#E9DCC2] px-3 py-1 rounded-full border border-[#493B2D]/60">
+                <span className="text-[11px] font-bold text-[#181614] bg-[#E9DCC2] px-2.5 py-0.5 rounded-full border border-[#493B2D]/60">
                   🎙️ Kèm Đề Thi VSTEP (Đề {currentDayData.speaking.originalTestId})
                 </span>
               )}
               {isDayFullyDone && (
-                <span className="text-xs font-bold text-[#2E5A36] bg-[#E9DCC2] px-3 py-1 rounded-full border border-[#2E5A36] flex items-center gap-1">
+                <span className="text-xs font-bold text-[#2E5A36] bg-[#E9DCC2] px-2.5 py-0.5 rounded-full border border-[#2E5A36] flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#2E5A36]" />
                   <span>Đã xuất bản KỲ #{String(currentDayData.day).padStart(2, '0')}</span>
                 </span>
               )}
             </div>
-
-            <h2 className="text-xl sm:text-2xl font-extrabold text-[#181614] tracking-tight">
-              KỲ #{String(currentDayData.day).padStart(2, '0')}: {currentDayData.themeEn} (
-              {currentDayData.title || currentDayData.themeVi})
-            </h2>
             <p className="text-xs sm:text-sm text-[#51483D]">{currentDayData.description}</p>
           </div>
         </div>
 
         {/* 5 Skill & Knowledge Bank Section Tabs matching Reference Image 3 */}
-        <div className="pt-3 border-t border-[#493B2D]/35 flex items-center gap-2 overflow-x-auto scrollbar-none">
+        <div className="pt-2.5 border-t border-[#493B2D]/35 flex items-center gap-2 overflow-x-auto scrollbar-none">
           <button
             type="button"
             onClick={() => setActiveSection('vocab')}

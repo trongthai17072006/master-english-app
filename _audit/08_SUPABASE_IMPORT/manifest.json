@@ -4,10 +4,10 @@
   "import_batch_id": "9b9c7c85-c47f-5dac-824e-b5bf703c4037",
   "fixed_timestamp": "2026-11-05T00:00:00.000Z",
   "source_datasets": {
-    "vocabDatabase_json_count": 3650,
+    "vocabDatabase_json_count": 4984,
     "existingVocab_json_count": 104,
     "vstep_pdf_vocab_bank_count": 20,
-    "merged_runtime_vocab_count": 3666,
+    "merged_runtime_vocab_count": 5000,
     "expanded_pdf_structures_count": 77,
     "vstep_pdf_structures_count": 12,
     "challenge_days_count": 66,
@@ -30,16 +30,16 @@
       "csv_file": "02_vocabulary_categories.csv",
       "json_file": "02_vocabulary_categories.json",
       "row_count": 42,
-      "csv_sha256": "c79101734f31730be897ce79dfa0f5a26c6376e8bf39b99f878970848e096f54",
-      "json_sha256": "09a6f077e63f877450425b998661e31b123a738a748b1e4c45588315d1280e1f"
+      "csv_sha256": "65084aceea371e4c9a5a3628cd94dcb715f90cf06b72913f3a914cb895cd5562",
+      "json_sha256": "ab84209760b93db61327f2e665e9eb3bd6c90e2e75026e027d9f65720f290890"
     },
     {
       "table": "vocabulary",
       "csv_file": "03_vocabulary.csv",
       "json_file": "03_vocabulary.json",
-      "row_count": 3666,
-      "csv_sha256": "dabddbc3b944a550d49c0acadc7bcad4a17c39797f9dae4d10645a9c545588a4",
-      "json_sha256": "4f74b6b168ed8df1b77be1b353b469cdf92d31fa05f042cc2dd4c5a484bbc2ee"
+      "row_count": 5000,
+      "csv_sha256": "8d31177126f3af22f6df50f5ce1543d05f4e599e8c1b862cf1c1eeda5e1dd7c7",
+      "json_sha256": "c12461a73f19857a3cbd532a504e1b8627e2230e9bb9ffd68f6f57fe76138773"
     },
     {
       "table": "grammar_structures",
@@ -54,16 +54,16 @@
       "csv_file": "05_curriculum_days.csv",
       "json_file": "05_curriculum_days.json",
       "row_count": 66,
-      "csv_sha256": "0a6439ba0849ef676787458da1e7bdffb9ac4f3b404ffd153d091660085c6d99",
-      "json_sha256": "598b6f4a2144998b6ad95b882d69cecc111fa4ecc86280ba8e152b4711bca587"
+      "csv_sha256": "d9ccd46f59c98fcd2c8113d485f45117f048773b3095e777e62d781edc2231b6",
+      "json_sha256": "b86c03638199a3e90f258374d2ea1e5654836307297d56920d67876ae95ba44e"
     },
     {
       "table": "curriculum_day_vocab",
       "csv_file": "06_curriculum_day_vocab.csv",
       "json_file": "06_curriculum_day_vocab.json",
       "row_count": 990,
-      "csv_sha256": "361ca866712d21ae62d3b492913d47ea18362cd4585e824db4c013087c65c482",
-      "json_sha256": "ef02f2994df6d517970da2288c05ad3b2bf308c2a4aebda0901e11a64460f85f"
+      "csv_sha256": "70e00b394da91834add35bcf3c938171cd928cabf694c8d1bde12ab4c592ada0",
+      "json_sha256": "2dd2915869a90a452e55a1ae33d71db295d05f036ed53ef9735f6c92888bea2e"
     },
     {
       "table": "ielts_speaking_topics",

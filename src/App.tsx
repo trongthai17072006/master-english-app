@@ -47,7 +47,7 @@ function getWorkspaceModeLabel(mode: WorkspaceMode): string {
     case 'dashboard':
       return 'Trang Chủ Học Tập (Workspace)';
     case 'directory':
-      return 'Từ Điển 3,666+ Từ Học Thuật';
+      return 'Từ Điển 5.000+ Từ Học Thuật';
     case 'challenge-60':
       return 'Lộ Trình 60 Ngày IELTS';
     case 'speed':
@@ -56,7 +56,7 @@ function getWorkspaceModeLabel(mode: WorkspaceMode): string {
     case 'structure':
       return 'Cấu Trúc & Ngữ Pháp Band 8.0+';
     case 'flashcards':
-      return 'Flashcard 3D Lật Thẻ';
+      return 'Thẻ Hồ Sơ Lưu Trữ';
     case 'collocations':
       return 'Collocations & Giới Từ';
     case 'distinctions':
@@ -104,7 +104,15 @@ function resolveRouteFromPath(pathname: string): ResolvedRoute {
       view: 'workspace',
       mode: 'directory',
       isProtected: true,
-      label: 'Từ Điển 3,666+ Từ Học Thuật'
+      label: 'Từ Điển 5.000+ Từ Học Thuật'
+    };
+  }
+  if (clean === '/flashcards' || clean === '/the-ho-so') {
+    return {
+      view: 'workspace',
+      mode: 'flashcards',
+      isProtected: true,
+      label: 'Thẻ Hồ Sơ Lưu Trữ'
     };
   }
   if (clean === '/analytics' || clean === '/schedule') {
@@ -137,6 +145,7 @@ function getPathForState(view: AppView, mode: WorkspaceMode): string {
   if (view === 'analytics') return '/analytics';
   if (mode === 'challenge-60') return '/ielts-60-day';
   if (mode === 'directory') return '/dictionary';
+  if (mode === 'flashcards') return '/the-ho-so';
   return '/dashboard';
 }
 

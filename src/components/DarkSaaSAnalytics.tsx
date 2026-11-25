@@ -399,6 +399,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [isGmailModalOpen, setIsGmailModalOpen] = useState<boolean>(false);
   const [backupToastText, setBackupToastText] = useState<string | null>(null);
+  const [isArchiveLogOpen, setIsArchiveLogOpen] = useState<boolean>(false);
 
   const handleQuickExportBackup = () => {
     try {
@@ -442,6 +443,50 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
     }
     return `${m} phút ${s > 0 ? `${s}s` : ''}`.trim();
   };
+
+  // Map raw topic codes (e.g. so_do -> Sơ Đồ Liên Đới, quy_chuan -> Quy Chuẩn Hành Văn)
+  const formatSessionTopics = (topics: string[]): string => {
+    const TOPIC_CODE_MAP: Record<string, string> = {
+      so_do: 'Sơ Đồ Liên Đới',
+      so_do_lien_doi: 'Sơ Đồ Liên Đới',
+      quy_chuan: 'Quy Chuẩn Hành Văn',
+      the_ho_so: 'Thẻ Hồ Sơ Từ Vựng',
+      ky_xuat_ban: 'Kỳ Xuất Bản (60 Số)',
+      chuyen_de: 'Chuyên Đề Ngữ Cảnh',
+      kho_chu: 'Kho Chữ Tốc Độ',
+      tham_dinh: 'Thẩm Định Từ Đồng Nghĩa',
+      ban_dinh_chinh: 'Bản Đính Chính',
+      tong_kho: 'Tổng Kho Tư Liệu',
+      phoi_ngu: 'Phối Ngữ Học Thuật'
+    };
+
+    const mapped: string[] = [];
+    for (const rawItem of topics || []) {
+      const parts = String(rawItem)
+        .split(',')
+        .map(p => p.trim())
+        .filter(Boolean);
+      for (const part of parts) {
+        const key = part.toLowerCase();
+        const label = TOPIC_CODE_MAP[key] || part;
+        if (!mapped.includes(label)) {
+          mapped.push(label);
+        }
+      }
+    }
+    return mapped.length > 0 ? mapped.join(', ') : 'Academic Editorial';
+  };
+
+  // Filter out junk 0 phút 1s (+0 tư liệu) sessions from the log table and featured session card
+  const validSessionLogs = useMemo(() => {
+    return completedSessions.filter(s => {
+      const isJunk =
+        s.durationSeconds <= 5 &&
+        s.wordsMastered.length === 0 &&
+        s.quizQuestionsAnswered === 0;
+      return !isJunk;
+    });
+  }, [completedSessions]);
 
   // ----------------------------------------------------------------------
   // 1. CALCULATE BÁO CÁO 1 NGÀY (HÔM NAY) + LIVE SECOND-BY-SECOND SYNC
@@ -1320,7 +1365,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
         dateStr: fmtDate(firstS.startTime),
         timestamp: firstS.startTime,
         title: 'Khởi tạo ca trực biên tập đầu tiên tại tòa soạn',
-        detail: `Thời lượng ${formatDuration(firstS.durationSeconds)} (${firstS.topics.join(', ')})`
+        detail: `Thời lượng ${formatDuration(firstS.durationSeconds)} (${formatSessionTopics(firstS.topics)})`
       });
     }
 
@@ -1389,7 +1434,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
         matchingSessions.reduce((acc, s) => acc + s.durationSeconds, 0)
       )}`,
       dateStr,
-      sessions: matchingSessions,
+      sessions: matchingSessions.map(s => ({ ...s, topics: [formatSessionTopics(s.topics)] })),
       wordsMasteredIds: Array.from(new Set(wordsMastered)),
       wordsReviewedIds: Array.from(new Set(wordsReviewed))
     });
@@ -1397,14 +1442,15 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
   };
 
   const handleOpenSessionDrawer = (session: SessionRecord) => {
+    const mappedTopicLabel = formatSessionTopics(session.topics);
     setSelectedDrawerData({
       type: 'session',
-      title: `Biên Bản Ca Trực: ${session.topics.join(', ') || 'Academic Editorial'}`,
+      title: `Biên Bản Ca Trực: ${mappedTopicLabel}`,
       subtitle: `${new Date(session.startTime).toLocaleString('vi-VN')} · ${formatDuration(
         session.durationSeconds
       )}`,
       dateStr: session.dateString,
-      sessions: [session],
+      sessions: [{ ...session, topics: [mappedTopicLabel] }],
       wordsMasteredIds: session.wordsMastered,
       wordsReviewedIds: session.wordsReviewed
     });
@@ -1448,125 +1494,132 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
     }
   };
 
+  const featuredSession =
+    (lastCompletedSession &&
+    !(
+      lastCompletedSession.durationSeconds <= 5 &&
+      lastCompletedSession.wordsMastered.length === 0 &&
+      lastCompletedSession.quizQuestionsAnswered === 0
+    )
+      ? lastCompletedSession
+      : null) ||
+    validSessionLogs[0] ||
+    lastCompletedSession ||
+    completedSessions[0] ||
+    null;
+
   return (
-    <div className="min-h-screen py-3 sm:py-5 px-3 sm:px-6 lg:px-8 text-[#181614] transition-colors">
+    <div
+      className="min-h-screen py-3 sm:py-5 px-3 sm:px-6 lg:px-8 text-[#181614] relative overflow-hidden"
+      style={{
+        backgroundColor: '#2B2118',
+        backgroundImage:
+          'radial-gradient(ellipse at 50% 42%, rgba(218, 198, 164, 0.92) 42%, rgba(116, 84, 52, 0.78) 82%, rgba(36, 26, 18, 0.96) 100%), url("/assets/05_antique_world_map.png")',
+        backgroundSize: 'cover, 520px auto',
+        backgroundAttachment: 'fixed',
+      }}
+    >
       {/* ====================================================================
-          VINTAGE NEWSPAPER MASTHEAD + FILTER TOOLBAR (SEAMLESS PRINT INTEGRATION)
+          VINTAGE NEWSPAPER MASTHEAD + HERO BANNER ("TÒA SOẠN HOÀI CỔ")
           ==================================================================== */}
-      <div className="max-w-7xl mx-auto mb-5 space-y-3.5">
-        {/* Top Publication Issue Strip */}
-        <div className="border-y-2 border-[#181614] py-1.5 px-3 flex items-center justify-between text-xs font-oswald uppercase tracking-[0.18em] text-[#2C2520] bg-[#E9DCC2]/90">
-          <span className="hidden sm:inline font-bold">VOL. IV • ISSUE NO. 60</span>
-          <span className="mx-auto font-bold text-[#181614] tracking-[0.16em]">
-            TÒA SOẠN HỌC THUẬT &nbsp;|&nbsp; NGÔN TỪ - TRI THỨC - BẢN LĨNH
+      <div className="max-w-7xl mx-auto mb-4 space-y-3 relative z-10">
+        {/* a) Masthead Strip: mono căn giữa, kẻ chỉ trên-dưới */}
+        <div className="border-y-2 border-[#3E2F21] bg-[#EADBC0] py-1.5 px-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.15em] text-[#181614] shadow-[0_3px_10px_rgba(0,0,0,0.3)]">
+          <span>VOL. IV • ISSUE NO. 60</span>
+          <span className="text-center">TÒA SOẠN HỌC THUẬT &nbsp;|&nbsp; NGÔN TỪ · TRI THỨC · BẢN LĨNH</span>
+          <span className="text-[#991B1B] flex items-center gap-1">
+            <Crown className="w-3.5 h-3.5 text-[#8B6508] fill-[#8B6508]" />
+            <span>MASTER ENGLISH PRESS</span>
           </span>
-          <span className="hidden sm:inline font-bold text-[#C92532]">MASTER ENGLISH PRESS</span>
         </div>
 
-        {/* Main 3-Column Editorial Masthead Banner (Seamless Engravings on Aged Paper) */}
-        <div className="relative border-b-2 border-[#181614] pb-4 grid grid-cols-1 lg:grid-cols-12 items-center gap-4 overflow-hidden">
-          {/* Subtle Atmospheric Himalaya Watermark in Masthead Center */}
+        {/* b) HERO BANNER ĐẦU TRANG: BÀN LÀM VIỆC TÒA SOẠN & TỜ GIẤY XÉ VIỀN TRUNG TÂM */}
+        <div
+          className="banner-container relative rounded-[4px] border-2 border-[#2A1F16] px-4 sm:px-8 py-8 min-h-[340px] md:min-h-[380px] flex items-center justify-center bg-[#231911] shadow-[0_14px_32px_rgba(0,0,0,0.55)] overflow-hidden"
+          style={{
+            backgroundImage: 'url("/assets/01_newsroom_hero_header.png")',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center center',
+            backgroundRepeat: 'no-repeat',
+          }}
+        >
+          {/* Ambient warm desk vignette overlay */}
           <div
-            className="pointer-events-none select-none absolute inset-x-1/4 inset-y-0 opacity-[0.07]"
+            className="pointer-events-none select-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(15,10,6,0.42)_100%)]"
             aria-hidden="true"
-          >
-            <img
-              src={VINTAGE_EDITORIAL_ASSETS.architecture.himalayaMonasteryPilgrimage}
-              alt=""
-              className="w-full h-full object-cover vintage-print-seamless mask-radial-soft"
-            />
-          </div>
+          />
 
-          {/* Left: Seamless Woodcut Scholar Cat Wearing Academic Mortarboard Cap & Glasses Reading Book */}
-          <div className="lg:col-span-3 flex items-center justify-center lg:justify-start relative z-10">
-            <div className="w-48 h-32 sm:w-56 sm:h-36 -my-2 select-none pointer-events-none">
-              <img
-                src={VINTAGE_EDITORIAL_ASSETS.mascot.glassesBook}
-                alt="Scholar Cat Wearing Mortarboard Cap Reading Book"
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover scale-[1.15] object-center vintage-print-seamless mask-radial-soft block"
-              />
-            </div>
-          </div>
-
-          {/* Center: Editorial Circulation Report Masthead + Red Brushstroke Underline */}
-          <div className="lg:col-span-5 text-center space-y-1.5 relative z-10">
-            <div className="inline-block relative">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.25em] text-[#C92532] mb-1">
-                CIRCULATION &amp; NEWSROOM METRICS
-              </div>
-              <h1 className="font-serif font-black text-2xl sm:text-3xl lg:text-[34px] uppercase tracking-tight text-[#181614] leading-tight">
-                BÁO CÁO PHÁT HÀNH &amp; SỐ LIỆU TÒA SOẠN
-              </h1>
-              {/* Bold Red Brushstroke Underline */}
-              <svg
-                viewBox="0 0 320 14"
-                className="w-full h-3 mt-1 overflow-visible"
-                preserveAspectRatio="none"
-              >
-                <path
-                  d="M4 8 Q160 2 316 7 L312 12 Q160 7 8 12 Z"
-                  fill="#C92532"
-                />
-              </svg>
-            </div>
-            <p className="font-serif italic font-bold text-xs sm:text-sm text-[#2C2520]">
-              “Thống kê thời lượng làm việc tại tòa soạn, năng suất biên tập và chỉ số lưu giữ tư liệu.”
-            </p>
-          </div>
-
-          {/* Right: "Data speaks. We listen." + Red Postal Stamp + Seamless Big Ben Woodcut Engraving */}
-          <div className="lg:col-span-4 flex items-center justify-center lg:justify-end gap-2 relative z-10">
-            <div className="text-right space-y-2 relative z-10">
-              <p className="font-serif italic font-bold text-lg sm:text-xl text-[#181614] leading-tight">
-                Data speaks.
-                <br />
-                We listen.
-              </p>
-              {/* Circular Red Vintage Postal Stamp */}
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full border-2 border-dashed border-[#C92532] text-[#C92532] p-1 -rotate-12 select-none bg-[#F1E7D3] shadow-[2px_2px_0px_#181614]">
-                <div className="w-full h-full rounded-full border border-[#C92532] flex flex-col items-center justify-center text-[8px] font-oswald font-bold uppercase leading-tight text-center">
-                  <span>★ TÒA SOẠN ★</span>
-                  <span className="text-[9.5px] font-black">KIỂM ĐỊNH</span>
-                  <span>VERIFIED</span>
+          {/* Mảnh Giấy Báo Xé Viền (Torn Parchment Centerpiece) ở chính giữa Banner */}
+          <div className="relative z-10 w-full max-w-[540px] md:max-w-[590px] mx-auto my-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)]">
+            <div
+              className="relative bg-[#EFE3C8] px-6 sm:px-10 py-6 sm:py-8 text-center border border-[#C5B08B]/80"
+              style={{
+                backgroundColor: '#EFE3C8',
+                backgroundImage:
+                  'radial-gradient(ellipse at 50% 45%, rgba(255,250,238,0.55) 0%, rgba(239,227,200,0.92) 65%, rgba(214,194,156,0.88) 100%), var(--fiber), var(--grain)',
+                clipPath:
+                  'polygon(1% 3%, 4% 0.5%, 9% 2%, 15% 0%, 22% 1.8%, 29% 0.4%, 36% 1.6%, 44% 0%, 51% 1.5%, 59% 0.3%, 67% 1.7%, 75% 0.2%, 83% 1.8%, 90% 0.5%, 96% 2%, 99.2% 4%, 98.4% 14%, 99.6% 25%, 98.6% 37%, 99.8% 49%, 98.5% 61%, 99.5% 73%, 98.3% 85%, 99.2% 96%, 95% 99.2%, 88% 98%, 80% 99.6%, 72% 98.2%, 64% 99.5%, 55% 98.3%, 47% 99.7%, 39% 98.1%, 31% 99.4%, 23% 98%, 15% 99.5%, 7% 98.2%, 1.5% 96.5%, 0.4% 86%, 1.6% 74%, 0.3% 62%, 1.5% 50%, 0.5% 38%, 1.7% 26%, 0.4% 14%)',
+              }}
+            >
+              {/* Subtle inner aged newspaper rule */}
+              <div className="space-y-2.5 sm:space-y-3">
+                {/* Dòng phụ đỏ */}
+                <div className="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-[0.25em] text-[#991B1B]">
+                  CIRCULATION &amp; NEWSROOM METRICS
                 </div>
-              </div>
-            </div>
 
-            {/* Seamless Big Ben Architectural Woodcut Engraving */}
-            <div className="w-40 h-32 sm:w-44 sm:h-36 -my-2 select-none pointer-events-none">
-              <img
-                src={VINTAGE_EDITORIAL_ASSETS.architecture.bigBen}
-                alt="Big Ben Clock Tower Engraving"
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover scale-[1.15] object-center vintage-print-seamless mask-radial-soft block"
-              />
+                {/* Đường kẻ chỉ mảnh phía trên tiêu đề */}
+                <div className="flex items-center justify-center gap-2 max-w-xs mx-auto">
+                  <span className="h-[1px] flex-1 bg-[#991B1B]/55" />
+                  <span className="w-1.5 h-1.5 rotate-45 bg-[#991B1B]" />
+                  <span className="h-[1px] flex-1 bg-[#991B1B]/55" />
+                </div>
+
+                {/* Tiêu đề chính */}
+                <h1 className="font-serif font-black text-4xl md:text-5xl uppercase tracking-tight text-[#1A1612] leading-[1.12]">
+                  BÁO CÁO PHÁT HÀNH
+                  <span className="block mt-1">&amp; SỐ LIỆU TÒA SOẠN</span>
+                </h1>
+
+                {/* Đường kẻ chỉ mảnh ngăn cách */}
+                <div className="flex items-center justify-center gap-2 max-w-sm mx-auto pt-1">
+                  <span className="h-[1px] flex-1 bg-[#5C4938]/55" />
+                  <span className="w-1.5 h-1.5 rotate-45 bg-[#991B1B]" />
+                  <span className="h-[1px] flex-1 bg-[#5C4938]/55" />
+                </div>
+
+                {/* Dòng trích dẫn nghiêng bên dưới */}
+                <p className="font-serif italic font-bold text-sm sm:text-base text-[#2C251E] max-w-lg mx-auto leading-relaxed pt-0.5">
+                  “Thống kê thời lượng làm việc tại tòa soạn, năng suất biên tập và chỉ số lưu giữ tư liệu.”
+                </p>
+              </div>
             </div>
           </div>
         </div>
 
         {backupToastText && (
-          <div className="p-3 rounded-[2px] bg-[#F1E7D3] border-2 border-[#2E5A36] text-[#2E5A36] text-xs sm:text-sm font-bold flex items-center justify-between gap-3">
+          <div className="p-3 rounded-[3px] bg-[#EADBC0] border-2 border-[#1E5631] text-[#1E5631] text-xs sm:text-sm font-bold flex items-center justify-between gap-3 shadow-md">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#2E5A36] shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-[#1E5631] shrink-0" />
               <span>{backupToastText}</span>
             </div>
             <button
               type="button"
               onClick={() => setBackupToastText(null)}
-              className="text-[#2E5A36] hover:text-[#181614] cursor-pointer"
+              className="text-[#1E5631] hover:text-[#181614] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        {/* Unified Vintage Newspaper Filter Bar with Synchronized Lucide Editorial Icons */}
-        <div className="newspaper-card rounded-[2px] p-3 space-y-2.5 border-2 border-[#181614] shadow-[3px_3px_0px_#181614]">
+        {/* Unified Vintage Newspaper Filter Bar on #EADBC0 Parchment */}
+        <div
+          className="rounded-[4px] p-3 space-y-2.5 border border-[#6E5A44] bg-[#EADBC0] shadow-[0_6px_16px_rgba(18,14,10,0.35),inset_0_1px_0_rgba(255,248,234,0.65)]"
+          style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {/* Left Primary Time Filters (100% Synchronized Icons & Newsroom Labels) */}
+            {/* Left Primary Time Filters */}
             <div className="flex items-center gap-1.5 flex-wrap">
               {[
                 { id: 'today', label: 'Hôm Nay', icon: Calendar },
@@ -1582,41 +1635,41 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveReportTab(tab.id as ReportTab)}
-                    className={`px-3.5 py-1.5 rounded-[2px] text-xs font-extrabold transition-all cursor-pointer border-[1.5px] inline-flex items-center gap-1.5 ${
+                    className={`px-3.5 py-1.5 rounded-[3px] text-xs font-extrabold transition-all cursor-pointer border inline-flex items-center gap-1.5 ${
                       isActive
-                        ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-[2px_2px_0px_#181614]'
-                        : 'bg-[#E9DCC2] text-[#181614] border-[#181614] hover:bg-[#DCC9A8] hover:border-[#C92532]'
+                        ? 'bg-[#991B1B] text-[#F5EBD6] border-[#3E2723] shadow-[0_2px_4px_rgba(0,0,0,0.3)]'
+                        : 'bg-[#DFC9A6] text-[#181614] border-[#8B7355] hover:bg-[#D5BC93] hover:border-[#991B1B]'
                     }`}
                   >
-                    <TabIcon className={`w-3.5 h-3.5 ${isActive ? 'text-[#F1E7D3]' : 'text-[#C92532]'}`} />
+                    <TabIcon className={`w-3.5 h-3.5 ${isActive ? 'text-[#F5EBD6]' : 'text-[#991B1B]'}`} />
                     <span>{tab.label}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Right Quick Actions: Sao Lưu Hồ Sơ, Gửi Bản Tin Gmail & Hồ Sơ Chuyên Sâu */}
+            {/* Right Quick Actions: Sao Lưu Hồ Sơ, Gửi Báo Cáo Gmail & Thẩm Định Chuyên Sâu */}
             <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={handleQuickExportBackup}
-                className="px-3 py-1.5 rounded-[2px] border-[1.5px] border-[#181614] bg-[#E9DCC2] hover:bg-[#DCC9A8] text-xs font-bold text-[#181614] transition-all flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-[3px] border border-[#8B7355] bg-[#DFC9A6] hover:bg-[#D5BC93] text-xs font-bold text-[#181614] transition-all flex items-center gap-1.5 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]"
                 title="Tải toàn bộ hồ sơ tòa soạn về máy dưới dạng file .JSON"
               >
-                <Download className="w-3.5 h-3.5 text-[#2E5A36]" />
+                <Download className="w-3.5 h-3.5 text-[#1E5631]" />
                 <span>Sao Lưu Hồ Sơ (.JSON)</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsGmailModalOpen(true)}
-                className={`px-3 py-1.5 rounded-[2px] border-[1.5px] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[3px] border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                   isGmailModalOpen
-                    ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
-                    : 'bg-[#E9DCC2] text-[#181614] border-[#181614] hover:border-[#C92532]'
+                    ? 'bg-[#991B1B] text-[#F5EBD6] border-[#3E2723]'
+                    : 'bg-[#DFC9A6] text-[#181614] border-[#8B7355] hover:border-[#991B1B]'
                 }`}
               >
-                <Mail className={`w-3.5 h-3.5 ${isGmailModalOpen ? 'text-[#F1E7D3]' : 'text-[#C92532]'}`} />
+                <Mail className={`w-3.5 h-3.5 ${isGmailModalOpen ? 'text-[#F5EBD6]' : 'text-[#991B1B]'}`} />
                 <span>Gửi Báo Cáo Gmail</span>
               </button>
 
@@ -1626,24 +1679,24 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                   setIsDeepDiveMode(prev => !prev);
                   setActiveReportTab(prev => (prev === 'all' ? '7days' : 'all'));
                 }}
-                className={`px-3 py-1.5 rounded-[2px] border-[1.5px] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[3px] border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                   isDeepDiveMode || activeReportTab === 'all'
-                    ? 'bg-[#181614] text-[#F1E7D3] border-[#181614] shadow-[2px_2px_0px_#C92532]'
-                    : 'bg-[#F1E7D3] text-[#181614] border-[#181614] hover:border-[#C92532]'
+                    ? 'bg-[#181614] text-[#F1E7D3] border-[#181614] shadow-[2px_2px_0px_#991B1B]'
+                    : 'bg-[#DFC9A6] text-[#181614] border-[#8B7355] hover:border-[#991B1B]'
                 }`}
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#C92532]" />
+                <Sparkles className="w-3.5 h-3.5 text-[#991B1B]" />
                 <span>Thẩm Định Chuyên Sâu</span>
               </button>
             </div>
           </div>
 
           {/* Secondary specialized inspection links aligned right */}
-          <div className="flex items-center justify-between flex-wrap gap-2 pt-1.5 border-t border-[#493B2D]/35">
-            <span className="font-mono text-[11px] font-semibold text-[#51483D]">
+          <div className="flex items-center justify-between flex-wrap gap-2 pt-1.5 border-t border-[#8B7355]/40">
+            <span className="font-mono text-[11px] font-semibold text-[#4A3F35]">
               {periodComparison}
             </span>
-            <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-2.5 flex-wrap">
               {[
                 { id: 'session', label: 'Biên Bản Ca Trực', icon: <Clock className="w-3.5 h-3.5" /> },
                 { id: '3months', label: 'Ma Trận 90 Kỳ', icon: <Layers className="w-3.5 h-3.5" /> },
@@ -1655,10 +1708,10 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveReportTab(tab.id as ReportTab)}
-                    className={`px-2.5 py-1 rounded-[2px] text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-[3px] text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
                       isActive
-                        ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614]'
-                        : 'text-[#2C2520] hover:text-[#C92532]'
+                        ? 'bg-[#991B1B] text-[#F5EBD6] border border-[#3E2723] shadow-xs'
+                        : 'text-[#2C2520] hover:text-[#991B1B]'
                     }`}
                   >
                     {tab.icon}
@@ -1674,28 +1727,31 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
       {/* ====================================================================
           TWO-ZONE BENTO GRID LAYOUT (NEWSROOM EDITORIAL METRICS)
           ==================================================================== */}
-      <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-start gap-5">
+      <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-start gap-5 relative z-10">
         {/* CỘT TRÁI: REAL-TIME FOCUS CLOCK & TỔNG LŨY KẾ TÒA SOẠN */}
         <aside className="w-full lg:w-80 shrink-0 space-y-4">
-          {/* 1. Real-time Focus Clock */}
+          {/* 1. Real-time Focus Clock (có ghim kẹp sắt ở góc) */}
           <RealtimeFocusClock onSessionEnded={() => setActiveReportTab('session')} />
 
-          {/* 2. TỔNG LŨY KẾ TÒA SOẠN with Seamless Feather Quill & Inkwell Engraving */}
-          <div className="newspaper-card rounded-[2px] p-4 sm:p-5 text-[#181614] relative overflow-hidden border-2 border-[#181614] shadow-[3px_3px_0px_#181614]">
-            <h3 className="text-sm font-oswald font-bold uppercase tracking-wider text-[#181614] mb-3 pb-2 border-b border-[#493B2D]/40 flex items-center gap-2">
-              <ScrollText className="w-4 h-4 text-[#C92532] shrink-0" />
+          {/* 2. TỔNG LŨY KẾ TÒA SOẠN (Lớp giấy da dê #EADBC0 + Tranh khắc kiến trúc 10_architecture_engraving.png dưới chân) */}
+          <div
+            className="rounded-[4px] p-4 sm:p-5 pb-16 text-[#181614] relative overflow-hidden border border-[#6E5A44] bg-[#EADBC0] shadow-[0_8px_20px_rgba(18,14,10,0.38),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_26px_rgba(120,90,52,0.16)]"
+            style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
+          >
+            <h3 className="text-sm font-oswald font-bold uppercase tracking-wider text-[#181614] mb-3 pb-2 border-b border-[#8B7355]/45 flex items-center gap-2 relative z-10">
+              <Trophy className="w-4 h-4 text-[#991B1B] shrink-0" />
               <span>TỔNG LŨY KẾ TÒA SOẠN</span>
             </h3>
 
             <div className="space-y-2 text-xs relative z-10">
               <div className="flex items-center justify-between">
-                <span className="text-[#51483D] font-medium">Giờ Làm Việc Tại Tòa Soạn:</span>
+                <span className="text-[#4A3F35] font-medium">Giờ Làm Việc Tại Tòa Soạn:</span>
                 <span className="font-mono font-extrabold text-[#181614]">
                   {formatDuration(totalValidStudySecondsAllTime + liveActiveSec)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#51483D] font-medium">Tổng Phiên Biên Tập:</span>
+                <span className="text-[#4A3F35] font-medium">Tổng Phiên Biên Tập:</span>
                 <span className="font-mono font-extrabold text-[#181614]">
                   <CountUpNumber
                     value={completedSessions.length}
@@ -1705,20 +1761,20 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#51483D] font-medium">Thời Lượng TB / Phiên:</span>
+                <span className="text-[#4A3F35] font-medium">Thời Lượng TB / Phiên:</span>
                 <span className="font-mono font-extrabold text-[#181614]">
                   {formatDuration(allTimeStats.avgSessionSec)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#51483D] font-medium">Chuỗi Kỳ Xuất Bản Liên Tiếp:</span>
-                <span className="font-mono font-extrabold text-[#C92532]">
+                <span className="text-[#4A3F35] font-medium">Chuỗi Kỳ Xuất Bản Liên Tiếp:</span>
+                <span className="font-mono font-extrabold text-[#991B1B]">
                   {realStreak} kỳ
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#51483D] font-medium">Kỷ Lục Xuất Bản Liên Tiếp:</span>
-                <span className="font-mono font-extrabold text-[#991D27]">
+                <span className="text-[#4A3F35] font-medium">Kỷ Lục Xuất Bản Liên Tiếp:</span>
+                <span className="font-mono font-extrabold text-[#991B1B]">
                   <CountUpNumber
                     value={Math.max(bestStreak, realStreak)}
                     suffix=" kỳ liên tiếp"
@@ -1727,43 +1783,44 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                 </span>
               </div>
 
-              {/* Distinct Vocabulary Breakdown + Seamless Vintage Inkwell & Quill Cat Engraving */}
-              <div className="pt-2.5 mt-2.5 border-t border-dashed border-[#493B2D]/50 flex items-end justify-between gap-2">
-                <div className="space-y-1.5 flex-1">
-                  <div className="font-oswald text-[10px] font-bold uppercase tracking-wider text-[#51483D]">
-                    PHÂN TÁCH HỒ SƠ TƯ LIỆU THỰC TẾ:
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#51483D]">Tư Liệu Đã Xuất Bản:</span>
-                    <span className="font-mono font-extrabold text-[#2E5A36]">
-                      {allTimeStats.masteredWordsStrict} từ
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#51483D]">Bản Thảo Đang Hiệu Đính:</span>
-                    <span className="font-mono font-extrabold text-[#C92532]">
-                      {allTimeStats.learningOrReviewingCount} từ
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#51483D]">Tổng Tư Liệu Đã Tra Cứu:</span>
-                    <span className="font-mono font-extrabold text-[#181614]">
-                      {allTimeStats.interactedWordsCount} / {totalUniqueWordsInDatabase}
-                    </span>
-                  </div>
+              {/* Distinct Vocabulary Breakdown */}
+              <div className="pt-2.5 mt-2.5 border-t border-dashed border-[#8B7355]/55 space-y-1.5">
+                <div className="font-oswald text-[10px] font-bold uppercase tracking-wider text-[#4A3F35]">
+                  PHÂN TÁCH HỒ SƠ TƯ LIỆU THỰC TẾ:
                 </div>
-
-                {/* Seamless Woodcut Scholar Cat Writing with Quill at Desk (No rectangular border box) */}
-                <div className="w-24 h-24 -mr-2 -mb-2 shrink-0 select-none pointer-events-none">
-                  <img
-                    src={VINTAGE_EDITORIAL_ASSETS.editorial.quillCatDesk}
-                    alt="Quill & Inkwell Ledger Engraving"
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover scale-[1.15] object-center vintage-print-seamless mask-radial-soft block"
-                  />
+                <div className="flex items-center justify-between">
+                  <span className="text-[#4A3F35]">Tư Liệu Đã Xuất Bản:</span>
+                  <span className="font-mono font-extrabold text-[#1E5631]">
+                    {allTimeStats.masteredWordsStrict} từ
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#4A3F35]">Bản Thảo Đang Hiệu Đính:</span>
+                  <span className="font-mono font-extrabold text-[#991B1B]">
+                    {allTimeStats.learningOrReviewingCount} từ
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#4A3F35]">Tổng Tư Liệu Đã Tra Cứu:</span>
+                  <span className="font-mono font-extrabold text-[#181614]">
+                    {allTimeStats.interactedWordsCount} / {totalUniqueWordsInDatabase}
+                  </span>
                 </div>
               </div>
+            </div>
+
+            {/* Hình nền tranh khắc kiến trúc cổ điển (10_architecture_engraving.png) dưới chân khối Tổng Lũy Kế */}
+            <div
+              className="pointer-events-none select-none absolute inset-x-0 bottom-0 h-20 z-0 overflow-hidden"
+              aria-hidden="true"
+            >
+              <img
+                src="/assets/10_architecture_engraving.png"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover object-bottom mix-blend-multiply opacity-25"
+              />
             </div>
           </div>
         </aside>
@@ -1771,20 +1828,21 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
         {/* CỘT PHẢI: MAIN ANALYTICS BENTO GRID */}
         <main className="flex-1 min-w-0 w-full space-y-4">
           {/* ==============================================================
-              4 VINTAGE NEWSPAPER KPI CARDS ROW WITH SEAMLESS WOODCUTS
+              4 THẺ KPI GIẤY CỔ (#EADBC0), VIỀN BÓNG NỔI NHẸ & ICON ĐỎ ĐÔ
               ============================================================== */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-            {/* Card 1: GIỜ LÀM VIỆC TẠI TÒA SOẠN + Seamless Woodcut Books Stack */}
+            {/* Card 1: GIỜ LÀM VIỆC TẠI TÒA SOẠN */}
             <div
               onClick={() => handleOpenDayDrawer(todayStr)}
-              className="newspaper-card p-4 rounded-[2px] border-2 border-[#181614] shadow-[3px_3px_0px_#181614] hover:border-[#C92532] transition-all cursor-pointer flex items-center justify-between gap-2 relative overflow-hidden"
+              className="rounded-[4px] border border-[#6E5A44] bg-[#EADBC0] p-4 shadow-[0_6px_14px_rgba(18,14,10,0.32),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_20px_rgba(120,90,52,0.14)] hover:bg-[#E3D1B2] transition-colors cursor-pointer relative overflow-hidden"
+              style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
             >
-              <div className="min-w-0 z-10">
-                <span className="font-oswald text-xs uppercase font-bold text-[#2C2520] flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-[#C92532] shrink-0" />
-                  <span className="truncate">GIỜ LÀM VIỆC TẠI TÒA SOẠN</span>
+              <div className="min-w-0 relative z-10">
+                <span className="font-oswald text-xs uppercase font-bold text-[#1A1612] flex items-center gap-1.5 leading-snug">
+                  <Target className="w-4 h-4 text-[#991B1B] shrink-0" />
+                  <span>GIỜ LÀM VIỆC TẠI TÒA SOẠN</span>
                 </span>
-                <div className="font-mono text-2xl font-black mt-1.5 text-[#C92532]">
+                <div className="font-mono text-2xl sm:text-3xl font-black mt-2 text-[#991B1B]">
                   <CountUpNumber
                     value={kpiHours}
                     decimals={1}
@@ -1792,7 +1850,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                     triggerKey={activeReportTab}
                   />
                 </div>
-                <div className="text-xs font-semibold text-[#2C2520] mt-0.5">
+                <div className="text-xs font-semibold text-[#4A3F35] mt-1">
                   <CountUpNumber
                     value={kpiSessionsForCard}
                     suffix=" ca trực đã lưu"
@@ -1800,37 +1858,28 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                   />
                 </div>
               </div>
-
-              <div className="w-20 h-20 -mr-2 -my-2 shrink-0 select-none pointer-events-none">
-                <img
-                  src={VINTAGE_EDITORIAL_ASSETS.mascot.nearBooks}
-                  alt="Study Time Books Engraving"
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover scale-[1.15] object-center vintage-print-seamless mask-radial-soft block"
-                />
-              </div>
             </div>
 
-            {/* Card 2: TƯ LIỆU ĐÃ XUẤT BẢN + Seamless Woodcut Dictionary Cat */}
+            {/* Card 2: TƯ LIỆU ĐÃ XUẤT BẢN (+X màu xanh lá đậm cổ điển #1E5631) */}
             <div
               onClick={() => handleOpenDayDrawer(todayStr)}
-              className="newspaper-card p-4 rounded-[2px] border-2 border-[#181614] shadow-[3px_3px_0px_#181614] hover:border-[#C92532] transition-all cursor-pointer flex items-center justify-between gap-2 relative overflow-hidden"
+              className="rounded-[4px] border border-[#6E5A44] bg-[#EADBC0] p-4 shadow-[0_6px_14px_rgba(18,14,10,0.32),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_20px_rgba(120,90,52,0.14)] hover:bg-[#E3D1B2] transition-colors cursor-pointer relative overflow-hidden"
+              style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
             >
-              <div className="min-w-0 z-10">
-                <span className="font-oswald text-xs uppercase font-bold text-[#2C2520] flex items-center gap-1">
-                  <Feather className="w-3.5 h-3.5 text-[#2E5A36] shrink-0" />
-                  <span className="truncate">TƯ LIỆU ĐÃ XUẤT BẢN</span>
+              <div className="min-w-0 relative z-10">
+                <span className="font-oswald text-xs uppercase font-bold text-[#1A1612] flex items-center gap-1.5 leading-snug">
+                  <TrendingUp className="w-4 h-4 text-[#991B1B] shrink-0" />
+                  <span>TƯ LIỆU ĐÃ XUẤT BẢN</span>
                 </span>
-                <div className="font-mono text-2xl font-black mt-1.5 text-[#2E5A36]">
+                <div className="font-mono text-2xl sm:text-3xl font-black mt-2 text-[#1E5631]">
                   <CountUpNumber
                     value={activeFilterKPI.wordsCount}
                     prefix="+"
                     triggerKey={activeReportTab}
                   />{' '}
-                  <span className="text-sm font-bold text-[#181614]">tư liệu</span>
+                  <span className="text-xs font-bold text-[#1A1612]">tư liệu</span>
                 </div>
-                <div className="text-xs font-semibold text-[#2C2520] mt-0.5">
+                <div className="text-xs font-semibold text-[#4A3F35] mt-1">
                   <CountUpNumber
                     value={activeFilterKPI.reviewsCount}
                     suffix=" lượt hiệu đính"
@@ -1838,28 +1887,21 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                   />
                 </div>
               </div>
-
-              <div className="w-20 h-20 -mr-2 -my-2 shrink-0 select-none pointer-events-none">
-                <img
-                  src={VINTAGE_EDITORIAL_ASSETS.mascot.dictionaryArmchair}
-                  alt="Dictionary Armchair Cat Engraving"
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover scale-[1.15] object-center vintage-print-seamless mask-radial-soft block"
-                />
-              </div>
             </div>
 
-            {/* Card 3: TỶ LỆ DUYỆT BẢN THẢO + Seamless Woodcut Compass Cat */}
-            <div className="newspaper-card p-4 rounded-[2px] border-2 border-[#181614] shadow-[3px_3px_0px_#181614] flex items-center justify-between gap-2 relative overflow-hidden">
-              <div className="min-w-0 z-10">
-                <span className="font-oswald text-xs uppercase font-bold text-[#2C2520] flex items-center gap-1">
-                  <Target className="w-3.5 h-3.5 text-[#C92532] shrink-0" />
-                  <span className="truncate">TỶ LỆ DUYỆT BẢN THẢO</span>
+            {/* Card 3: TỶ LỆ DUYỆT BẢN THẢO */}
+            <div
+              className="rounded-[4px] border border-[#6E5A44] bg-[#EADBC0] p-4 shadow-[0_6px_14px_rgba(18,14,10,0.32),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_20px_rgba(120,90,52,0.14)] relative overflow-hidden"
+              style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
+            >
+              <div className="min-w-0 relative z-10">
+                <span className="font-oswald text-xs uppercase font-bold text-[#1A1612] flex items-center gap-1.5 leading-snug">
+                  <Award className="w-4 h-4 text-[#991B1B] shrink-0" />
+                  <span>TỶ LỆ DUYỆT BẢN THẢO</span>
                 </span>
-                <div className="font-serif font-extrabold text-xl sm:text-2xl mt-1.5 text-[#C92532]">
+                <div className="font-serif font-extrabold text-2xl mt-2 text-[#991B1B] leading-tight">
                   {activeFilterKPI.quizAns > 0 ? (
-                    <span className="font-mono font-black">
+                    <span className="font-mono text-2xl sm:text-3xl font-black">
                       <CountUpNumber
                         value={activeFilterKPI.accuracy}
                         suffix="%"
@@ -1870,53 +1912,228 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                     'Chưa duyệt'
                   )}
                 </div>
-                <div className="text-xs font-semibold text-[#2C2520] mt-0.5">
+                <div className="text-xs font-semibold text-[#4A3F35] mt-1">
                   {activeFilterKPI.quizCorr}/{activeFilterKPI.quizAns} bản thảo chuẩn
                 </div>
               </div>
-
-              <div className="w-20 h-20 -mr-2 -my-2 shrink-0 select-none pointer-events-none">
-                <img
-                  src={VINTAGE_EDITORIAL_ASSETS.mascot.compass}
-                  alt="Quiz Precision Compass Cat Engraving"
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover scale-[1.15] object-center vintage-print-seamless mask-radial-soft block"
-                />
-              </div>
             </div>
 
-            {/* Card 4: NĂNG SUẤT BIÊN TẬP + Seamless Woodcut Red Hourglass / Quill Cat */}
-            <div className="newspaper-card p-4 rounded-[2px] border-2 border-[#181614] shadow-[3px_3px_0px_#181614] flex items-center justify-between gap-2 relative overflow-hidden">
-              <div className="min-w-0 z-10">
-                <span className="font-oswald text-xs uppercase font-bold text-[#2C2520] flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-[#C92532] shrink-0" />
-                  <span className="truncate">NĂNG SUẤT BIÊN TẬP</span>
+            {/* Card 4: NĂNG SUẤT BIÊN TẬP (Gắn mảnh báo cắt nghiêng nhẹ 03_daily_news_clipping.png / rotate-6 ở góc phải) */}
+            <div
+              className="rounded-[4px] border border-[#6E5A44] bg-[#EADBC0] p-4 shadow-[0_6px_14px_rgba(18,14,10,0.32),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_20px_rgba(120,90,52,0.14)] flex items-center justify-between gap-2 relative overflow-hidden"
+              style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
+            >
+              <div className="min-w-0 flex-1 relative z-10">
+                <span className="font-oswald text-xs uppercase font-bold text-[#1A1612] flex items-center gap-1.5 leading-snug">
+                  <Sparkles className="w-4 h-4 text-[#991B1B] shrink-0" />
+                  <span>NĂNG SUẤT BIÊN TẬP</span>
                 </span>
-                <div className="font-mono text-2xl font-black mt-1.5 text-[#C92532]">
+                <div className="font-mono text-2xl sm:text-3xl font-black mt-2 text-[#991B1B]">
                   <CountUpNumber
                     value={activeFilterKPI.efficiency}
                     decimals={2}
                     triggerKey={activeReportTab}
                   />{' '}
-                  <span className="text-xs font-bold text-[#181614]">từ/phút</span>
+                  <span className="text-xs font-bold text-[#1A1612]">từ/phút</span>
                 </div>
-                <div className="text-xs font-semibold text-[#2C2520] mt-0.5">
+                <div className="text-xs font-semibold text-[#4A3F35] mt-1">
                   Tư liệu xuất bản / phút
                 </div>
               </div>
-
-              <div className="w-20 h-20 -mr-2 -my-2 shrink-0 select-none pointer-events-none">
+              <div className="w-24 h-20 -mr-2 -mb-2 shrink-0 select-none pointer-events-none relative z-10">
                 <img
-                  src={VINTAGE_EDITORIAL_ASSETS.mascot.redHourglass}
-                  alt="Editorial Speed Hourglass Cat Engraving"
+                  src="/assets/03_daily_news_clipping.png"
+                  alt="Daily News Clipping"
                   loading="lazy"
                   decoding="async"
-                  className="w-full h-full object-cover scale-[1.15] object-center vintage-print-seamless mask-radial-soft block"
+                  className="w-full h-full object-contain rotate-6 mix-blend-multiply drop-shadow-[2px_3px_4px_rgba(0,0,0,0.28)]"
                 />
               </div>
             </div>
           </div>
+
+          {/* ==============================================================
+              THẺ "BIÊN BẢN CA TRỰC" (Ở GIỮA) — KẸP SẮT GÓC PHẢI & TRANH KHẮC KIẾN TRÚC NỬA BÊN PHẢI
+              ============================================================== */}
+          <div className="relative pt-1">
+            {/* Ghim kẹp giấy sắt (Paperclip) trang trí ở góc trên phải thẻ Biên Bản Ca Trực */}
+            <div
+              className="pointer-events-none select-none absolute -top-2 right-5 z-30 rotate-[18deg] drop-shadow-[2px_4px_4px_rgba(0,0,0,0.55)]"
+              aria-hidden="true"
+            >
+              <svg width="28" height="54" viewBox="0 0 28 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path
+                  d="M19 14V39C19 44.5228 14.5228 49 9 49C3.47715 49 -1 44.5228 -1 39V11C-1 6.58172 2.58172 3 7 3C11.4183 3 15 6.58172 15 11V37C15 39.7614 12.7614 42 10 42C7.23858 42 5 39.7614 5 37V15"
+                  transform="translate(5, 0)"
+                  stroke="#3B3530"
+                  strokeWidth="3.4"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M19 14V39C19 44.5228 14.5228 49 9 49C3.47715 49 -1 44.5228 -1 39V11C-1 6.58172 2.58172 3 7 3C11.4183 3 15 6.58172 15 11V37C15 39.7614 12.7614 42 10 42C7.23858 42 5 39.7614 5 37V15"
+                  transform="translate(5, 0)"
+                  stroke="#9E9589"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
+
+            <div
+              className="rounded-[4px] p-5 border border-[#6E5A44] bg-[#EADBC0] shadow-[0_6px_16px_rgba(18,14,10,0.34),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_24px_rgba(120,90,52,0.15)] relative overflow-hidden"
+              style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
+            >
+              {/* Hình nền tranh khắc kiến trúc cổ điển (10_architecture_engraving.png) hòa trộn mix-blend-multiply opacity-25 ở nửa bên phải */}
+              <div
+                className="pointer-events-none select-none absolute inset-y-0 right-0 w-3/5 sm:w-1/2 z-0 overflow-hidden"
+                aria-hidden="true"
+              >
+                <img
+                  src="/assets/10_architecture_engraving.png"
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover object-center mix-blend-multiply opacity-25"
+                />
+              </div>
+
+              {!featuredSession ? (
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#1E5631] bg-[#DCE6D5] border border-[#1E5631] px-2.5 py-0.5 rounded-[3px]">
+                      ★ SỔ BIÊN BẢN CA TRỰC TÒA SOẠN
+                    </span>
+                    <h2 className="text-lg sm:text-xl font-serif font-black text-[#1A1612] mt-1.5">
+                      Chưa Có Biên Bản Ca Trực Nào Hoàn Tất
+                    </h2>
+                    <p className="text-xs text-[#4A3F35] mt-0.5">
+                      Khi bạn nhấn “Kết Thúc &amp; Lưu” trên đồng hồ Real-time Focus Clock, biên bản tổng kết chi tiết của ca trực đó sẽ được xuất bản tại đây.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#1E5631] bg-[#DCE6D5] border border-[#1E5631] px-2.5 py-0.5 rounded-[3px]">
+                      ★ ĐÃ LƯU HỒ SƠ TÒA SOẠN ({featuredSession.dateString})
+                    </span>
+                    <h2 className="text-lg sm:text-xl font-serif font-black text-[#1A1612]">
+                      Biên Bản Ca Trực: {formatSessionTopics(featuredSession.topics)}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#3E342B]">
+                      Thời lượng: <strong className="text-[#1A1612]">{formatDuration(featuredSession.durationSeconds)}</strong> • Tư liệu xuất bản:{' '}
+                      <strong className="text-[#1E5631]">+{featuredSession.wordsMastered.length} từ</strong> • Hiệu đính:{' '}
+                      <strong className="text-[#1A1612]">{featuredSession.wordsReviewed.length} lượt</strong>
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenSessionDrawer(featuredSession)}
+                    className="px-4 py-2 rounded-[4px] bg-[#991B1B] text-[#F5EBD6] border border-[#3E2723] shadow-[0_3px_8px_rgba(0,0,0,0.32)] text-xs font-oswald font-bold uppercase tracking-wider hover:bg-[#7F1616] flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-center"
+                  >
+                    <span>Mở Hồ Sơ Tư Liệu</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* ==============================================================
+              BẢNG "SỔ LƯU TRỮ BIÊN BẢN CA TRỰC THỰC TẾ" (ULTRA-COMPACT ARCHIVE)
+              ============================================================== */}
+          {validSessionLogs.length > 0 && (
+            <div
+              className="rounded-[4px] border border-[#6E5A44] bg-[#EADBC0] shadow-[0_4px_12px_rgba(18,14,10,0.28),inset_0_1px_0_rgba(255,248,234,0.65)] overflow-hidden"
+              style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
+            >
+              {/* 1. THANH TIÊU ĐỀ THU GỌN SIÊU MỎNG (SLIM ACCORDION HEADER) */}
+              <div
+                onClick={() => setIsArchiveLogOpen(prev => !prev)}
+                className={`h-10 sm:h-11 py-2 px-3.5 flex items-center justify-between gap-2 cursor-pointer select-none hover:bg-[#DFC9A6]/55 transition-colors ${
+                  isArchiveLogOpen ? 'border-b border-[#181614]/20 bg-[#DFC9A6]/35' : ''
+                }`}
+              >
+                <h3 className="font-serif font-black text-sm sm:text-[15px] leading-tight text-[#1A1612] flex items-center gap-2 min-w-0 truncate">
+                  <BookOpen className="w-4 h-4 text-[#991B1B] shrink-0" />
+                  <span className="truncate">Sổ Lưu Trữ Biên Bản Ca Trực Thực Tế</span>
+                </h3>
+
+                <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                  <span className="font-mono text-xs sm:text-[13px] leading-tight text-[#3E342B] whitespace-nowrap">
+                    Tổng: <strong className="text-[#1A1612]">{validSessionLogs.length} ca</strong>
+                    <span className="mx-1.5 text-[#8B7355]">|</span>
+                    <strong className="text-[#991B1B]">
+                      {formatDuration(
+                        validSessionLogs.reduce((acc, s) => acc + s.durationSeconds, 0)
+                      )}
+                    </strong>
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      setIsArchiveLogOpen(prev => !prev);
+                    }}
+                    className="px-2.5 py-1 rounded-[3px] bg-[#991B1B] text-[#F5EBD6] border border-[#3E2723] font-oswald text-[11px] font-bold uppercase tracking-wider hover:bg-[#7F1616] transition-colors cursor-pointer whitespace-nowrap leading-none"
+                  >
+                    {isArchiveLogOpen ? '[▲ Đóng Sổ]' : '[▼ Mở Sổ]'}
+                  </button>
+                </div>
+              </div>
+
+              {/* 2 & 3. BẢNG DỮ LIỆU MẬT ĐỘ CAO + KHUNG CUỘN CỐ ĐỊNH & GHIM TIÊU ĐỀ */}
+              {isArchiveLogOpen && (
+                <div className="max-h-[280px] md:max-h-[320px] overflow-y-auto overflow-x-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-[#DFC9A6]/40 [&::-webkit-scrollbar-thumb]:bg-[#6E5A44]/75 [&::-webkit-scrollbar-thumb]:rounded-full">
+                  <table className="w-full text-left border-collapse text-[13px] leading-tight">
+                    <thead className="sticky top-0 bg-[#EADBC0] z-10 shadow-[0_1px_0_rgba(24,22,20,0.2)]">
+                      <tr className="border-b border-[#181614]/20 text-[#3E342B] font-oswald text-[11px] uppercase tracking-wider bg-[#EADBC0]">
+                        <th className="py-1.5 px-3 sticky top-0 bg-[#EADBC0] z-10">NGÀY &amp; GIỜ XUẤT BẢN</th>
+                        <th className="py-1.5 px-3 sticky top-0 bg-[#EADBC0] z-10">CHUYÊN MỤC BIÊN TẬP</th>
+                        <th className="py-1.5 px-3 sticky top-0 bg-[#EADBC0] z-10">THỜI LƯỢNG TRỰC</th>
+                        <th className="py-1.5 px-3 sticky top-0 bg-[#EADBC0] z-10">TƯ LIỆU XUẤT BẢN</th>
+                        <th className="py-1.5 px-3 sticky top-0 bg-[#EADBC0] z-10">TỶ LỆ DUYỆT BẢN THẢO</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {validSessionLogs.map(s => (
+                        <tr
+                          key={s.id}
+                          onClick={() => handleOpenSessionDrawer(s)}
+                          className="border-b border-[#181614]/15 last:border-b-0 hover:bg-[#DFC9A6]/55 transition-colors cursor-pointer leading-tight"
+                        >
+                          <td className="py-1.5 px-3 font-mono text-[13px] leading-tight text-[#1A1612] whitespace-nowrap">
+                            {s.dateString}{' '}
+                            <span className="text-[#4A3F35]">
+                              ({new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
+                            </span>
+                          </td>
+                          <td className="py-1.5 px-3 font-bold text-[13px] leading-tight text-[#1A1612]">
+                            {formatSessionTopics(s.topics)}
+                          </td>
+                          <td className="py-1.5 px-3 font-mono text-[13px] leading-tight text-[#991B1B] font-bold whitespace-nowrap">
+                            {formatDuration(s.durationSeconds)}
+                          </td>
+                          <td className="py-1.5 px-3 font-mono text-[13px] leading-tight text-[#1E5631] font-bold whitespace-nowrap">
+                            +{s.wordsMastered.length} tư liệu
+                          </td>
+                          <td className="py-1.5 px-3 font-mono text-[13px] leading-tight text-[#3E342B] font-semibold whitespace-nowrap">
+                            {s.quizQuestionsAnswered > 0
+                              ? `${s.quizQuestionsCorrect}/${s.quizQuestionsAnswered} (${Math.round(
+                                  (s.quizQuestionsCorrect / s.quizQuestionsAnswered) * 100
+                                )}%)`
+                              : 'Chưa duyệt'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* ==============================================================
               PHẦN 8: TAB THÀNH TÍCH & KỶ LỤC (ẤN CHƯƠNG & DANH DỰ TÒA SOẠN)
@@ -2747,62 +2964,6 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
             </div>
           )}
 
-          {/* BIÊN BẢN CA TRỰC TAB (SAU PHIÊN HỌC) */}
-          {activeReportTab === 'session' && (
-            <div className="p-6 rounded-[2px] newspaper-card border-2 border-[#181614] shadow-[3px_3px_0px_#181614]">
-              {!lastCompletedSession && completedSessions.length === 0 ? (
-                <div className="py-8 text-center space-y-3">
-                  <div className="w-32 h-28 mx-auto select-none pointer-events-none">
-                    <img
-                      src={VINTAGE_EDITORIAL_ASSETS.mascot.sleepingBook}
-                      alt="Sleeping Scholar Cat"
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover scale-[1.15] object-center vintage-print-seamless mask-radial-soft block"
-                    />
-                  </div>
-                  <h3 className="font-serif font-bold text-lg text-[#181614]">
-                    Chưa Có Biên Bản Ca Trực Nào Hoàn Tất
-                  </h3>
-                  <p className="text-xs sm:text-sm text-[#2C2520] max-w-md mx-auto">
-                    Khi bạn nhấn “Kết Thúc &amp; Lưu” trên đồng hồ Real-time Focus Clock, biên bản tổng kết chi tiết của ca trực đó sẽ được xuất bản tại đây.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {(() => {
-                    const targetS = lastCompletedSession || completedSessions[0];
-                    return (
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#493B2D]/40 pb-4">
-                        <div>
-                          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#2E5A36] bg-[#DCE6D5] border border-[#2E5A36] px-2.5 py-0.5 rounded-[2px]">
-                            ★ Đã lưu hồ sơ tòa soạn ({targetS.dateString})
-                          </span>
-                          <h2 className="text-xl font-serif font-black text-[#181614] mt-1">
-                            Biên Bản Ca Trực: {targetS.topics.join(', ') || 'Academic Editorial'}
-                          </h2>
-                          <p className="text-xs text-[#51483D] mt-0.5">
-                            Thời lượng: <strong>{formatDuration(targetS.durationSeconds)}</strong> • Tư liệu xuất bản:{' '}
-                            <strong className="text-[#2E5A36]">+{targetS.wordsMastered.length} từ</strong> • Hiệu đính:{' '}
-                            <strong>{targetS.wordsReviewed.length} lượt</strong>
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenSessionDrawer(targetS)}
-                          className="px-4 py-2 rounded-[2px] bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#181614] text-xs font-oswald font-bold uppercase tracking-wider hover:bg-[#991D27] flex items-center gap-1.5 cursor-pointer shrink-0"
-                        >
-                          <span>Mở Hồ Sơ Tư Liệu</span>
-                          <ArrowUpRight className="w-4 h-4" />
-                        </button>
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
-            </div>
-          )}
-
           {/* 90-DAY HEATMAP TAB */}
           {activeReportTab === '3months' && (
             <div className="p-5 sm:p-6 rounded-[2px] newspaper-card border-2 border-[#181614] shadow-[3px_3px_0px_#181614]">
@@ -2879,66 +3040,6 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
               </div>
             </div>
           )}
-
-          {/* SESSION HISTORY LOG TABLE */}
-          {(activeReportTab === 'all' || activeReportTab === 'session') &&
-            completedSessions.length > 0 && (
-              <div className="p-5 sm:p-6 rounded-[2px] newspaper-card border-2 border-[#181614] shadow-[3px_3px_0px_#181614] space-y-3">
-                <div className="flex items-center justify-between border-b border-[#493B2D]/40 pb-2">
-                  <h3 className="font-serif font-black text-base text-[#181614] flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-[#C92532]" />
-                    <span>Sổ Lưu Trữ Biên Bản Ca Trực Thực Tế ({completedSessions.length} ca trực)</span>
-                  </h3>
-                  <span className="text-xs text-[#51483D]">Nhấp vào ca trực để mở Hồ Sơ Chi Tiết</span>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b-2 border-[#493B2D] text-[#51483D] font-oswald text-[11px] uppercase tracking-wider bg-[#E9DCC2]">
-                        <th className="py-2.5 px-3">Ngày &amp; Giờ Xuất Bản</th>
-                        <th className="py-2.5 px-3">Chuyên Mục Biên Tập</th>
-                        <th className="py-2.5 px-3">Thời Lượng Trực</th>
-                        <th className="py-2.5 px-3">Tư Liệu Xuất Bản</th>
-                        <th className="py-2.5 px-3">Tỷ Lệ Duyệt Bản Thảo</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#493B2D]/30">
-                      {completedSessions.slice(0, 10).map(s => (
-                        <tr
-                          key={s.id}
-                          onClick={() => handleOpenSessionDrawer(s)}
-                          className="hover:bg-[#E9DCC2] transition-colors cursor-pointer"
-                        >
-                          <td className="py-2.5 px-3 font-mono text-[#181614]">
-                            {s.dateString}{' '}
-                            <span className="text-[#51483D]">
-                              ({new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 font-bold text-[#181614]">
-                            {s.topics.join(', ')}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono font-bold text-[#C92532]">
-                            {formatDuration(s.durationSeconds)}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono font-bold text-[#2E5A36]">
-                            +{s.wordsMastered.length} tư liệu
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-[#51483D]">
-                            {s.quizQuestionsAnswered > 0
-                              ? `${s.quizQuestionsCorrect}/${s.quizQuestionsAnswered} (${Math.round(
-                                  (s.quizQuestionsCorrect / s.quizQuestionsAnswered) * 100
-                                )}%)`
-                              : 'Chưa duyệt'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
 
         </main>
       </div>

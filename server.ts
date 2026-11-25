@@ -296,6 +296,129 @@ Return a valid JSON object ONLY with the following exact keys:
   });
 
   // --------------------------------------------------------------------------
+  // Active Sentence Production Evaluator for Quy Chuẩn Hành Văn (#1-#101)
+  // --------------------------------------------------------------------------
+  app.post('/api/evaluate-structure-draft', async (req, res) => {
+    try {
+      const { sentence, formula, structureName, meaningVi, pdfItemNumber } = req.body || {};
+      const cleanSentence = typeof sentence === 'string' ? sentence.trim() : '';
+      const cleanFormula = typeof formula === 'string' ? formula.trim() : '';
+
+      if (!cleanSentence || cleanSentence.split(/\s+/).length < 5) {
+        return res.json({
+          approved: false,
+          score: 3.5,
+          feedbackVi:
+            'Bản thảo quá ngắn. Hãy viết một câu học thuật hoàn chỉnh (tối thiểu 6 từ, có chủ ngữ - vị ngữ rõ ràng) áp dụng cấu trúc được yêu cầu.',
+          improvedSuggestionEn: '',
+        });
+      }
+
+      const ai = getSharedGeminiClient();
+      if (ai) {
+        try {
+          const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: `Bạn là Tổng Biên Tập Học Thuật IELTS của tờ báo MASTER English.
+Hãy chấm duyệt câu tiếng Anh của học viên xem đã áp dụng ĐÚNG cấu trúc ngữ pháp quy định và đúng văn phong học thuật IELTS chưa.
+
+Cấu trúc yêu cầu (#${pdfItemNumber || 1}): ${cleanFormula}
+Tên quy chuẩn: ${structureName || ''}
+Nghĩa tiếng Việt: ${meaningVi || ''}
+
+Câu bản thảo của học viên:
+"${cleanSentence}"
+
+Tiêu chí duyệt (approved = true):
+1. Câu tiếng Anh phải áp dụng đúng cấu trúc/cụm từ cốt lõi của công thức "${cleanFormula}" (chấp nhận biến đổi thì động từ, đại từ sb/sth, danh từ/V-ing hợp ngữ pháp).
+2. Ngữ pháp câu hoàn chỉnh, có ý nghĩa hợp lý.
+
+Trả về DUY NHẤT một JSON object hợp lệ theo schema:
+{
+  "approved": boolean,
+  "score": number,
+  "feedbackVi": "Nhận xét ngắn gọn, sắc sảo bằng tiếng Việt của Tổng Biên Tập (nêu rõ vì sao đạt hoặc chỗ nào cần sửa)",
+  "improvedSuggestionEn": "Một câu nâng cấp Band 8.0+ dựa trên ý của học viên"
+}`,
+            config: {
+              responseMimeType: 'application/json',
+              temperature: 0.2,
+            },
+          });
+
+          const rawText = (response.text || '').trim();
+          if (rawText) {
+            const parsed = JSON.parse(rawText);
+            return res.json({
+              approved: Boolean(parsed.approved),
+              score: Number(parsed.score) || (parsed.approved ? 7.5 : 5.0),
+              feedbackVi:
+                parsed.feedbackVi ||
+                (parsed.approved
+                  ? 'Bản thảo áp dụng chuẩn xác cấu trúc học thuật. Đủ điều kiện đóng dấu xuất bản!'
+                  : 'Câu chưa áp dụng đúng công thức yêu cầu. Hãy kiểm tra lại cấu trúc.'),
+              improvedSuggestionEn: parsed.improvedSuggestionEn || cleanSentence,
+            });
+          }
+        } catch (aiErr) {
+          console.warn('[evaluate-structure-draft AI fallback]:', aiErr);
+        }
+      }
+
+      // Deterministic syntactic fallback verification when Gemini API is unreachable
+      const stopPlaceholders = new Set([
+        'sb',
+        'sth',
+        'v',
+        'n',
+        'adj',
+        'adv',
+        'clause',
+        's',
+        'o',
+        'ving',
+        'to',
+        'be',
+        'do',
+        'one',
+        'oneself',
+      ]);
+      const anchorTokens = cleanFormula
+        .toLowerCase()
+        .replace(/[^a-z\s]/g, ' ')
+        .split(/\s+/)
+        .filter((tok) => tok.length >= 3 && !stopPlaceholders.has(tok));
+
+      const lowerSent = cleanSentence.toLowerCase();
+      const matchedCount = anchorTokens.filter((tok) => {
+        const stem = tok.length > 5 ? tok.slice(0, tok.length - 2) : tok;
+        return lowerSent.includes(stem);
+      }).length;
+
+      const requiredMatches = anchorTokens.length === 0 ? 0 : Math.max(1, Math.ceil(anchorTokens.length * 0.45));
+      const wordCount = cleanSentence.split(/\s+/).length;
+      const approved = wordCount >= 6 && matchedCount >= requiredMatches;
+
+      return res.json({
+        approved,
+        score: approved ? 7.5 : 5.0,
+        feedbackVi: approved
+          ? `Bản thảo đã vận dụng chính xác cấu trúc "${cleanFormula}" trong ngữ cảnh học thuật. Đã đóng dấu xuất bản!`
+          : `Câu của bạn chưa thể hiện rõ các thành tố cốt lõi của cấu trúc "${cleanFormula}". Hãy lồng ghép đúng công thức vào một câu hoàn chỉnh (tối thiểu 6 từ).`,
+        improvedSuggestionEn: cleanSentence,
+      });
+    } catch (err: any) {
+      console.error('[Evaluate Structure Draft Error]:', err);
+      return res.status(500).json({
+        approved: false,
+        score: 0,
+        feedbackVi: 'Không thể kết nối bàn chấm duyệt. Vui lòng thử lại.',
+        improvedSuggestionEn: '',
+      });
+    }
+  });
+
+  // --------------------------------------------------------------------------
   // AI Harness Engineering Endpoint (Model Router + RAG + Function Calling)
   // --------------------------------------------------------------------------
   const EDITORIAL_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [

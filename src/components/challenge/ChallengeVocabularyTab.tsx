@@ -8,10 +8,15 @@ import confetti from 'canvas-confetti';
 import { ChallengeVocabWord } from '../../data/challenge60Data';
 import {
   getSixCollocationsForWord,
-  getTwoExamplesForWord
+  getTwoExamplesForWord,
+  getValidExamples,
+  resolveEnrichedWordEntry,
+  sanitizeNote,
+  isBlank
 } from '../../data/academicLexiconEnrichment';
+import { isCustomVocabItem } from '../../data/vocabSanitize';
 import { speakWord } from '../../utils/soundAndSpeech';
-import { playFlipSound, playTier4Stamp } from '../../utils/soundManager';
+import { playFlipSound, playTier4Stamp, speakText } from '../../utils/soundManager';
 import { 
   isChallengeVocabMastered, 
   toggleChallengeVocabMastery, 
@@ -55,7 +60,6 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
   
   // Flashcard state
   const [cardIndex, setCardIndex] = useState<number>(0);
-  const [isFlipped, setIsFlipped] = useState<boolean>(false);
   const [cardItems, setCardItems] = useState<ChallengeVocabWord[]>(() => shuffleArray(vocabList));
 
   // Quiz state
@@ -78,7 +82,6 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
     setMasteredIds(list);
     setCardItems(shuffleArray(vocabList));
     setCardIndex(0);
-    setIsFlipped(false);
   }, [vocabList, day]);
 
   // Generate randomized quiz for current 15 words
@@ -127,7 +130,6 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
     } else if (v === 'flashcards') {
       setCardItems(shuffleArray(vocabList));
       setCardIndex(0);
-      setIsFlipped(false);
     }
   };
 
@@ -314,7 +316,7 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Thẻ lật 3D</span>
+            <span>Thẻ Hồ Sơ Lưu Trữ</span>
           </button>
 
           <button
@@ -474,71 +476,83 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
                       const twoEx = getTwoExamplesForWord(item);
                       return (
                         <>
-                          <div
-                            data-sound="none"
-                            onClick={(e) => e.stopPropagation()}
-                            className="flex flex-wrap items-center gap-1.5 pt-1"
-                          >
-                            <span className="text-xs font-mono uppercase tracking-wider font-bold text-[#796B59]">Cụm từ đi kèm:</span>
-                            {sixCollocations.map((col, cIdx) => (
-                              <button
-                                key={cIdx}
-                                type="button"
+                          {sixCollocations.length > 0 && (
+                            <div
+                              data-sound="none"
+                              onClick={(e) => e.stopPropagation()}
+                              className="flex flex-wrap items-center gap-1.5 pt-1"
+                            >
+                              <span className="text-xs font-mono uppercase tracking-wider font-bold text-[#796B59]">Cụm từ đi kèm:</span>
+                              {sixCollocations.map((col, cIdx) => (
+                                <button
+                                  key={cIdx}
+                                  type="button"
+                                  data-sound="none"
+                                  data-speak-only="true"
+                                  data-speak="true"
+                                  data-collocation="true"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    speakWord(col);
+                                  }}
+                                  title="Bấm để nghe phát âm cụm từ này"
+                                  className="collocation-tag text-xs font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] border border-[#493B2D] px-2.5 py-1 rounded-[2px] cursor-pointer transition-colors"
+                                >
+                                  ⚡ {col}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Clean Hairline Divider */}
+                          {!isBlank(twoEx.en1) && (
+                            <div
+                              data-sound="none"
+                              data-speak-only="true"
+                              data-example="true"
+                              onClick={(e) => e.stopPropagation()}
+                              className="example-box pt-3 border-t border-[#493B2D]/40 text-xs space-y-1 max-w-[68ch]"
+                            >
+                              <p
                                 data-sound="none"
                                 data-speak-only="true"
                                 data-speak="true"
-                                data-collocation="true"
+                                data-example="true"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  speakWord(col);
+                                  speakWord(twoEx.en1);
                                 }}
-                                title="Bấm để nghe phát âm cụm từ này"
-                                className="collocation-tag text-xs font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] border border-[#493B2D] px-2.5 py-1 rounded-[2px] cursor-pointer transition-colors"
+                                title="Bấm để nghe phát âm câu ví dụ"
+                                className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] text-sm cursor-pointer transition-colors"
                               >
-                                ⚡ {col}
-                              </button>
-                            ))}
-                          </div>
-
-                          {/* Clean Hairline Divider */}
-                          <div
-                            data-sound="none"
-                            data-speak-only="true"
-                            data-example="true"
-                            onClick={(e) => e.stopPropagation()}
-                            className="example-box pt-3 border-t border-[#493B2D]/40 text-xs space-y-1 max-w-[68ch]"
-                          >
-                            <p
-                              data-sound="none"
-                              data-speak-only="true"
-                              data-speak="true"
-                              data-example="true"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                speakWord(twoEx.en1);
-                              }}
-                              title="Bấm để nghe phát âm câu ví dụ"
-                              className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] text-sm cursor-pointer transition-colors"
-                            >
-                              “{twoEx.en1}”
-                            </p>
-                            <p className="text-[#51483D]">Dịch nghĩa: {twoEx.vi1}</p>
-                            <p
-                              data-sound="none"
-                              data-speak-only="true"
-                              data-speak="true"
-                              data-example="true"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                speakWord(twoEx.en2);
-                              }}
-                              title="Bấm để nghe phát âm câu ví dụ"
-                              className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] text-sm pt-1.5 cursor-pointer transition-colors"
-                            >
-                              “{twoEx.en2}”
-                            </p>
-                            <p className="text-[#51483D]">Dịch nghĩa: {twoEx.vi2}</p>
-                          </div>
+                                “{twoEx.en1}”
+                              </p>
+                              {!isBlank(twoEx.vi1) && (
+                                <p className="text-[#51483D]">Dịch nghĩa: {twoEx.vi1}</p>
+                              )}
+                              {!isBlank(twoEx.en2) && twoEx.en2 !== twoEx.en1 && (
+                                <>
+                                  <p
+                                    data-sound="none"
+                                    data-speak-only="true"
+                                    data-speak="true"
+                                    data-example="true"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      speakWord(twoEx.en2);
+                                    }}
+                                    title="Bấm để nghe phát âm câu ví dụ"
+                                    className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] text-sm pt-1.5 cursor-pointer transition-colors"
+                                  >
+                                    “{twoEx.en2}”
+                                  </p>
+                                  {!isBlank(twoEx.vi2) && (
+                                    <p className="text-[#51483D]">Dịch nghĩa: {twoEx.vi2}</p>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
                         </>
                       );
                     })()}
@@ -550,9 +564,10 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
         </div>
       )}
 
-      {/* SUB-VIEW: FLASHCARDS 3D */}
+      {/* SUB-VIEW: THẺ HỒ SƠ LƯU TRỮ (FULL SINGLE-FACE) */}
       {subView === 'flashcards' && currentCard && (
-        <div className="max-w-xl mx-auto space-y-4">
+        <div className="max-w-2xl mx-auto space-y-4">
+          {/* Top toolbar: Card Index + Shuffle order */}
           <div className="flex items-center justify-between text-xs text-[#51483D]">
             <span className="font-mono font-bold tabular-nums">Thẻ {cardIndex + 1} / {cardItems.length}</span>
             <button
@@ -563,7 +578,6 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
                 playFlipSound();
                 setCardItems(shuffleArray(vocabList));
                 setCardIndex(0);
-                setIsFlipped(false);
               }}
               className="flex items-center gap-1 text-[#C92532] font-mono uppercase tracking-wider font-bold hover:underline cursor-pointer"
             >
@@ -572,138 +586,207 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
             </button>
           </div>
 
-          <div
-            data-sound="flip"
-            onClick={(e) => {
-              e.stopPropagation();
-              playFlipSound();
-              setIsFlipped(prev => !prev);
-            }}
-            className="w-full min-h-[340px] cursor-pointer select-none perspective-1000"
-          >
-            <motion.div
-              animate={{ rotateY: isFlipped ? 180 : 0 }}
-              transition={{ duration: 0.4 }}
-              className="w-full h-full min-h-[340px] bg-[#F1E7D3] border-2 border-[#493B2D] rounded-[2px] p-6 sm:p-8 flex flex-col justify-between shadow-[6px_6px_0_rgba(24,22,20,0.2)]"
-              style={{ transformStyle: 'preserve-3d' }}
-            >
-              <div className="flex items-center justify-between" style={{ backfaceVisibility: 'hidden' }}>
-                <span className="text-xs font-mono uppercase tracking-widest font-bold text-[#C92532]">
-                  Loại từ: {currentCard.pos}
-                </span>
-                <button
-                  type="button"
-                  data-sound="none"
-                  data-speak-only="true"
-                  data-speak="true"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speakWord(currentCard.word);
-                  }}
-                  className="p-2 text-[#C92532] bg-[#E9DCC2] border border-[#493B2D] hover:border-[#C92532] rounded-[2px] cursor-pointer"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
+          {/* Archival Single-face Card — Full 4-tier / 6-layer layout */}
+          <div className="w-full newspaper-card border-2 border-[#181614] p-2.5 sm:p-3 shadow-[6px_6px_0px_#181614] bg-[#F1E7D3] rounded-[2px] relative">
+            <div className="w-full border border-[#493B2D] p-5 sm:p-7 space-y-4 sm:space-y-5 bg-[#F3EAD6] relative">
+              {/* Ornamental Corner Marks */}
+              <span className="absolute top-1.5 left-1.5 w-3 h-3 border-t-2 border-l-2 border-[#181614] pointer-events-none" />
+              <span className="absolute top-1.5 right-1.5 w-3 h-3 border-t-2 border-r-2 border-[#181614] pointer-events-none" />
+              <span className="absolute bottom-1.5 left-1.5 w-3 h-3 border-b-2 border-l-2 border-[#181614] pointer-events-none" />
+              <span className="absolute bottom-1.5 right-1.5 w-3 h-3 border-b-2 border-r-2 border-[#181614] pointer-events-none" />
+
+              {/* 1. Header: Badges (POS, Kỳ, Index), Audio and Mastery Buttons */}
+              <div className="flex items-center justify-between border-b border-dashed border-[#796B59] pb-3 gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#F1E7D3] bg-[#C92532] px-2.5 py-0.5 border border-[#181614] shadow-[1px_1px_0px_#181614]">
+                    {currentCard.pos}
+                  </span>
+                  <span className="font-mono text-xs font-bold uppercase text-[#51483D] bg-[#DCC9A8] px-2.5 py-0.5 border border-[#493B2D]">
+                    Kỳ #{day}
+                  </span>
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#796B59]">
+                    #TỪ {cardIndex + 1}/{cardItems.length}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-sound="stamp"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playTier4Stamp();
+                      toggleMastery(currentCard.id);
+                    }}
+                    className={`p-2 border-[1.5px] transition-all cursor-pointer ${
+                      masteredIds.includes(currentCard.id)
+                        ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36]'
+                        : 'bg-[#E9DCC2] border-[#181614] text-[#51483D] hover:border-[#2E5A36] hover:text-[#2E5A36]'
+                    }`}
+                    title={masteredIds.includes(currentCard.id) ? 'Bỏ đánh dấu đã thuộc' : 'Đánh dấu đã thuộc'}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    data-sound="none"
+                    data-speak-only="true"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakWord(currentCard.word);
+                    }}
+                    className="p-2 bg-[#E9DCC2] border-[1.5px] border-[#181614] text-[#C92532] hover:bg-[#C92532] hover:text-[#F1E7D3] transition-colors cursor-pointer shadow-[2px_2px_0px_#181614]"
+                    title="Nghe phát âm chuẩn"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
-              <div className="my-auto py-4 text-center space-y-3">
-                {!isFlipped ? (
-                  <div style={{ backfaceVisibility: 'hidden' }} className="space-y-3">
-                    <h3 className="text-3xl sm:text-4xl font-serif font-extrabold text-[#181614]">
-                      {currentCard.word}
-                    </h3>
-                    <p className="font-mono text-base text-[#51483D]">
+              {/* Word & IPA */}
+              <div className="space-y-1">
+                <div className="flex items-baseline gap-3 flex-wrap">
+                  <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-black text-[#181614] tracking-tight leading-none">
+                    {currentCard.word}
+                  </h2>
+                  {currentCard.ipa && (
+                    <span className="px-2.5 py-0.5 rounded-[2px] bg-[#E9DCC2] border border-[#181614]/40 font-mono text-base sm:text-lg font-semibold text-[#362E25]">
                       {currentCard.ipa}
-                    </p>
-                    <p className="text-xs font-serif italic text-[#796B59] pt-3">
-                      Nhấn vào thẻ để lật xem nghĩa tiếng Việt và câu ví dụ
-                    </p>
-                  </div>
-                ) : (
-                  <div style={{ transform: 'rotateY(180deg)' }} className="text-left space-y-3">
-                    <div className="text-lg sm:text-xl font-serif font-extrabold text-[#C92532]">
-                      {currentCard.meaning}
-                    </div>
-                    {(() => {
-                      const sixCollocations = getSixCollocationsForWord(currentCard);
-                      const twoEx = getTwoExamplesForWord(currentCard);
-                      return (
-                        <>
-                          <div
-                            data-sound="none"
-                            onClick={(e) => e.stopPropagation()}
-                            className="flex flex-wrap gap-1.5"
-                          >
-                            {sixCollocations.map((c, i) => (
-                              <button
-                                key={i}
-                                type="button"
-                                data-sound="none"
-                                data-speak-only="true"
-                                data-speak="true"
-                                data-collocation="true"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  speakWord(c);
-                                }}
-                                title="Bấm để nghe phát âm cụm từ này"
-                                className="collocation-tag text-xs font-mono bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D] hover:border-[#C92532] text-[#181614] hover:text-[#C92532] px-2.5 py-1 rounded-[2px] font-bold cursor-pointer transition-colors"
-                              >
-                                ⚡ {c}
-                              </button>
-                            ))}
-                          </div>
-                          <div
-                            data-sound="none"
-                            data-speak-only="true"
-                            data-example="true"
-                            onClick={(e) => e.stopPropagation()}
-                            className="example-box pt-3 border-t border-[#493B2D]/40 text-xs text-[#181614] space-y-1"
-                          >
-                            <p
-                              data-sound="none"
-                              data-speak-only="true"
-                              data-speak="true"
-                              data-example="true"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                speakWord(twoEx.en1);
-                              }}
-                              title="Bấm để nghe phát âm câu ví dụ"
-                              className="example-sentence font-serif italic font-semibold text-sm hover:text-[#C92532] cursor-pointer transition-colors"
-                            >
-                              “{twoEx.en1}”
-                            </p>
-                            <p className="text-[#51483D]">Dịch nghĩa: {twoEx.vi1}</p>
-                            <p
-                              data-sound="none"
-                              data-speak-only="true"
-                              data-speak="true"
-                              data-example="true"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                speakWord(twoEx.en2);
-                              }}
-                              title="Bấm để nghe phát âm câu ví dụ"
-                              className="example-sentence font-serif italic font-semibold text-sm pt-1.5 hover:text-[#C92532] cursor-pointer transition-colors"
-                            >
-                              “{twoEx.en2}”
-                            </p>
-                            <p className="text-[#51483D]">Dịch nghĩa: {twoEx.vi2}</p>
-                          </div>
-                        </>
-                      );
-                    })()}
-                  </div>
-                )}
+                    </span>
+                  )}
+                </div>
               </div>
 
-              <div className="text-xs font-mono uppercase tracking-widest text-center text-[#796B59] border-t border-[#493B2D]/40 pt-3" style={{ transform: isFlipped ? 'rotateY(180deg)' : 'none' }}>
-                {isFlipped ? 'Mặt sau: Nghĩa & ngữ cảnh' : 'Mặt trước: Từ vựng & phiên âm'}
+              {/* 2. Định nghĩa: ĐỊNH NGHĨA TIẾNG VIỆT CHUẨN HỌC THUẬT */}
+              <div className="border-b-2 border-[#181614] pb-3 pt-1">
+                <div className="font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#C92532] mb-1">
+                  ĐỊNH NGHĨA TIẾNG VIỆT CHUẨN HỌC THUẬT
+                </div>
+                <div className="text-xl sm:text-2xl md:text-3xl font-serif font-black text-[#181614] leading-snug">
+                  {currentCard.meaning}
+                </div>
               </div>
-            </motion.div>
+
+              {/* 3. Ghi nhớ nhanh (detailedNote) */}
+              {(() => {
+                const cleanNote = isCustomVocabItem(currentCard as any)
+                  ? !isBlank(currentCard.detailedNote) ? String(currentCard.detailedNote) : ''
+                  : sanitizeNote(currentCard.detailedNote);
+                if (!cleanNote) return null;
+                return (
+                  <div className="p-3 bg-[#E9DCC2]/95 rounded-[2px] border border-[#493B2D]/40 border-l-4 border-l-[#C92532] text-xs sm:text-sm text-[#181614] flex items-start gap-2 leading-relaxed">
+                    <span className="text-[#C92532] font-bold text-sm shrink-0">⚡</span>
+                    <div>
+                      <strong className="font-mono uppercase text-[10.5px] text-[#C92532] mr-1.5">[Ghi nhớ nhanh]:</strong>
+                      <span className="font-serif font-medium">{cleanNote}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* 4. Collocations: COLLOCATIONS THÔNG DỤNG */}
+              {(() => {
+                const collocations = getSixCollocationsForWord(currentCard as any);
+                if (!collocations || collocations.length === 0) return null;
+                return (
+                  <div className="space-y-1.5">
+                    <div className="font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#51483D] flex items-center gap-1.5">
+                      <span>COLLOCATIONS THÔNG DỤNG</span>
+                      <span className="text-[10px] text-[#796B59] font-normal">(bấm để nghe phát âm)</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {collocations.map((col, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          data-sound="none"
+                          data-speak="true"
+                          data-speak-only="true"
+                          data-collocation="true"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            speakText(col);
+                          }}
+                          title="Bấm để nghe phát âm cụm từ"
+                          className="collocation-tag inline-flex items-center gap-1.5 px-3 py-1 text-xs font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] border border-[#493B2D] hover:border-[#C92532] transition-colors cursor-pointer shadow-[1px_1px_0px_#181614]"
+                        >
+                          <span className="text-[#C92532]">⚡</span>
+                          <span>{col}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* 5. Câu ví dụ: Duyệt qua pipeline getValidExamples chuẩn */}
+              {(() => {
+                const validExamples = getValidExamples(currentCard as any);
+                if (!validExamples || validExamples.length === 0) return null;
+                return (
+                  <div className="space-y-2 pt-1">
+                    <div className="font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#51483D] flex items-center justify-between">
+                      <span>CÂU VÍ DỤ NGỮ CẢNH ({validExamples.length})</span>
+                      <span className="text-[10px] text-[#796B59] font-normal">(bấm câu hoặc nút loa để nghe)</span>
+                    </div>
+                    <div className="space-y-2.5">
+                      {validExamples.map((ex, idx) => (
+                        <div key={idx} className="p-3 sm:p-3.5 bg-[#E9DCC2] border border-[#493B2D] space-y-1 text-xs sm:text-sm">
+                          <div className="flex items-start justify-between gap-2.5">
+                            <p
+                              onClick={() => speakWord(ex.en)}
+                              title="Bấm để nghe phát âm câu ví dụ"
+                              className="example-sentence font-serif italic font-bold text-[13.5px] sm:text-[14.5px] text-[#181614] hover:text-[#C92532] transition-colors cursor-pointer leading-relaxed flex-1"
+                            >
+                              “{ex.en}”
+                            </p>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                speakWord(ex.en);
+                              }}
+                              className="p-1.5 rounded-[2px] bg-[#F1E7D3] hover:bg-[#DCC9A8] border border-[#493B2D]/60 text-[#C92532] shrink-0 cursor-pointer transition-colors shadow-[1px_1px_0px_#181614]"
+                              title="Nghe phát âm cả câu ví dụ"
+                            >
+                              <Volume2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          {ex.vi && ex.vi.trim() !== '' && ex.vi.trim() !== '""' && ex.vi.trim() !== '“”' && ex.vi.trim() !== '--' && (
+                            <p className="font-dm text-[#51483D] text-xs sm:text-[13px] flex items-start gap-1.5 pt-0.5">
+                              <span className="text-[#C92532] font-bold">↳</span>
+                              <span>{ex.vi}</span>
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* 6. Footer: Lexical Upgrade */}
+              <div className="pt-3 border-t border-[#493B2D] flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#51483D]">
+                {(() => {
+                  const enriched = resolveEnrichedWordEntry(currentCard as any);
+                  const upg = enriched?.upgrade_from;
+                  const isValidUpg = !isBlank(upg) && !/change\s*\/\s*affect|important\s*factor\s*\/\s*issue|\[(verb|noun|adj|adv)\]/i.test(upg);
+                  if (!isValidUpg) return <span />;
+                  return (
+                    <span className="text-[11px] font-mono text-[#51483D]">
+                      Lexical Upgrade: <strong className="text-[#C92532]">{upg} → {currentCard.word}</strong>
+                    </span>
+                  );
+                })()}
+                <span className="font-bold uppercase text-[#2E5A36] bg-[#DCE6D5] px-2 py-0.5 border border-[#2E5A36]">
+                  HỒ SƠ TƯ LIỆU TOÀN DIỆN
+                </span>
+              </div>
+            </div>
           </div>
 
+          {/* Bottom Navigation Toolbar */}
           <div className="flex items-center justify-between gap-3">
             <button
               type="button"
@@ -711,7 +794,6 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
               onClick={(e) => {
                 e.stopPropagation();
                 playFlipSound();
-                setIsFlipped(false);
                 setCardIndex(i => (i - 1 + cardItems.length) % cardItems.length);
               }}
               className="px-4 py-2.5 bg-[#F1E7D3] border border-[#493B2D] rounded-[2px] text-xs font-mono uppercase tracking-wider font-bold text-[#181614] flex items-center gap-1.5 hover:bg-[#DCC9A8] cursor-pointer"
@@ -744,7 +826,6 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
               onClick={(e) => {
                 e.stopPropagation();
                 playFlipSound();
-                setIsFlipped(false);
                 setCardIndex(i => (i + 1) % cardItems.length);
               }}
               className="px-4 py-2.5 bg-[#C92532] border border-[#181614] text-[#F1E7D3] rounded-[2px] text-xs font-mono uppercase tracking-wider font-bold flex items-center gap-1.5 hover:bg-[#991D27] cursor-pointer"

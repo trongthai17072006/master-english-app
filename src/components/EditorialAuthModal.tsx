@@ -283,7 +283,7 @@ export const EditorialAuthModal: React.FC<EditorialAuthModalProps> = ({
                 MASTER ENGLISH
               </h2>
               <p className="text-xs font-serif italic text-[#51483D]">
-                “Better Me. Everyday.” — Không gian học thuật IELTS 8.0+ &amp; Kho 3,666+ thuật ngữ.
+                “Better Me. Everyday.” — Không gian học thuật IELTS 8.0+ &amp; Kho 5,000+ thuật ngữ & từ vựng hiện đại.
               </p>
 
               {/* Intercepted Destination Banner */}

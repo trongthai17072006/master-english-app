@@ -1,12 +1,15 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { CheckCircle2, XCircle, ArrowLeft, ArrowRight, RotateCcw, Volume2 } from 'lucide-react';
+import vocabDatabaseRaw from '../data/vocabDatabase.json';
 import { COLLOCATION_QUESTIONS, CollocationQuestion, VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
 import { EXTRA_COLLOCATION_QUESTIONS } from '../data/doubledWorkspaceData';
 import {
-  getOxford30AsVocabItems,
+  getMergedVocabularyPool,
   getSixCollocationsForWord,
-  getTwoExamplesForWord
+  getTwoExamplesForWord,
+  isBlank
 } from '../data/academicLexiconEnrichment';
+import { filterQuizPool } from '../data/vocabSanitize';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
 import { recordQuizAnswer, saveMistake } from '../utils/storage';
 import { shuffleArray, shuffleOptionsWithStringAnswer } from '../utils/shuffle';
@@ -20,6 +23,17 @@ interface CollocationsQuizProps {
   onMasteryChange?: () => void;
   onBackToDashboard?: () => void;
 }
+
+const RAW_TOPIC_BY_WORD: Map<string, string> = (() => {
+  const m = new Map<string, string>();
+  const list = Array.isArray(vocabDatabaseRaw) ? (vocabDatabaseRaw as any[]) : [];
+  for (const item of list) {
+    if (item && typeof item.word === 'string' && typeof item.topic === 'string') {
+      m.set(item.word.trim().toLowerCase(), item.topic.trim().toLowerCase());
+    }
+  }
+  return m;
+})();
 
 const TOPICS = [
   { id: 'all', label: 'Tất cả chủ đề' },
@@ -36,6 +50,62 @@ const TOPICS = [
   { id: 'science', label: 'Science & Research' }
 ];
 
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function splitCollocationEnVi(rawColloc: string): { en: string; vi: string } {
+  const s = String(rawColloc || '').trim();
+  if (s.endsWith(')')) {
+    let depth = 0;
+    let matchOpenIdx = -1;
+    for (let i = s.length - 1; i >= 0; i--) {
+      if (s[i] === ')') depth++;
+      else if (s[i] === '(') {
+        depth--;
+        if (depth === 0) {
+          matchOpenIdx = i;
+          break;
+        }
+      }
+    }
+    if (matchOpenIdx > 0) {
+      const rawEn = s.slice(0, matchOpenIdx).trim();
+      const rawVi = s.slice(matchOpenIdx + 1, -1).trim();
+      const cleanEn = rawEn
+        .replace(/\s*\([^()]*\)/g, ' ')
+        .replace(/\s*\[[^\]]*\]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const cleanVi = rawVi
+        .replace(/\s*&\s*\)/g, '')
+        .replace(/^[a-zA-Z\s-]+\)\s*/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return { en: cleanEn || rawEn, vi: cleanVi };
+    }
+  }
+  const cleanEnOnly = s
+    .replace(/\s*\([^()]*\)/g, ' ')
+    .replace(/\s*\[[^\]]*\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { en: cleanEnOnly || s, vi: '' };
+}
+
+function blankHeadwordInText(text: string, word: string): { blanked: string; matched: boolean } {
+  const cleanWord = word.trim();
+  if (!cleanWord || !text) return { blanked: text, matched: false };
+  const exactBoundaryRx = new RegExp(`\\b${escapeRegex(cleanWord)}(?:s|es|ed|ing|d)?\\b`, 'i');
+  if (exactBoundaryRx.test(text)) {
+    return {
+      blanked: text.replace(exactBoundaryRx, '______'),
+      matched: true
+    };
+  }
+  return { blanked: text, matched: false };
+}
+
 function buildDynamicCollocationQuestions(
   allVocab: VocabItem[],
   wordProgressMap: Record<string, { status?: string; nextReviewAt?: string }>,
@@ -50,15 +120,21 @@ function buildDynamicCollocationQuestions(
     return p && (p.status === 'learning' || p.status === 'reviewing' || (p.nextReviewAt && p.nextReviewAt <= nowIso));
   });
 
-  const picked = [
-    ...shuffleArray(priority).slice(0, Math.min(4, priority.length)),
-    ...shuffleArray(poolWithColloc).slice(0, count)
-  ].slice(0, count);
+  const picked: VocabItem[] = [];
+  const seenIds = new Set<string>();
+  for (const item of [...shuffleArray(priority).slice(0, Math.min(4, priority.length)), ...shuffleArray(poolWithColloc)]) {
+    if (seenIds.has(item.id)) continue;
+    seenIds.add(item.id);
+    picked.push(item);
+    if (picked.length >= count) break;
+  }
 
   return picked.map((v, idx) => {
     const colloc = v.collocations![0];
+    const { en: enColloc, vi: viColloc } = splitCollocationEnVi(colloc);
+
     const distractors = shuffleArray(
-      poolWithColloc.filter(other => other.id !== v.id && other.pos === v.pos)
+      poolWithColloc.filter(other => other.id !== v.id && other.pos === v.pos && other.word.toLowerCase() !== v.word.toLowerCase())
     )
       .slice(0, 3)
       .map(d => d.word);
@@ -66,19 +142,24 @@ function buildDynamicCollocationQuestions(
     const fallbackDistractors =
       distractors.length >= 3
         ? distractors
-        : shuffleArray(poolWithColloc.filter(other => other.id !== v.id))
+        : shuffleArray(poolWithColloc.filter(other => other.id !== v.id && other.word.toLowerCase() !== v.word.toLowerCase()))
             .slice(0, 3)
             .map(d => d.word);
 
-    const hasHeadwordInColloc = colloc.toLowerCase().includes(v.word.toLowerCase());
-    const blankedColloc = hasHeadwordInColloc
-      ? colloc.replace(new RegExp(v.word, 'gi'), '______')
-      : `______ (${colloc})`;
+    const collocBlankResult = blankHeadwordInText(enColloc, v.word);
+    const blankedCollocEn = collocBlankResult.matched ? collocBlankResult.blanked : `______ — ${enColloc}`;
 
-    const sentence =
-      v.exampleEn && v.exampleEn.toLowerCase().includes(v.word.toLowerCase())
-        ? `${v.exampleEn.replace(new RegExp(v.word, 'gi'), '______')} [Collocation: ${blankedColloc}]`
-        : `Hoàn thành cụm Collocation học thuật: "${blankedColloc}"`;
+    const exampleBlankResult = v.exampleEn ? blankHeadwordInText(v.exampleEn, v.word) : { blanked: '', matched: false };
+
+    const sentence = exampleBlankResult.matched
+      ? exampleBlankResult.blanked
+      : `Hoàn thành cụm phối ngữ học thuật: “${blankedCollocEn}”`;
+
+    const vietnameseHint = viColloc
+      ? `${v.meaning} • Cụm phối ngữ: "${viColloc}"`
+      : v.meaning;
+
+    const cleanCollocDisplay = viColloc ? `${enColloc} (${viColloc})` : enColloc;
 
     return {
       id: `dyn-colloc-${v.id}-${idx}`,
@@ -86,8 +167,8 @@ function buildDynamicCollocationQuestions(
       targetMissing: v.word,
       options: [v.word, ...fallbackDistractors],
       correctAnswer: v.word,
-      explanation: `Cụm Collocation chuẩn với "${v.word}" (${v.pos}) là "${colloc}" — nghĩa: ${v.meaning}.`,
-      vietnameseMeaning: v.meaning
+      explanation: `"${cleanCollocDisplay}" — nghĩa: ${v.meaning}.`,
+      vietnameseMeaning: vietnameseHint
     };
   });
 }
@@ -101,6 +182,12 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
 
+  // Keep latest wordProgressMap in a ref so answering a question does NOT trigger a full quiz reset
+  const wordProgressMapRef = useRef(wordProgressMap);
+  useEffect(() => {
+    wordProgressMapRef.current = wordProgressMap;
+  }, [wordProgressMap]);
+
   useEffect(() => {
     const refreshCustom = () => setCustomVocab(loadCustomContentStore().customVocab);
     window.addEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
@@ -108,23 +195,18 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
   }, []);
 
   const allVocab = useMemo<VocabItem[]>(() => {
-    const oxfordItems = getOxford30AsVocabItems();
-    const seen = new Set<string>();
-    const combined: VocabItem[] = [];
-    for (const item of [...oxfordItems, ...customVocab, ...VOCAB_DATABASE]) {
-      const k = item.word.toLowerCase().trim();
-      if (!seen.has(k)) {
-        seen.add(k);
-        combined.push(item);
-      }
-    }
-    return combined;
+    const merged = getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
+    return filterQuizPool(merged, 8);
   }, [customVocab]);
 
   const filteredVocab = useMemo<VocabItem[]>(() => {
     return allVocab.filter(v => {
       if (selectedLevel !== 'all' && v.level !== selectedLevel) return false;
-      if (selectedTopic !== 'all' && (!v.tags || !v.tags.includes(selectedTopic))) return false;
+      if (selectedTopic !== 'all') {
+        const hasTag = v.tags && v.tags.some(t => t.toLowerCase().includes(selectedTopic));
+        const rawTopic = RAW_TOPIC_BY_WORD.get(v.word.trim().toLowerCase()) || '';
+        if (!hasTag && !rawTopic.includes(selectedTopic)) return false;
+      }
       return true;
     });
   }, [allVocab, selectedLevel, selectedTopic]);
@@ -137,10 +219,10 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
         ? shuffleArray(allCurated).slice(0, 10)
         : [];
     const dynamicCount = curatedBatch.length > 0 ? 14 : 24;
-    const dynamicBatch = buildDynamicCollocationQuestions(activePool, wordProgressMap, dynamicCount);
+    const dynamicBatch = buildDynamicCollocationQuestions(activePool, wordProgressMapRef.current, dynamicCount);
     const combined = shuffleArray([...curatedBatch, ...dynamicBatch]);
     return combined.map(q => shuffleOptionsWithStringAnswer(q));
-  }, [allVocab, filteredVocab, selectedLevel, selectedTopic, wordProgressMap]);
+  }, [allVocab, filteredVocab, selectedLevel, selectedTopic]);
 
   const [questions, setQuestions] = useState<CollocationQuestion[]>(() => loadFreshQuestions());
   const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -160,8 +242,8 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
 
   const currentQ = questions[currentIndex];
 
-  const handleSelect = (ans: string) => {
-    if (isAnswered || isFinished) return;
+  const handleSelect = useCallback((ans: string) => {
+    if (isAnswered || isFinished || !currentQ) return;
 
     setSelectedOption(ans);
     setIsAnswered(true);
@@ -180,19 +262,27 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
       setScore(s => s + 1);
     } else {
       sounds.playWrong();
+      const cleanedExplanation = String(currentQ.explanation || '')
+        .replace(/^Cụm Collocation chuẩn với\s+"[^"]*"(?:\s*\([^)]*\))?\s+là\s+/i, '')
+        .replace(/^Cấu trúc:\s*/i, '')
+        .replace(/\s*\(Nghĩa:[^)]+\)\)?\.?$/i, '')
+        .trim();
       saveMistake({
-        question: `Điền giới từ/cụm: ${currentQ.sentence}`,
+        question: currentQ.sentence
+          .replace(/^Điền giới từ\/cụm:\s*/i, '')
+          .replace(/\[Collocation:.*?\]/g, '')
+          .trim(),
         userAnswer: ans,
         correctAnswer: currentQ.correctAnswer,
-        explanation: `${currentQ.explanation} (Nghĩa: ${currentQ.vietnameseMeaning})`,
+        explanation: cleanedExplanation,
         sourceMode: 'Collocations & Giới Từ'
       });
       refreshStorageState();
       onMasteryChange?.();
     }
-  };
+  }, [isAnswered, isFinished, currentQ, recordQuizEvent, refreshStorageState, onMasteryChange]);
 
-  const handleNext = () => {
+  const handleNext = useCallback(() => {
     if (currentIndex + 1 < questions.length) {
       setCurrentIndex(i => i + 1);
       setSelectedOption(null);
@@ -201,16 +291,16 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
       setIsFinished(true);
       completeTask(currentDayNumber, CORE_TASK_IDS.COLLOCATIONS);
     }
-  };
+  }, [currentIndex, questions.length, completeTask, currentDayNumber]);
 
-  const handleRestart = () => {
+  const handleRestart = useCallback(() => {
     setQuestions(loadFreshQuestions());
     setCurrentIndex(0);
     setSelectedOption(null);
     setIsAnswered(false);
     setScore(0);
     setIsFinished(false);
-  };
+  }, [loadFreshQuestions]);
 
   return (
     <div className="w-full min-w-0 space-y-5">
@@ -219,46 +309,38 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
         engravingSrc={ENGRAVING_ASSETS.architecture.eiffelTower}
         engravingAlt="Eiffel Tower Paris 19th-Century Architectural Etching"
         figLabel="FIG. VII — TOUR EIFFEL, PARIS"
-        className="min-h-[340px] sm:min-h-[380px] flex flex-col justify-center"
-        imagePositionClass="right-0 top-0 bottom-0"
-        imageWidthClass="w-[58%] sm:w-[54%] lg:w-[50%] max-w-none"
-        imageFitClass="h-full w-auto object-contain object-right-bottom"
-        imageStyle={{
-          height: '100%',
-          width: 'auto',
-          objectFit: 'contain',
-          objectPosition: 'right bottom'
-        }}
+        imageWidthClass="w-full md:w-[48%] lg:w-[48%]"
+        imageFitClass="w-full h-full object-cover object-center"
         timerPageId="phoi_ngu"
       >
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="flex items-center gap-2 flex-wrap mb-1">
             {onBackToDashboard && (
               <button
                 type="button"
                 onClick={onBackToDashboard}
-                className="px-2.5 py-1 rounded-[2px] bg-[#E9DCC2] hover:bg-[#C92532] border border-[#181614] text-[11px] font-bold text-[#181614] hover:text-[#F1E7D3] transition-colors flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-[2px] bg-[#F3EAD6] hover:bg-[#C8202B] border border-[#1B1816] text-[10.5px] font-mono font-bold text-[#1B1816] hover:text-[#F3EAD6] transition-colors flex items-center gap-1 cursor-pointer"
               >
                 <ArrowLeft className="w-3 h-3" />
                 <span>Trang Nhất</span>
               </button>
             )}
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#181614] text-[#F1E7D3]">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#1B1816] text-[#F3EAD6]">
               EDITORIAL PHRASEOLOGY
             </span>
-            <span className="font-mono text-[10px] font-bold uppercase px-2.5 py-1 bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#181614]">
+            <span className="font-mono text-[10px] font-bold uppercase px-2.5 py-1 bg-[#C8202B] text-[#F3EAD6] border border-[#1B1816] shadow-[2px_2px_0px_#1B1816]">
               CẤU TRÚC PHỐI NGỮ
             </span>
           </div>
 
-          <div className="font-headline uppercase text-[#181614] leading-[0.94] tracking-[-0.01em]">
-            <div className="text-3xl sm:text-4xl lg:text-[44px]">CẤU TRÚC PHỐI NGỮ —</div>
-            <div className="text-3xl sm:text-4xl lg:text-[42px] text-[#C92532] mt-0.5">
+          <div className="font-headline uppercase text-[#1B1816] leading-[0.98] tracking-[-0.01em] text-[clamp(34px,3.6vw,52px)]">
+            <div>CẤU TRÚC PHỐI NGỮ —</div>
+            <div className="text-[#C8202B] mt-0.5">
               LIÊN KẾT MẠCH VĂN BIÊN TẬP
             </div>
           </div>
 
-          <p className="font-serif italic font-bold text-sm sm:text-base text-[#51483D] pt-1">
+          <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
             "Các cụm từ cố định, giới từ đi kèm và cách kết hợp từ chuẩn văn phong báo chí học thuật."
           </p>
         </div>
@@ -372,10 +454,12 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
                 ))}
               </p>
 
-              <div className="text-xs text-[#51483D] pt-2 border-t border-dashed border-[#796B59] inline-flex items-center justify-center gap-1.5 px-4">
-                <span className="font-mono uppercase text-[11px]">Nghĩa tiếng Việt:</span>
-                <strong className="text-[#181614] font-bold">{currentQ.vietnameseMeaning}</strong>
-              </div>
+              {isAnswered && (
+                <div className="text-xs sm:text-sm text-[#51483D] pt-2 border-t border-dashed border-[#796B59] inline-flex items-center justify-center gap-1.5 px-4">
+                  <span className="font-mono uppercase text-[11px]">Nghĩa tiếng Việt:</span>
+                  <strong className="text-[#181614] font-bold">{currentQ.vietnameseMeaning}</strong>
+                </div>
+              )}
             </div>
 
             {/* 4-Column Typographic Option Grid */}
@@ -436,11 +520,7 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
                     )}
                   </div>
 
-                  <div className="text-xs text-[#181614] bg-[#F1E7D3] p-3 border border-[#493B2D] space-y-2">
-                    <p className="font-mono font-bold uppercase text-[10px] text-[#C92532] mb-1">
-                      [ĐIỂM NGỮ PHÁP &amp; COLLOCATION LƯU Ý]:
-                    </p>
-                    <p className="text-[#181614] leading-relaxed">{currentQ.explanation}</p>
+                  <div className="text-xs text-[#181614] bg-[#F1E7D3] p-3.5 border border-[#493B2D] space-y-2.5">
                     {(() => {
                       const targetWord = currentQ.correctAnswer;
                       const matchedItem = allVocab.find(
@@ -451,69 +531,93 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
                       };
                       const sixCols = getSixCollocationsForWord(matchedItem);
                       const twoEx = getTwoExamplesForWord(matchedItem);
+                      const cleanExp = String(currentQ.explanation || '')
+                        .replace(/^Cụm Collocation chuẩn với\s+"[^"]*"(?:\s*\([^)]*\))?\s+là\s+.*$/i, '')
+                        .trim();
+
                       return (
                         <div
                           data-sound="none"
                           onClick={(e) => e.stopPropagation()}
-                          className="pt-2 border-t border-dashed border-[#796B59] space-y-1.5"
+                          className="space-y-2"
                         >
-                          <div className="flex flex-wrap gap-1.5">
-                            {sixCols.map((col, cIdx) => (
-                              <span
-                                key={cIdx}
+                          {cleanExp && sixCols.length === 0 && (
+                            <p className="text-sm text-[#181614] leading-relaxed font-medium">{cleanExp}</p>
+                          )}
+                          {sixCols.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {sixCols.map((col, cIdx) => {
+                                const { en: colEn, vi: colVi } = splitCollocationEnVi(col);
+                                return (
+                                  <span
+                                    key={cIdx}
+                                    data-sound="none"
+                                    data-speak-only="true"
+                                    data-speak="true"
+                                    data-collocation="true"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      speakWord(colEn || col);
+                                    }}
+                                    title="Bấm để nghe phát âm cụm từ tiếng Anh"
+                                    className="collocation-tag text-[15px] font-mono bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] px-3 py-1 border border-[#493B2D] hover:border-[#C92532] cursor-pointer transition-colors inline-flex flex-wrap items-center gap-1.5"
+                                  >
+                                    <span className="text-[#C92532]">⚡</span>
+                                    <strong className="font-bold text-[#181614]">{colEn}</strong>
+                                    {colVi && <span className="font-medium text-[#51483D]">({colVi})</span>}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+                          {!isBlank(twoEx.en1) && (
+                            <div
+                              data-sound="none"
+                              data-speak-only="true"
+                              data-example="true"
+                              onClick={(e) => e.stopPropagation()}
+                              className="example-box space-y-1 pt-1"
+                            >
+                              <p
                                 data-sound="none"
                                 data-speak-only="true"
                                 data-speak="true"
-                                data-collocation="true"
+                                data-example="true"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  speakWord(col);
+                                  speakWord(twoEx.en1);
                                 }}
-                                title="Bấm để nghe phát âm cụm từ tiếng Anh"
-                                className="collocation-tag text-[11px] font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] px-2 py-0.5 border border-[#493B2D] hover:border-[#C92532] cursor-pointer transition-colors"
+                                title="Bấm để nghe phát âm câu ví dụ"
+                                className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] cursor-pointer transition-colors"
                               >
-                                ⚡ {col}
-                              </span>
-                            ))}
-                          </div>
-                          <div
-                            data-sound="none"
-                            data-speak-only="true"
-                            data-example="true"
-                            onClick={(e) => e.stopPropagation()}
-                            className="example-box space-y-1 pt-1"
-                          >
-                            <p
-                              data-sound="none"
-                              data-speak-only="true"
-                              data-speak="true"
-                              data-example="true"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                speakWord(twoEx.en1);
-                              }}
-                              title="Bấm để nghe phát âm câu ví dụ"
-                              className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] cursor-pointer transition-colors"
-                            >
-                              “{twoEx.en1}”
-                            </p>
-                            <p className="text-[#51483D]">↳ {twoEx.vi1}</p>
-                            <p
-                              data-sound="none"
-                              data-speak-only="true"
-                              data-speak="true"
-                              data-example="true"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                speakWord(twoEx.en2);
-                              }}
-                              title="Bấm để nghe phát âm câu ví dụ"
-                              className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] pt-0.5 cursor-pointer transition-colors"
-                            >
-                              “{twoEx.en2}”
-                            </p>
-                            <p className="text-[#51483D]">↳ {twoEx.vi2}</p>
-                          </div>
+                                “{twoEx.en1}”
+                              </p>
+                              {!isBlank(twoEx.vi1) && (
+                                <p className="text-[#51483D]">↳ {twoEx.vi1}</p>
+                              )}
+                              {!isBlank(twoEx.en2) && twoEx.en2 !== twoEx.en1 && (
+                                <>
+                                  <p
+                                    data-sound="none"
+                                    data-speak-only="true"
+                                    data-speak="true"
+                                    data-example="true"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      speakWord(twoEx.en2);
+                                    }}
+                                    title="Bấm để nghe phát âm câu ví dụ"
+                                    className="example-sentence font-serif italic font-semibold text-[#181614] hover:text-[#C92532] pt-0.5 cursor-pointer transition-colors"
+                                  >
+                                    “{twoEx.en2}”
+                                  </p>
+                                  {!isBlank(twoEx.vi2) && (
+                                    <p className="text-[#51483D]">↳ {twoEx.vi2}</p>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
                         </div>
                       );
                     })()}

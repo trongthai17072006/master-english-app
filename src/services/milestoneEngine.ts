@@ -166,7 +166,7 @@ export function getDayTaskProgress(day: RoadmapDay | undefined): {
 export function calculateVerifiedLevel(roadmapDays: Record<number, RoadmapDay>): number {
   let claimedCount = 0;
   for (let d = 1; d <= 60; d++) {
-    if (roadmapDays[d]?.rewardClaimed === true) {
+    if (isRoadmapDayFullyCompleted(roadmapDays[d])) {
       claimedCount += 1;
     }
   }
@@ -207,28 +207,28 @@ export function loadMilestoneStore(defaultUserName = ''): PersistedMilestoneStor
       for (let d = 1; d <= 60; d++) {
         const existingDay = parsed.roadmapDays?.[d];
         if (existingDay && Array.isArray(existingDay.tasks) && existingDay.tasks.length > 0) {
-          roadmapDays[d] = {
+          const mappedTasks = existingDay.tasks.map(t => ({
+            id: String(t.id),
+            title: String(t.title),
+            completed: Boolean(t.completed),
+            status: (t.completed ? 'done' : t.status || 'todo') as 'todo' | 'in_progress' | 'done',
+            isCore: Boolean(t.isCore)
+          }));
+          const candidateDay: RoadmapDay = {
             dayNumber: d,
-            tasks: existingDay.tasks.map(t => ({
-              id: String(t.id),
-              title: String(t.title),
-              completed: Boolean(t.completed),
-              status: t.completed ? 'done' : t.status || 'todo',
-              isCore: Boolean(t.isCore)
-            })),
+            tasks: mappedTasks,
             rewardClaimed: Boolean(existingDay.rewardClaimed),
             completedAt: existingDay.completedAt
           };
+          const fullyDone = isRoadmapDayFullyCompleted(candidateDay);
+          candidateDay.rewardClaimed = fullyDone;
+          roadmapDays[d] = candidateDay;
         } else {
           roadmapDays[d] = createDefaultRoadmapDay(d);
         }
       }
 
-      const verifiedLevel = Math.max(
-        1,
-        calculateVerifiedLevel(roadmapDays),
-        typeof parsed.user?.level === 'number' ? parsed.user.level : 1
-      );
+      const verifiedLevel = calculateVerifiedLevel(roadmapDays);
 
       // Reconcile calendar streak: if lastActiveDate is older than yesterday, streak resets to 0 until next activity
       let savedStreak = typeof parsed.user?.streak === 'number' ? parsed.user.streak : 0;
@@ -241,11 +241,16 @@ export function loadMilestoneStore(defaultUserName = ''): PersistedMilestoneStor
         Math.max(1, Math.min(60, Number(parsed.currentDayNumber) || 1))
       );
 
-      if (parsed.currentDayNumber !== currentDayNumber) {
+      if (parsed.currentDayNumber !== currentDayNumber || parsed.user?.level !== verifiedLevel) {
         try {
           localStorage.setItem(
             MILESTONE_STORAGE_KEY,
-            JSON.stringify({ ...parsed, currentDayNumber })
+            JSON.stringify({
+              ...parsed,
+              user: { ...(parsed.user || {}), level: verifiedLevel },
+              roadmapDays,
+              currentDayNumber
+            })
           );
         } catch {}
       }
@@ -510,7 +515,7 @@ export function evaluateDayMilestoneLevelUp(
     [clampedDay]: updatedDay
   };
 
-  const nextLevel = Math.max(store.user.level + 1, calculateVerifiedLevel(nextRoadmapDays));
+  const nextLevel = calculateVerifiedLevel(nextRoadmapDays);
 
   const updatedStore: PersistedMilestoneStore = {
     ...store,

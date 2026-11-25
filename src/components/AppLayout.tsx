@@ -119,34 +119,36 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
     setIsMobileSidebarOpen(false);
   };
 
+  const SHOW_EXPERIMENTAL_UI = false;
+
   const renderSidebarContent = () => (
-    <div className="flex flex-col justify-between h-full select-none text-[#F1E7D3]">
-      <div className="space-y-4 px-3 pt-4">
+    <div className="flex flex-col justify-between h-full select-none text-[#F1E7D3] px-2.5 py-3 overflow-hidden">
+      <div className="flex flex-col min-h-0 flex-1">
         {/* 1. Vintage Brand Masthead Logo — Clickable Redirect to Cover Page (Trang Bìa /home) */}
         <a
           href="/home"
           onClick={handleLogoNavigateHome}
           title="Về Trang Bìa (MASTER English)"
-          className="flex items-center gap-3 px-1.5 py-1 text-left w-full cursor-pointer hover:opacity-90 transition-opacity group no-underline"
+          className="flex items-center gap-2.5 px-1.5 pb-3 mb-1.5 border-b border-[#493B2D]/40 text-left w-full cursor-pointer hover:opacity-90 transition-opacity group no-underline shrink-0"
         >
           <div
-            className="w-10 h-10 rounded-[2px] bg-[#C92532] border border-[#493B2D] flex items-center justify-center text-[#F1E7D3] font-serif font-black text-2xl shrink-0 shadow-[2px_2px_0px_#000000] group-hover:scale-[1.03] transition-transform"
+            className="w-9 h-9 rounded-[2px] bg-[#C8202B] border border-[#493B2D] flex items-center justify-center text-[#F1E7D3] font-serif font-black text-xl shrink-0 shadow-[2px_2px_0px_#000000] group-hover:scale-[1.03] transition-transform"
             style={{ backgroundImage: 'var(--grain)' }}
           >
             M
           </div>
           <div className="leading-none">
-            <span className="block font-oswald font-bold text-[19px] tracking-[0.04em] uppercase text-[#F1E7D3] group-hover:text-[#C92532] transition-colors">
+            <span className="block font-oswald font-bold text-[18px] tracking-[0.04em] uppercase text-[#F1E7D3] group-hover:text-[#C8202B] transition-colors">
               MASTER
             </span>
-            <span className="block font-dm font-bold text-[15px] text-[#F1E7D3] -mt-0.5">
+            <span className="block font-dm font-bold text-[14px] text-[#F1E7D3] -mt-0.5">
               English
             </span>
           </div>
         </a>
 
         {/* 2. Vertical Editorial Navigation */}
-        <nav className="space-y-1 pt-1" aria-label="Workspace Navigation">
+        <nav className="space-y-0.5 flex-1 overflow-y-auto pr-0.5" aria-label="Workspace Navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isItemActive = item.id === activeMode;
@@ -156,9 +158,9 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleSidebarItemClick(item)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-[2px] text-[13px] transition-all cursor-pointer text-left ${
+                className={`w-full flex items-center justify-between px-2.5 py-[7px] rounded-[2px] text-[13px] transition-all cursor-pointer text-left ${
                   isItemActive
-                    ? 'bg-[#C92532] text-[#F1E7D3] font-bold shadow-[2px_2px_0px_#000000] border border-[#181614] border-l-4 border-l-[#F1E7D3]'
+                    ? 'bg-[#C8202B] text-[#F1E7D3] font-bold shadow-[2px_2px_0px_#000000] border border-[#181513]'
                     : 'text-[#F1E7D3]/90 hover:bg-[#51483D]/35 hover:text-[#F1E7D3] font-medium border border-transparent'
                 }`}
                 style={isItemActive ? { backgroundImage: 'var(--grain)' } : undefined}
@@ -171,12 +173,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                   />
                   <span className="truncate font-dm">{item.label}</span>
                 </div>
-                {item.badgeCount !== undefined && (
+                {item.badgeCount !== undefined && item.badgeCount > 0 && (
                   <span
-                    className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-[2px] ${
+                    className={`h-[18px] px-[6px] text-[10px] font-mono font-bold rounded-[2px] flex items-center justify-center shrink-0 ml-auto ${
                       isItemActive
-                        ? 'bg-[#181614] text-[#F1E7D3]'
-                        : 'bg-[#C92532] text-[#F1E7D3]'
+                        ? 'bg-[#181513] text-[#F1E7D3]'
+                        : 'bg-[#C8202B] text-[#F1E7D3]'
                     }`}
                   >
                     {item.badgeCount}
@@ -186,14 +188,29 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             );
           })}
         </nav>
+      </div>
 
-        {/* 3. Live AI Tutor Editorial Red Card */}
+      {/* 3. Live AI Tutor Editorial Red Card — Always visible in full at the bottom of the sidebar */}
+      <div className="pt-2 shrink-0">
         <div
-          className="rounded-[2px] p-3 bg-[#C92532] border-2 border-[#493B2D] text-[#F1E7D3] shadow-[3px_3px_0px_#000000] relative overflow-hidden"
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            onOpenTutor();
+            setIsMobileSidebarOpen(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onOpenTutor();
+              setIsMobileSidebarOpen(false);
+            }
+          }}
+          className="rounded-[2px] p-2.5 bg-[#C8202B] hover:bg-[#B01B24] border-2 border-[#493B2D] text-[#F1E7D3] shadow-[3px_3px_0px_#000000] relative overflow-hidden cursor-pointer transition-colors"
           style={{ backgroundImage: 'var(--blot), var(--grain)' }}
         >
           <div className="flex items-center gap-2.5">
-            <div className="w-11 h-11 shrink-0 bg-[#F1E7D3] rounded-[2px] border border-[#181614] overflow-hidden">
+            <div className="w-11 h-11 shrink-0 bg-[#F3EAD6] rounded-[2px] border border-[#181513] overflow-hidden">
               <img
                 src={VINTAGE_EDITORIAL_ASSETS.editorial.quillCatDesk}
                 alt="Editorial Tutor"
@@ -203,48 +220,53 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               />
             </div>
             <div className="min-w-0">
-              <h3 className="text-[13px] font-oswald font-bold uppercase tracking-wide text-[#F1E7D3]">
-                Bàn Biên Tập • AI
+              <h3 className="text-[12.5px] font-oswald font-bold uppercase tracking-wide text-[#F1E7D3] leading-tight">
+                BÀN BIÊN TẬP • AI
               </h3>
-              <p className="text-[11px] leading-tight mt-0.5 text-[#F1E7D3]/95 font-dm">
+              <p className="text-[10.5px] leading-snug mt-0.5 text-[#F1E7D3]/95 font-dm">
                 Giải đáp từ vựng &amp; ngữ pháp tức thì
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              onOpenTutor();
-              setIsMobileSidebarOpen(false);
-            }}
-            className="mt-2.5 w-full py-1.5 px-3 rounded-[2px] bg-[#F1E7D3] hover:bg-[#E9DCC2] text-[#181614] border border-[#181614] text-xs font-mono font-bold uppercase tracking-wider shadow-[2px_2px_0px_#181614] flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <span>Trao đổi ngay</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          {SHOW_EXPERIMENTAL_UI && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenTutor();
+                setIsMobileSidebarOpen(false);
+              }}
+              className="mt-2.5 w-full py-1.5 px-3 rounded-[2px] bg-[#F1E7D3] hover:bg-[#E9DCC2] text-[#181614] border border-[#181614] text-xs font-mono font-bold uppercase tracking-wider shadow-[2px_2px_0px_#181614] flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>Trao đổi ngay</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
-      </div>
 
-      {/* 4. Bottom Archival Newspaper Colophon Stamp + Sign Out */}
-      <div className="mt-4 px-3 pb-4 pt-3 border-t border-[#493B2D]/60 text-left space-y-2">
-        <button
-          type="button"
-          onClick={() => {
-            setIsMobileSidebarOpen(false);
-            window.dispatchEvent(new CustomEvent('master-english-sign-out'));
-          }}
-          className="w-full py-1.5 px-2.5 rounded-[2px] bg-[#2C2520] hover:bg-[#C92532] text-[#F1E7D3] border border-[#493B2D] text-[11px] font-oswald font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <span>Đăng xuất &amp; Về Trang Bìa</span>
-        </button>
-        <div>
-          <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#C92532]">
-            THE MASTER CHRONICLE
+        {/* 4. Bottom Archival Newspaper Colophon Stamp + Sign Out (Gated behind SHOW_EXPERIMENTAL_UI) */}
+        {SHOW_EXPERIMENTAL_UI && (
+          <div className="mt-3 pt-2 border-t border-[#493B2D]/60 text-left space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                setIsMobileSidebarOpen(false);
+                window.dispatchEvent(new CustomEvent('master-english-sign-out'));
+              }}
+              className="w-full py-1.5 px-2.5 rounded-[2px] bg-[#2C2520] hover:bg-[#C92532] text-[#F1E7D3] border border-[#493B2D] text-[11px] font-oswald font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <span>Đăng xuất &amp; Về Trang Bìa</span>
+            </button>
+            <div>
+              <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#C92532]">
+                THE MASTER CHRONICLE
+              </div>
+              <div className="font-serif italic text-[11px] text-[#DCC9A8]/85 leading-snug">
+                “Better Me. Everyday.” — Ấn bản học thuật IELTS &amp; VSTEP.
+              </div>
+            </div>
           </div>
-          <div className="font-serif italic text-[11px] text-[#DCC9A8]/85 leading-snug">
-            “Better Me. Everyday.” — Ấn bản học thuật IELTS &amp; VSTEP.
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -255,35 +277,37 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       {!isWritingFocusHidden && isMobileSidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-[#181614]/70"
+            className="fixed inset-0 bg-[#181513]/70"
             onClick={() => setIsMobileSidebarOpen(false)}
           />
           <aside
-            className="relative z-10 w-[240px] max-w-[82vw] h-full overflow-y-auto bg-[#181614] border-r-2 border-[#493B2D] flex flex-col justify-between"
+            className="relative z-10 w-[224px] max-w-[82vw] h-full overflow-hidden bg-[#181513] border-r-2 border-[#493B2D] flex flex-col justify-between"
             style={{ backgroundImage: 'var(--grain)' }}
           >
-            <div className="flex justify-end p-2">
+            <div className="flex justify-end p-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsMobileSidebarOpen(false)}
-                className="p-1.5 rounded-[4px] text-[#F1E7D3] hover:bg-[#C92532] cursor-pointer"
+                className="p-1.5 rounded-[4px] text-[#F1E7D3] hover:bg-[#C8202B] cursor-pointer"
                 aria-label="Đóng menu"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            {renderSidebarContent()}
+            <div className="flex-1 min-h-0">
+              {renderSidebarContent()}
+            </div>
           </aside>
         </div>
       )}
 
       {/* Mobile Top Newspaper Strip (Hidden completely during Writing Focus Mode) */}
       {!isWritingFocusHidden && (
-        <div className="lg:hidden flex items-center justify-between px-4 py-2.5 bg-[#181614] text-[#F1E7D3] border-b-2 border-[#493B2D]">
+        <div className="lg:hidden flex items-center justify-between px-4 py-2.5 bg-[#181513] text-[#F1E7D3] border-b-2 border-[#493B2D]">
           <button
             type="button"
             onClick={() => setIsMobileSidebarOpen(true)}
-            className="px-3 py-1.5 rounded-[4px] bg-[#C92532] text-[#F1E7D3] border border-[#F1E7D3]/30 text-xs font-bold flex items-center gap-2 cursor-pointer"
+            className="px-3 py-1.5 rounded-[4px] bg-[#C8202B] text-[#F1E7D3] border border-[#F1E7D3]/30 text-xs font-bold flex items-center gap-2 cursor-pointer"
           >
             <Menu className="w-4 h-4" />
             <span>MENU BÁO CHÍ</span>
@@ -294,7 +318,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             title="Về Trang Bìa (MASTER English)"
             className="flex items-center gap-2 cursor-pointer hover:opacity-90 transition-opacity no-underline text-[#F1E7D3]"
           >
-            <span className="w-6 h-6 rounded-[3px] bg-[#C92532] flex items-center justify-center font-serif font-bold text-xs text-[#F1E7D3]">
+            <span className="w-6 h-6 rounded-[3px] bg-[#C8202B] flex items-center justify-center font-serif font-bold text-xs text-[#F1E7D3]">
               M
             </span>
             <span className="font-oswald font-bold text-sm tracking-wider uppercase">
@@ -308,7 +332,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       <div className="flex flex-col lg:flex-row items-stretch min-h-screen w-full max-w-[1680px] mx-auto">
         {!isWritingFocusHidden && (
           <aside
-            className="hidden lg:flex lg:flex-col w-[215px] xl:w-[228px] shrink-0 bg-[#181614] border-r-2 border-[#493B2D] self-stretch sticky top-0 min-h-screen justify-between shadow-[4px_0_12px_rgba(24,22,20,0.18)]"
+            className="hidden lg:flex lg:flex-col w-[224px] shrink-0 bg-[#181513] border-r-2 border-[#493B2D] sticky top-0 h-screen justify-between overflow-hidden shadow-[4px_0_12px_rgba(24,21,19,0.18)]"
             style={{ backgroundImage: 'var(--grain)' }}
           >
             {renderSidebarContent()}
@@ -317,7 +341,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 
         {/* Right Vintage Newspaper Content Viewport */}
         <div
-          className={`flex-1 min-w-0 w-full ${
+          data-clock-drag-bounds="true"
+          className={`flex-1 min-w-0 w-full relative overflow-visible ${
             isWritingFocusHidden
               ? 'px-2 sm:px-4 lg:px-6 py-2 pb-10'
               : 'px-3 sm:px-5 lg:px-7 py-4 pb-16'

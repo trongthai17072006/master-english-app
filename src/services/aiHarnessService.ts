@@ -560,7 +560,7 @@ export function getJournalistAndAnalyticsSnapshot() {
   const learnedStructures = getStoredStructureIds('master_english_pdf_lib_learned_v2');
   const savedStructures = getStoredStructureIds('master_english_pdf_lib_saved_v1');
 
-  const userLv = Math.max(22, milestoneStore?.user?.level || 22);
+  const userLv = Math.max(1, milestoneStore?.user?.level || 1);
   const xp = userLv * 150 + masteredIds.length * 15 + learnedStructures.length * 25;
   const streak = Math.max(1, milestoneStore?.user?.streak || 5);
   const approvalRate = Math.max(

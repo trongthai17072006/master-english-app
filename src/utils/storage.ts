@@ -1,5 +1,6 @@
 import { deepNormalizeText, normalizeVietnameseText } from './textNormalization';
 import { dataRepository } from '../services/dataRepository';
+import { sanitizeMistakeText } from '../services/dataSanitizationService';
 
 export interface MistakeRecord {
   id: string;
@@ -111,7 +112,14 @@ export function getMistakes(): MistakeRecord[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.MISTAKES);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? deepNormalizeText(parsed) : [];
+    const list: MistakeRecord[] = Array.isArray(parsed) ? deepNormalizeText(parsed) : [];
+    return list.map((m) => ({
+      ...m,
+      question: sanitizeMistakeText(m.question || ''),
+      userAnswer: sanitizeMistakeText(m.userAnswer || ''),
+      correctAnswer: sanitizeMistakeText(m.correctAnswer || ''),
+      explanation: sanitizeMistakeText(m.explanation || ''),
+    }));
   } catch {
     return [];
   }

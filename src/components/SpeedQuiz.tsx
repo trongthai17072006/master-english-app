@@ -9,21 +9,32 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
-  Zap
+  Zap,
+  Plus
 } from 'lucide-react';
 import { VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
 import {
   getOxford30AsVocabItems,
+  getMergedVocabularyPool,
   getSixCollocationsForWord,
-  getTwoExamplesForWord
+  getTwoExamplesForWord,
+  sanitizeNote,
+  isBlank
 } from '../data/academicLexiconEnrichment';
+import { filterQuizPool, isCustomVocabItem } from '../data/vocabSanitize';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
 import { recordQuizAnswer, saveMistake, incrementQuizCount } from '../utils/storage';
 import { QuizCompletionModal, QuizHistoryItem } from './QuizCompletionModal';
+import { ContentImporterModal } from './ContentImporterModal';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from './VintageNewspaperIllustrations';
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engravings';
 import { useAnalytics } from '../context/AnalyticsContext';
 import { CORE_TASK_IDS } from '../services/milestoneEngine';
+import {
+  loadCustomContentStore,
+  CUSTOM_CONTENT_EVENT,
+  CUSTOM_USER_VOCAB_EVENT
+} from '../services/customContentStore';
 import { shuffleArray } from '../utils/shuffle';
 import { getSmartBatch, POOL_KEYS, resetSeenIds, getSeenIds } from '../utils/questionPool';
 
@@ -78,19 +89,34 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
   const [timeLimit, setTimeLimit] = useState<number>(10);
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
   const [seenCount, setSeenCount] = useState<number>(() => getSeenIds(POOL_KEYS.SPEED).length);
-  const fullVocabPool = React.useMemo<VocabItem[]>(() => {
-    const oxfordItems = getOxford30AsVocabItems();
-    const seen = new Set<string>();
-    const combined: VocabItem[] = [];
-    for (const item of [...oxfordItems, ...VOCAB_DATABASE]) {
-      const k = item.word.toLowerCase().trim();
-      if (!seen.has(k)) {
-        seen.add(k);
-        combined.push(item);
-      }
-    }
-    return combined;
+  const [customVocab, setCustomVocab] = useState<VocabItem[]>(
+    () => loadCustomContentStore().customVocab
+  );
+  const [isImporterOpen, setIsImporterOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    const refreshCustom = () => {
+      setCustomVocab(loadCustomContentStore().customVocab);
+    };
+    window.addEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
+    window.addEventListener(CUSTOM_USER_VOCAB_EVENT, refreshCustom);
+    window.addEventListener('storage', refreshCustom);
+    return () => {
+      window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
+      window.removeEventListener(CUSTOM_USER_VOCAB_EVENT, refreshCustom);
+      window.removeEventListener('storage', refreshCustom);
+    };
   }, []);
+
+  const fullVocabPool = React.useMemo<VocabItem[]>(() => {
+    const merged = getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
+    return filterQuizPool(merged, questionCount);
+  }, [questionCount, customVocab]);
+
+  const filteredCustomVocab = React.useMemo<VocabItem[]>(() => {
+    if (selectedTopic === 'all') return customVocab;
+    return customVocab.filter(v => v.tags && v.tags.includes(selectedTopic));
+  }, [customVocab, selectedTopic]);
 
   // Game state
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -113,9 +139,11 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
         : fullVocabPool.filter(v => v.tags && v.tags.includes(selectedTopic));
 
     const dbToUse = candidateDatabase.length >= questionCount ? candidateDatabase : fullVocabPool;
+    const customFirst = dbToUse.filter(item => isCustomVocabItem(item));
+    const staticRest = shuffleArray(dbToUse.filter(item => !isCustomVocabItem(item)));
 
     const { items: selectedItems, totalSeen } = getSmartBatch(
-      shuffleArray([...dbToUse]),
+      [...customFirst, ...staticRest],
       POOL_KEYS.SPEED,
       Math.min(questionCount, dbToUse.length)
     );
@@ -308,6 +336,8 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
 
   const currentQuestion = questions[currentIndex];
 
+  const SHOW_EXPERIMENTAL_UI = false;
+
   // Start Screen — Vintage Newspaper Broadsheet Examination Setup
   if (!isPlaying) {
     return (
@@ -317,47 +347,39 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
           engravingSrc={ENGRAVING_ASSETS.architecture.khueVanCac}
           engravingAlt="Khuê Văn Các (Temple of Literature, Hanoi) 19th-Century Woodcut"
           figLabel="FIG. IV — KHUÊ VĂN CÁC"
-          className="min-h-[340px] sm:min-h-[380px] flex flex-col justify-center"
-          imagePositionClass="right-0 top-0 bottom-0"
-          imageWidthClass="w-[58%] sm:w-[54%] lg:w-[50%] max-w-none"
-          imageFitClass="h-full w-auto object-contain object-right-bottom"
-          imageStyle={{
-            height: '100%',
-            width: 'auto',
-            objectFit: 'contain',
-            objectPosition: 'right bottom'
-          }}
+          imageWidthClass="w-full md:w-[48%] lg:w-[48%]"
+          imageFitClass="w-full h-full object-cover object-center"
           timerPageId="kho_chu"
         >
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center gap-2 flex-wrap mb-1">
               {onBackToDashboard && (
                 <button
                   type="button"
                   onClick={onBackToDashboard}
-                  className="px-2.5 py-1 rounded-[2px] bg-[#E9DCC2] hover:bg-[#C92532] border border-[#181614] text-[11px] font-bold text-[#181614] hover:text-[#F1E7D3] transition-colors flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 rounded-[2px] bg-[#F3EAD6] hover:bg-[#C8202B] border border-[#1B1816] text-[10.5px] font-mono font-bold text-[#1B1816] hover:text-[#F3EAD6] transition-colors flex items-center gap-1 cursor-pointer"
                 >
                   <ArrowLeft className="w-3 h-3" />
                   <span>Trang Nhất</span>
                 </button>
               )}
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#C92532] border border-[#181614] text-[#F1E7D3] shadow-[2px_2px_0px_#181614]">
-                <Zap className="w-3 h-3 fill-[#F1E7D3]" />
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 bg-[#C8202B] border border-[#1B1816] text-[#F3EAD6] shadow-[2px_2px_0px_#1B1816]">
+                <Zap className="w-3 h-3 fill-[#F3EAD6]" />
                 <span>LEXICON &amp; TERMINOLOGY VAULT</span>
               </span>
               <span className="font-mono text-[10px] uppercase tracking-widest text-[#796B59] hidden sm:inline">
-                SEC. II • EDITORIAL ARCHIVE
+                SEC. II — EDITORIAL ARCHIVE
               </span>
             </div>
 
-            <div className="font-headline uppercase text-[#181614] leading-[0.94] tracking-[-0.01em]">
-              <div className="text-3xl sm:text-4xl lg:text-[44px]">KHO CHỮ &amp; THUẬT NGỮ —</div>
-              <div className="text-3xl sm:text-4xl lg:text-[42px] text-[#C92532] mt-0.5">
+            <div className="font-headline uppercase text-[#1B1816] leading-[0.98] tracking-[-0.01em] text-[clamp(34px,3.6vw,52px)]">
+              <div>KHO CHỮ &amp; THUẬT NGỮ —</div>
+              <div className="text-[#C8202B] mt-0.5">
                 TÒA SOẠN HỌC THUẬT
               </div>
             </div>
 
-            <p className="font-serif italic font-bold text-sm sm:text-base text-[#51483D] pt-1">
+            <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
               "Hệ thống lưu trữ, phân loại và biên mục chất liệu ngôn từ trọng tâm."
             </p>
           </div>
@@ -409,14 +431,26 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={generateQuiz}
-              className="shrink-0 px-6 py-2 btn-newspaper-red text-xs sm:text-sm font-mono uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
-            >
-              <span>Bắt đầu kiểm tra</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsImporterOpen(true)}
+                className="shrink-0 px-4 py-2 rounded-[2px] bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] text-xs sm:text-sm font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                title="Mở công cụ + Nạp / Mở Rộng Dữ Liệu Học Tập (Admin Only)"
+              >
+                <Plus className="w-4 h-4 text-[#C92532]" />
+                <span>+ Nạp Từ Vựng Vào Kho</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={generateQuiz}
+                className="shrink-0 px-6 py-2 btn-newspaper-red text-xs sm:text-sm font-mono uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+              >
+                <span>Bắt đầu kiểm tra</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {/* Middle Row: 3 Segmented Configuration Controls */}
@@ -530,7 +564,8 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
           </div>
         </motion.div>
 
-        {/* 3 Vintage Newspaper Feature Columns */}
+        {/* 3 Vintage Newspaper Feature Columns (Gated behind SHOW_EXPERIMENTAL_UI) */}
+        {SHOW_EXPERIMENTAL_UI && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Card 1: Tự động bắt lỗi sai */}
           <div
@@ -625,6 +660,69 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
             </div>
           </div>
         </div>
+        )}
+
+        {/* NEWLY IMPORTED CUSTOM VOCABULARY PINNED AT THE TOP OF THE WAREHOUSE */}
+        {filteredCustomVocab.length > 0 && (
+          <div className="newspaper-card border-2 border-[#181614] p-4 sm:p-5 shadow-[4px_4px_0px_#181614] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#493B2D]/50 pb-2.5">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 bg-[#C92532] text-[#F1E7D3] font-mono text-[10px] font-bold uppercase tracking-widest border border-[#181614]">
+                  MỚI NẠP ĐẦU KHO
+                </span>
+                <h3 className="font-headline uppercase text-base sm:text-lg text-[#181614]">
+                  TỪ VỰNG MỞ RỘNG ĐÃ ĐỒNG BỘ ({filteredCustomVocab.length})
+                </h3>
+              </div>
+              <span className="font-mono text-[11px] font-bold text-[#51483D]">
+                Tổng kho hiện tại: <strong className="text-[#C92532]">{fullVocabPool.length.toLocaleString('vi-VN')}</strong> mục từ
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {filteredCustomVocab.slice(0, 9).map(item => (
+                <div
+                  key={item.id}
+                  className="p-3.5 bg-[#F1E7D3] border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] space-y-1.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-serif font-black text-base text-[#181614]">
+                          {item.word}
+                        </span>
+                        <span className="font-mono text-xs text-[#6B5A48]">{item.ipa}</span>
+                        <span className="px-1.5 py-0.5 bg-[#C92532] text-[#F1E7D3] font-mono text-[10px] font-bold uppercase">
+                          {item.level || 'C1'}
+                        </span>
+                      </div>
+                      <p className="text-xs font-bold text-[#991D27] mt-0.5">{item.meaning}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => speakWord(item.word)}
+                      className="w-7 h-7 rounded-[2px] bg-[#E9DCC2] hover:bg-[#C92532] hover:text-[#F1E7D3] border border-[#181614] flex items-center justify-center text-[#181614] transition-colors cursor-pointer shrink-0"
+                      title="Nghe phát âm"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  {item.exampleEn && (
+                    <p className="text-[11px] font-serif italic text-[#3D342B] line-clamp-2">
+                      “{item.exampleEn}”
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <ContentImporterModal
+          isOpen={isImporterOpen}
+          onClose={() => setIsImporterOpen(false)}
+          defaultTab="vocab"
+        />
       </div>
     );
   }
@@ -828,79 +926,97 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
                         </span>
                       </div>
 
-                      {currentQuestion.item.detailedNote && (
-                        <div className="w-full bg-[#E9DCC2] px-3 py-2 border-l-4 border-[#C92532] text-xs sm:text-sm text-[#181614] leading-snug">
-                          <strong className="font-mono uppercase text-xs text-[#C92532] mr-1.5">
-                            GHI CHÚ BIÊN TẬP:
-                          </strong>
-                          {currentQuestion.item.detailedNote}
-                        </div>
-                      )}
+                      {(() => {
+                        const cleanNote = isCustomVocabItem(currentQuestion.item)
+                          ? !isBlank(currentQuestion.item.detailedNote)
+                            ? String(currentQuestion.item.detailedNote)
+                            : ''
+                          : sanitizeNote(currentQuestion.item.detailedNote);
+                        if (!cleanNote) return null;
+                        return (
+                          <div className="w-full bg-[#E9DCC2] px-3 py-2 border-l-4 border-[#C92532] text-xs sm:text-sm text-[#181614] leading-snug">
+                            <strong className="font-mono uppercase text-xs text-[#C92532] mr-1.5">
+                              GHI CHÚ BIÊN TẬP:
+                            </strong>
+                            {cleanNote}
+                          </div>
+                        );
+                      })()}
 
                       {(() => {
                         const sixCols = getSixCollocationsForWord(currentQuestion.item);
                         const twoEx = getTwoExamplesForWord(currentQuestion.item);
                         return (
                           <>
-                            <div data-sound="none" className="flex flex-wrap gap-1.5 pt-0.5">
-                              {sixCols.map((col, cIdx) => (
-                                <span
-                                  key={cIdx}
-                                  data-sound="none"
-                                  data-speak="true"
-                                  data-speak-only="true"
-                                  data-collocation="true"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    speakWord(col);
-                                  }}
-                                  title="Bấm để nghe phát âm cụm từ tiếng Anh"
-                                  className="collocation-tag text-xs font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] px-2 py-0.5 border border-[#493B2D] hover:border-[#C92532] cursor-pointer transition-colors"
-                                >
-                                  ⚡ {col}
-                                </span>
-                              ))}
-                            </div>
-                            <div data-sound="none" data-example="true" className="example-box w-full text-xs sm:text-sm text-[#2C2520] pt-0.5 font-serif italic leading-snug space-y-1">
-                              <div>
-                                <span
-                                  data-sound="none"
-                                  data-speak="true"
-                                  data-speak-only="true"
-                                  data-example="true"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    speakWord(twoEx.en1);
-                                  }}
-                                  title="Bấm để nghe phát âm câu ví dụ"
-                                  className="example-sentence cursor-pointer hover:text-[#C92532] transition-colors"
-                                >
-                                  “{twoEx.en1}”
-                                </span>
-                                <span className="block font-sans not-italic text-[#2C2520] text-xs mt-0.5">
-                                  ↳ {twoEx.vi1}
-                                </span>
+                            {sixCols.length > 0 && (
+                              <div data-sound="none" className="flex flex-wrap gap-1.5 pt-0.5">
+                                {sixCols.map((col, cIdx) => (
+                                  <span
+                                    key={cIdx}
+                                    data-sound="none"
+                                    data-speak="true"
+                                    data-speak-only="true"
+                                    data-collocation="true"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      speakWord(col);
+                                    }}
+                                    title="Bấm để nghe phát âm cụm từ tiếng Anh"
+                                    className="collocation-tag text-xs font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] px-2 py-0.5 border border-[#493B2D] hover:border-[#C92532] cursor-pointer transition-colors"
+                                  >
+                                    ⚡ {col}
+                                  </span>
+                                ))}
                               </div>
-                              <div className="pt-1 border-t border-dashed border-[#493B2D]/40">
-                                <span
-                                  data-sound="none"
-                                  data-speak="true"
-                                  data-speak-only="true"
-                                  data-example="true"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    speakWord(twoEx.en2);
-                                  }}
-                                  title="Bấm để nghe phát âm câu ví dụ"
-                                  className="example-sentence cursor-pointer hover:text-[#C92532] transition-colors"
-                                >
-                                  “{twoEx.en2}”
-                                </span>
-                                <span className="block font-sans not-italic text-[#2C2520] text-xs mt-0.5">
-                                  ↳ {twoEx.vi2}
-                                </span>
+                            )}
+                            {!isBlank(twoEx.en1) && (
+                              <div data-sound="none" data-example="true" className="example-box w-full text-xs sm:text-sm text-[#2C2520] pt-0.5 font-serif italic leading-snug space-y-1">
+                                <div>
+                                  <span
+                                    data-sound="none"
+                                    data-speak="true"
+                                    data-speak-only="true"
+                                    data-example="true"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      speakWord(twoEx.en1);
+                                    }}
+                                    title="Bấm để nghe phát âm câu ví dụ"
+                                    className="example-sentence cursor-pointer hover:text-[#C92532] transition-colors"
+                                  >
+                                    “{twoEx.en1}”
+                                  </span>
+                                  {!isBlank(twoEx.vi1) && (
+                                    <span className="block font-sans not-italic text-[#2C2520] text-xs mt-0.5">
+                                      ↳ {twoEx.vi1}
+                                    </span>
+                                  )}
+                                </div>
+                                {!isBlank(twoEx.en2) && twoEx.en2 !== twoEx.en1 && (
+                                  <div className="pt-1 border-t border-dashed border-[#493B2D]/40">
+                                    <span
+                                      data-sound="none"
+                                      data-speak="true"
+                                      data-speak-only="true"
+                                      data-example="true"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        speakWord(twoEx.en2);
+                                      }}
+                                      title="Bấm để nghe phát âm câu ví dụ"
+                                      className="example-sentence cursor-pointer hover:text-[#C92532] transition-colors"
+                                    >
+                                      “{twoEx.en2}”
+                                    </span>
+                                    {!isBlank(twoEx.vi2) && (
+                                      <span className="block font-sans not-italic text-[#2C2520] text-xs mt-0.5">
+                                        ↳ {twoEx.vi2}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                               </div>
-                            </div>
+                            )}
                           </>
                         );
                       })()}

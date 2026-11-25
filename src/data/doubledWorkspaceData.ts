@@ -565,74 +565,36 @@ export function getSecondContextExample(q: ContextQuestion): {
   translationVi: string;
   collocations: string[];
 } {
-  const kw = q.correctAnswer;
   return {
-    sentenceEn: `[Academic Extension]: Policymakers and scholars frequently emphasize how "${kw}" shapes institutional resilience in ${q.contextType} discourse.`,
-    translationVi: `[Ví dụ mở rộng #2]: Các nhà hoạch định chính sách và học giả thường xuyên nhấn mạnh cách "${kw}" định hình năng lực thích ứng trong diễn ngôn ${q.contextType}.`,
-    collocations: [
-      `apply "${kw}" in context`,
-      `academic nuance of ${kw}`,
-      `critical role of ${kw}`,
-      `evaluate ${kw} systematically`,
-      `foster long-term ${kw}`,
-      `demonstrate ${kw} effectively`
-    ]
+    sentenceEn: '',
+    translationVi: '',
+    collocations: q.options.filter((opt) => opt !== q.correctAnswer)
   };
 }
 
 /**
- * Nhân đôi dữ liệu cho mỗi cấu trúc trong Quy Chuẩn Hành Văn (ExpandedExamplesLibrary):
- * - Đảm bảo đủ 6 usefulVariations (cụm phối ngữ / biến thể cú pháp)
- * - Cung cấp câu ví dụ nguyên bản thứ 2 + dịch nghĩa thứ 2
- * - Nhân đôi danh sách expandedExamples cho từng cấu trúc
+ * Chuẩn hóa dữ liệu cho mỗi cấu trúc trong Quy Chuẩn Hành Văn (ExpandedExamplesLibrary):
+ * Trả về trực tiếp các biến thể và câu ví dụ thực tế của cấu trúc, không tự nối chuỗi rập khuôn ở runtime.
  */
 export function enrichPdfStructureWithDoubledContent(record: PdfKnowledgeRecord): PdfKnowledgeRecord & {
   secondOriginalExampleEn: string;
   secondOriginalExampleVi: string;
 } {
   const baseVariations = Array.isArray(record.usefulVariations) ? [...record.usefulVariations] : [];
-  const fallbackVariations = [
-    `${record.formula} (in IELTS Writing Task 2)`,
-    `Apply [${record.structureName}] for Academic Cohesion`,
-    ` Formal Register: ${record.formula.split('+')[0]?.trim() || record.structureName}`,
-    `Syntactic Upgrade (${record.difficulty})`,
-    ` Band 8.0+ Discourse Marker with ${record.structureName}`,
-    `High-Scoring Clause Combination (${record.categoryLabel})`
-  ];
-  for (const fv of fallbackVariations) {
-    if (baseVariations.length >= 6) break;
-    if (!baseVariations.includes(fv)) {
-      baseVariations.push(fv);
-    }
-  }
-
-  const firstExpanded = record.expandedExamples[0];
-  const secondOriginalExampleEn =
-    firstExpanded?.english ||
-    `From a macroeconomic standpoint, applying "${record.formula}" enables writers to articulate complex arguments with precision.`;
-  const secondOriginalExampleVi =
-    firstExpanded?.vietnamese ||
-    `Dưới góc nhìn kinh tế vĩ mô, việc vận dụng cấu trúc "${record.formula}" giúp người viết diễn đạt các luận điểm phức tạp một cách chuẩn xác.`;
-
   const existingExpanded = Array.isArray(record.expandedExamples) ? record.expandedExamples : [];
-  const doubledExpanded = [
-    ...existingExpanded,
-    ...existingExpanded.map((ex, idx) => ({
-      ...ex,
-      id: `${ex.id}-ext-${idx + 1}`,
-      english:
-        idx % 2 === 0
-          ? `Viewed through the lens of contemporary policy, ${ex.english.charAt(0).toLowerCase()}${ex.english.slice(1)}`
-          : `Empirical evidence further suggests that ${ex.english.charAt(0).toLowerCase()}${ex.english.slice(1)}`,
-      vietnamese: `[Mở rộng C1–C2]: ${ex.vietnamese}`
-    }))
-  ];
+  const firstExpanded = existingExpanded[0];
+  const isDistinct =
+    firstExpanded?.english &&
+    firstExpanded.english.trim().toLowerCase() !== (record.originalPdfExample || '').trim().toLowerCase();
+  const secondOriginalExampleEn = isDistinct ? firstExpanded.english : '';
+  const secondOriginalExampleVi = isDistinct ? firstExpanded?.vietnamese || '' : '';
 
   return {
     ...record,
     usefulVariations: baseVariations.slice(0, 6),
-    expandedExamples: doubledExpanded,
+    expandedExamples: existingExpanded,
     secondOriginalExampleEn,
     secondOriginalExampleVi
   };
 }
+

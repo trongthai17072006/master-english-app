@@ -27,6 +27,7 @@ import {
   createCleanMilestoneStore,
   applyDailyStreakUpdate,
   evaluateDayMilestoneLevelUp,
+  calculateVerifiedLevel,
   createDefaultRoadmapDay
 } from '../services/milestoneEngine';
 import {
@@ -34,6 +35,7 @@ import {
   AutoEmailResult
 } from '../services/gmailService';
 import { VOCAB_DATABASE } from '../data/vocabularyData';
+import { getOxford30AsVocabItems } from '../data/academicLexiconEnrichment';
 import { getMistakes } from '../utils/storage';
 import {
   getChallengeOverallSummary,
@@ -215,7 +217,26 @@ function sanitizeLegacyProfile(rawProfile: Partial<UserProfileData>): UserProfil
   return merged;
 }
 
+interface FocusTimerContextType {
+  activeSessionSeconds: number;
+  elapsedSeconds: number;
+  remainingSeconds: number;
+  formattedActiveSessionTime: string;
+  targetMinutes: number;
+  setTargetMinutes: (mins: number) => void;
+  isRunning: boolean;
+  isSessionActive: boolean;
+  isSessionPaused: boolean;
+  activeSession: ActiveSessionState | null;
+  togglePause: (modeLabel?: string) => void;
+  startSession: (initialMode?: string, targetMinutes?: number) => void;
+  pauseSession: () => void;
+  resumeSession: () => void;
+  endAndSaveSession: () => SessionRecord | null;
+}
+
 const AnalyticsContext = createContext<AnalyticsContextType | undefined>(undefined);
+const FocusTimerContext = createContext<FocusTimerContextType | undefined>(undefined);
 
 export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // 1. Theme State: Default to 'light'
@@ -223,13 +244,13 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return getSavedThemePreference() === 'dark';
   });
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setIsDarkMode(prev => {
       const next = !prev;
       saveThemePreference(next ? 'dark' : 'light');
       return next;
     });
-  };
+  }, []);
 
   // Profile
   const [userProfile, setUserProfile] = useState<UserProfileData>(() => {
@@ -295,13 +316,31 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       flashcardsFlipped: 0,
       mistakesResolved: 0
     };
-    saveActiveSession(autoStarted);
+    try {
+      localStorage.setItem('master_english_active_session_v2', JSON.stringify(autoStarted));
+    } catch {}
     return autoStarted;
   });
+
+  useEffect(() => {
+    const current = getActiveSession();
+    if (current && current.status === 'active') {
+      saveActiveSession(current);
+    }
+  }, []);
   const [activeSessionSeconds, setActiveSessionSeconds] = useState<number>(() => {
     const saved = getActiveSession();
     return saved ? saved.accumulatedSeconds : 0;
   });
+  const activeSessionSecondsRef = useRef<number>(activeSessionSeconds);
+  const activeSessionRef = useRef<ActiveSessionState | null>(activeSession);
+  useEffect(() => {
+    activeSessionRef.current = activeSession;
+  }, [activeSession]);
+  useEffect(() => {
+    activeSessionSecondsRef.current = activeSessionSeconds;
+  }, [activeSessionSeconds]);
+
   const [targetMinutesState, setTargetMinutesState] = useState<number>(() => {
     const saved = getActiveSession();
     return saved?.targetMinutes || userProfile.dailyStudyMinutesGoal || 45;
@@ -802,57 +841,15 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Timer Ref to tick every second when session is active
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const lastTickTimeRef = useRef<number>(Date.now());
+  const syncTimerSecondsRef = useRef<((sec: number) => void) | null>(null);
 
-  // 4. ACTIVE SESSION TIMER ENGINE (Zero phantom increments, accounts for actual elapsed time)
-  useEffect(() => {
-    if (!activeSession || activeSession.status !== 'active') {
-      if (timerRef.current) clearInterval(timerRef.current);
-      return;
-    }
-
-    lastTickTimeRef.current = Date.now();
-
-    timerRef.current = setInterval(() => {
-      if (document.visibilityState === 'hidden') {
-        return;
-      }
-
-      const now = Date.now();
-      const elapsed = Math.round((now - lastTickTimeRef.current) / 1000);
-      const increment = elapsed >= 1 && elapsed <= 3 ? elapsed : 1;
-      lastTickTimeRef.current = now;
-
-      setActiveSessionSeconds(prevSec => {
-        const nextSec = prevSec + increment;
-        setActiveSession(curr => {
-          if (!curr) return null;
-          const updated: ActiveSessionState = {
-            ...curr,
-            accumulatedSeconds: nextSec,
-            lastActiveTimestamp: now
-          };
-          saveActiveSession(updated);
-          return updated;
-        });
-        return nextSec;
-      });
-    }, 1000);
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [activeSession?.status, activeSession?.id]);
-
-  // Tab visibility listener
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      lastTickTimeRef.current = Date.now();
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  const setSyncedTimerSeconds = useCallback((sec: number) => {
+    activeSessionSecondsRef.current = sec;
+    setActiveSessionSeconds(sec);
+    syncTimerSecondsRef.current?.(sec);
   }, []);
 
-  const formatSeconds = (sec: number): string => {
+  const formatSeconds = useCallback((sec: number): string => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
     if (m >= 60) {
@@ -861,9 +858,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return `${h}h ${String(remM).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
     }
     return `${m}m ${String(s).padStart(2, '0')}s`;
-  };
-
-  const formattedActiveSessionTime = formatSeconds(activeSessionSeconds);
+  }, []);
 
   const dispatchAutoEmailForSession = useCallback(
     async (
@@ -902,24 +897,28 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // 5. SESSION CONTROLLERS: Start, Pause, Resume, End
   const resumeSession = useCallback(() => {
-    if (!activeSession || activeSession.status === 'active') return;
+    const curr = activeSessionRef.current;
+    if (!curr || curr.status === 'active') return;
 
     lastTickTimeRef.current = Date.now();
     const updated: ActiveSessionState = {
-      ...activeSession,
+      ...curr,
+      accumulatedSeconds: activeSessionSecondsRef.current,
       status: 'active',
       pausedAt: null,
       lastActiveTimestamp: Date.now()
     };
+    activeSessionRef.current = updated;
     setActiveSession(updated);
     saveActiveSession(updated);
     showToast('▶ Tiếp tục phiên học.');
-  }, [activeSession, showToast]);
+  }, [showToast]);
 
   const startSession = useCallback(
     (initialMode = 'Speed Quiz', targetMinutes = 45) => {
-      if (activeSession) {
-        if (activeSession.status === 'paused') {
+      const curr = activeSessionRef.current;
+      if (curr) {
+        if (curr.status === 'paused') {
           resumeSession();
         }
         return;
@@ -946,12 +945,13 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       endingSessionIdRef.current = null;
       lastTickTimeRef.current = now;
       setTargetMinutesState(targetMinutes);
+      activeSessionRef.current = newSession;
       setActiveSession(newSession);
-      setActiveSessionSeconds(0);
+      setSyncedTimerSeconds(0);
       saveActiveSession(newSession);
       showToast('🚀 Đã bắt đầu phiên học mới! Bộ đếm thời gian bắt đầu từ 0s.');
     },
-    [activeSession, resumeSession, showToast]
+    [resumeSession, setSyncedTimerSeconds, showToast]
   );
 
   const setTargetMinutes = useCallback((mins: number) => {
@@ -963,6 +963,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ...curr,
         targetMinutes: safeMins
       };
+      activeSessionRef.current = updated;
       saveActiveSession(updated);
       return updated;
     });
@@ -976,36 +977,39 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   const pauseSession = useCallback(() => {
-    if (!activeSession || activeSession.status === 'paused') return;
+    const curr = activeSessionRef.current;
+    if (!curr || curr.status === 'paused') return;
 
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
 
-    const exactFrozenSeconds = activeSessionSeconds;
+    const exactFrozenSeconds = activeSessionSecondsRef.current;
     const updated: ActiveSessionState = {
-      ...activeSession,
+      ...curr,
       accumulatedSeconds: exactFrozenSeconds,
       status: 'paused',
       pausedAt: Date.now()
     };
-    setActiveSessionSeconds(exactFrozenSeconds);
+    activeSessionRef.current = updated;
+    setSyncedTimerSeconds(exactFrozenSeconds);
     setActiveSession(updated);
     saveActiveSession(updated);
     showToast('⏸ Đã tạm dừng phiên học tại đúng thời điểm hiện tại.');
-  }, [activeSession, activeSessionSeconds, showToast]);
+  }, [setSyncedTimerSeconds, showToast]);
 
   const endSession = useCallback((): SessionRecord | null => {
-    if (!activeSession) {
+    const curr = activeSessionRef.current;
+    if (!curr) {
       showToast('Không có phiên học nào đang diễn ra để kết thúc.');
       return null;
     }
 
-    if (endingSessionIdRef.current === activeSession.id) {
+    if (endingSessionIdRef.current === curr.id) {
       return null;
     }
-    endingSessionIdRef.current = activeSession.id;
+    endingSessionIdRef.current = curr.id;
 
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -1013,12 +1017,12 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     const endTime = Date.now();
-    const rawActiveSeconds = activeSessionSeconds;
+    const rawActiveSeconds = activeSessionSecondsRef.current;
     const duration = Math.max(1, rawActiveSeconds);
 
     // Ensure reviewed words during session are also promoted to mastered/learned if user completed session
     const sessionMasteredIds = Array.from(
-      new Set([...(activeSession.wordsMastered || []), ...(activeSession.wordsReviewed || [])])
+      new Set([...(curr.wordsMastered || []), ...(curr.wordsReviewed || [])])
     );
 
     if (sessionMasteredIds.length > 0) {
@@ -1028,7 +1032,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           wId,
           vocabMatch?.word || wId,
           'mastered',
-          activeSession.topics[0] || 'Phiên học',
+          curr.topics[0] || 'Phiên học',
           vocabMatch
             ? { ipa: vocabMatch.ipa, meaning: vocabMatch.meaning, level: vocabMatch.level }
             : undefined
@@ -1038,19 +1042,19 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     const completed: SessionRecord = {
-      id: activeSession.id,
-      startTime: activeSession.startTime,
+      id: curr.id,
+      startTime: curr.startTime,
       endTime,
       durationSeconds: duration,
-      targetMinutes: activeSession.targetMinutes || userProfile.dailyStudyMinutesGoal || 45,
-      dateString: getLocalDateString(new Date(activeSession.startTime)),
-      topics: activeSession.topics.length > 0 ? activeSession.topics : ['Tự do'],
+      targetMinutes: curr.targetMinutes || userProfile.dailyStudyMinutesGoal || 45,
+      dateString: getLocalDateString(new Date(curr.startTime)),
+      topics: curr.topics.length > 0 ? curr.topics : ['Tự do'],
       wordsMastered: sessionMasteredIds,
-      wordsReviewed: Array.from(new Set(activeSession.wordsReviewed || [])),
-      quizQuestionsAnswered: activeSession.quizQuestionsAnswered || 0,
-      quizQuestionsCorrect: activeSession.quizQuestionsCorrect || 0,
-      flashcardsFlipped: activeSession.flashcardsFlipped || 0,
-      mistakesResolved: activeSession.mistakesResolved || 0,
+      wordsReviewed: Array.from(new Set(curr.wordsReviewed || [])),
+      quizQuestionsAnswered: curr.quizQuestionsAnswered || 0,
+      quizQuestionsCorrect: curr.quizQuestionsCorrect || 0,
+      flashcardsFlipped: curr.flashcardsFlipped || 0,
+      mistakesResolved: curr.mistakesResolved || 0,
       status: 'completed'
     };
 
@@ -1059,15 +1063,16 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const updatedAll = getCompletedSessions();
       setCompletedSessions(updatedAll);
       saveActiveSession(null);
+      activeSessionRef.current = null;
       setActiveSession(null);
-      setActiveSessionSeconds(0);
+      setSyncedTimerTimerReset();
       setLastCompletedSession(completed);
       setLastEmailReportStatus(null);
       setIsSummaryModalOpen(true);
 
-      // Award EXP & Level up immediately on session completion
+      // Update daily tasks & evaluate whether all 4 core tasks are completed to award +1 Level
       const targetDayNum = milestoneStore.currentDayNumber;
-      let nextLevelVal = 1;
+      let leveledUpInfo: { newLevel: number; dayNumber: number } | null = null;
 
       setMilestoneStore(prev => {
         const dayObj = prev.roadmapDays[targetDayNum] || createDefaultRoadmapDay(targetDayNum);
@@ -1092,13 +1097,12 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         });
 
         const { updatedUser } = applyDailyStreakUpdate(prev.user);
-        nextLevelVal = Math.min(60, (updatedUser.level || 1) + 1);
 
-        const nextStore: PersistedMilestoneStore = {
+        const candidateStore: PersistedMilestoneStore = {
           ...prev,
           user: {
             ...updatedUser,
-            level: nextLevelVal
+            level: calculateVerifiedLevel(prev.roadmapDays)
           },
           roadmapDays: {
             ...prev.roadmapDays,
@@ -1109,9 +1113,21 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           }
         };
 
-        saveMilestoneStore(nextStore);
-        return nextStore;
+        const evalRes = evaluateDayMilestoneLevelUp(candidateStore, targetDayNum);
+        if (evalRes.leveledUp && evalRes.claimedDayNumber) {
+          leveledUpInfo = {
+            newLevel: evalRes.newLevel,
+            dayNumber: evalRes.claimedDayNumber
+          };
+        }
+
+        saveMilestoneStore(evalRes.updatedStore);
+        return evalRes.updatedStore;
       });
+
+      if (leveledUpInfo) {
+        setLevelUpModalData(leveledUpInfo);
+      }
 
       showToast('Đã lưu phiên học thành công!');
       return completed;
@@ -1121,38 +1137,33 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return null;
     }
   }, [
-    activeSession,
-    activeSessionSeconds,
     userProfile.dailyStudyMinutesGoal,
     milestoneStore.currentDayNumber,
     showToast
   ]);
 
+  function setSyncedTimerTimerReset() {
+    activeSessionSecondsRef.current = 0;
+    setActiveSessionSeconds(0);
+    syncTimerSecondsRef.current?.(0);
+  }
+
   const effectiveTargetMinutes =
     activeSession?.targetMinutes || targetMinutesState || userProfile.dailyStudyMinutesGoal || 45;
-  const elapsedSeconds = activeSession ? activeSessionSeconds : 0;
-  const remainingSeconds = Math.max(0, effectiveTargetMinutes * 60 - elapsedSeconds);
   const isRunning = Boolean(activeSession && activeSession.status === 'active');
-
-  const prevRemainingTimerRef = useRef<number>(remainingSeconds);
-  useEffect(() => {
-    if (prevRemainingTimerRef.current > 0 && remainingSeconds === 0 && isRunning) {
-      playTier5TimerBell();
-    }
-    prevRemainingTimerRef.current = remainingSeconds;
-  }, [remainingSeconds, isRunning]);
 
   const togglePause = useCallback(
     (modeLabel = 'Academic Focus') => {
-      if (!activeSession) {
+      const curr = activeSessionRef.current;
+      if (!curr) {
         startSession(modeLabel, effectiveTargetMinutes);
-      } else if (activeSession.status === 'active') {
+      } else if (curr.status === 'active') {
         pauseSession();
       } else {
         resumeSession();
       }
     },
-    [activeSession, effectiveTargetMinutes, pauseSession, resumeSession, startSession]
+    [effectiveTargetMinutes, pauseSession, resumeSession, startSession]
   );
 
   const endAndSaveSession = useCallback((): SessionRecord | null => {
@@ -1181,13 +1192,13 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     dispatchAutoEmailForSession
   ]);
 
-  const closeSummaryModal = () => {
+  const closeSummaryModal = useCallback(() => {
     setIsSummaryModalOpen(false);
-  };
+  }, []);
 
-  const closeLevelUpModal = () => {
+  const closeLevelUpModal = useCallback(() => {
     setLevelUpModalData(null);
-  };
+  }, []);
 
   // 6. REAL INTERACTION EVENT LOGGERS (with Automatic Task Triggering per Section III.1)
   const recordLearningWord = useCallback(
@@ -1221,10 +1232,12 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         const updated: ActiveSessionState = {
           ...curr,
+          accumulatedSeconds: activeSessionSecondsRef.current,
           wordsMastered: newMastered,
           wordsReviewed: newReviewed,
           topics: newTopics
         };
+        activeSessionRef.current = updated;
         saveActiveSession(updated);
         return updated;
       });
@@ -1250,7 +1263,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           id: `session_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
           startTime: Date.now(),
           lastActiveTimestamp: Date.now(),
-          accumulatedSeconds: 0,
+          accumulatedSeconds: activeSessionSecondsRef.current,
           status: 'active',
           pausedAt: null,
           topics: [mode],
@@ -1264,6 +1277,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         const updated: ActiveSessionState = {
           ...session,
+          accumulatedSeconds: activeSessionSecondsRef.current,
           quizQuestionsAnswered: session.quizQuestionsAnswered + 1,
           quizQuestionsCorrect: isCorrect
             ? session.quizQuestionsCorrect + 1
@@ -1273,6 +1287,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             : session.wordsReviewed,
           topics: !session.topics.includes(mode) ? [...session.topics, mode] : session.topics
         };
+        activeSessionRef.current = updated;
         saveActiveSession(updated);
         return updated;
       });
@@ -1288,6 +1303,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!curr) return null;
       const updated: ActiveSessionState = {
         ...curr,
+        accumulatedSeconds: activeSessionSecondsRef.current,
         flashcardsFlipped: curr.flashcardsFlipped + 1,
         wordsReviewed: !curr.wordsReviewed.includes(wordId)
           ? [...curr.wordsReviewed, wordId]
@@ -1296,6 +1312,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ? [...curr.topics, 'Flashcard 3D']
           : curr.topics
       };
+      activeSessionRef.current = updated;
       saveActiveSession(updated);
       return updated;
     });
@@ -1311,8 +1328,10 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (!curr) return null;
         const updated: ActiveSessionState = {
           ...curr,
+          accumulatedSeconds: activeSessionSecondsRef.current,
           mistakesResolved: curr.mistakesResolved + 1
         };
+        activeSessionRef.current = updated;
         saveActiveSession(updated);
         return updated;
       });
@@ -1321,27 +1340,46 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   // 7. REAL TOTAL METRICS (Derived strictly from verified data & Milestone Engine)
-  const totalUniqueMasteredWords = Object.keys(wordProgressMap).filter(
-    id => wordProgressMap[id].status === 'mastered'
-  ).length;
+  const totalUniqueMasteredWords = React.useMemo(
+    () =>
+      Object.keys(wordProgressMap).filter(
+        id => wordProgressMap[id].status === 'mastered'
+      ).length,
+    [wordProgressMap]
+  );
 
-  const totalUniqueWordsInDatabase = VOCAB_DATABASE.length || 3666;
+  const totalUniqueWordsInDatabase = React.useMemo(() => {
+    const seen = new Set<string>();
+    for (const item of getOxford30AsVocabItems()) {
+      if (item.word) seen.add(item.word.toLowerCase().trim());
+    }
+    for (const item of VOCAB_DATABASE) {
+      if (item.word) seen.add(item.word.toLowerCase().trim());
+    }
+    return seen.size || 4197;
+  }, []);
 
-  const { currentStreak: sessionStreak, bestStreak: sessionBestStreak } =
-    calculateRealStreak(completedSessions);
+  const { currentStreak: sessionStreak, bestStreak: sessionBestStreak } = React.useMemo(
+    () => calculateRealStreak(completedSessions),
+    [completedSessions]
+  );
 
   // Unified Calendar Streak (Section II.2)
   const realStreak = Math.max(milestoneStore.user.streak || 0, sessionStreak);
   const bestStreak = Math.max(realStreak, sessionBestStreak);
   const userLevel = milestoneStore.user.level;
 
-  const totalValidStudySecondsAllTime = completedSessions.reduce(
-    (acc, s) => acc + (s.durationSeconds || 0),
-    0
+  const totalValidStudySecondsAllTime = React.useMemo(
+    () =>
+      completedSessions.reduce(
+        (acc, s) => acc + (s.durationSeconds || 0),
+        0
+      ),
+    [completedSessions]
   );
 
   // 8. PROFILE UPDATE & COMPLETION (strictly calculated from user-entered personal fields)
-  const profileCompletionPercent = (() => {
+  const profileCompletionPercent = React.useMemo(() => {
     const userEnteredFields = [
       userProfile.name?.trim(),
       userProfile.email?.trim(),
@@ -1352,107 +1390,194 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     ];
     const filledCount = userEnteredFields.filter(Boolean).length;
     return Math.round((filledCount / userEnteredFields.length) * 100);
-  })();
+  }, [userProfile]);
 
-  const updateUserProfile = (data: Partial<UserProfileData>) => {
-    setUserProfile(prev => {
-      const updated = deepNormalizeText({ ...prev, ...data });
-      try {
-        localStorage.setItem('master_english_user_profile_v2', JSON.stringify(updated));
-        void dataRepository.syncUserProfileData(updated, isDarkMode ? 'dark' : 'light');
-      } catch (err) {
-        console.error('Failed to save profile', err);
-      }
-      if (updated.name) {
+  const updateUserProfile = useCallback(
+    (data: Partial<UserProfileData>) => {
+      setUserProfile(prev => {
+        const updated = deepNormalizeText({ ...prev, ...data });
+        try {
+          localStorage.setItem('master_english_user_profile_v2', JSON.stringify(updated));
+          void dataRepository.syncUserProfileData(updated, isDarkMode ? 'dark' : 'light');
+        } catch (err) {
+          console.error('Failed to save profile', err);
+        }
+        return updated;
+      });
+
+      if (data.name && typeof data.name === 'string' && data.name.trim()) {
+        const cleanName = data.name.trim();
         setMilestoneStore(curr => {
+          if (curr.user.name === cleanName) return curr;
           const next = {
             ...curr,
             user: {
               ...curr.user,
-              name: updated.name
+              name: cleanName
             }
           };
           saveMilestoneStore(next);
           return next;
         });
       }
-      return updated;
-    });
-    showToast('✨ Đã lưu thông tin hồ sơ học viên thành công!');
-  };
+      showToast('✨ Đã lưu thông tin hồ sơ học viên thành công!');
+    },
+    [isDarkMode, showToast]
+  );
+
+  const staticElapsedSeconds = activeSession ? activeSessionSeconds : 0;
+  const staticRemainingSeconds = Math.max(0, effectiveTargetMinutes * 60 - staticElapsedSeconds);
+  const staticFormattedTime = formatSeconds(activeSessionSeconds);
+
+  const analyticsContextValue = React.useMemo<AnalyticsContextType>(
+    () => ({
+      isDarkMode,
+      toggleTheme,
+      user: {
+        ...milestoneStore.user,
+        name: userProfile.name || milestoneStore.user.name,
+        streak: realStreak
+      },
+      userLevel,
+      roadmapDays: milestoneStore.roadmapDays,
+      currentDayNumber: milestoneStore.currentDayNumber,
+      setCurrentDayNumber,
+      session: {
+        isRunning: Boolean(activeSession && activeSession.status === 'active'),
+        startTime: activeSession ? activeSession.startTime : null,
+        elapsedSeconds: activeSessionSeconds
+      },
+      completeTask,
+      toggleTask,
+      cycleTaskStatus,
+      updateTaskTitle,
+      addCustomTask,
+      deleteTask,
+      checkAndAwardLevel,
+      levelUpModalData,
+      closeLevelUpModal,
+      activeSession,
+      activeSessionSeconds,
+      elapsedSeconds: staticElapsedSeconds,
+      remainingSeconds: staticRemainingSeconds,
+      targetMinutes: effectiveTargetMinutes,
+      setTargetMinutes,
+      isRunning,
+      togglePause,
+      endAndSaveSession,
+      formattedActiveSessionTime: staticFormattedTime,
+      isSessionActive: Boolean(activeSession && activeSession.status === 'active'),
+      isSessionPaused: Boolean(activeSession && activeSession.status === 'paused'),
+      startSession,
+      pauseSession,
+      resumeSession,
+      endSession,
+      completedSessions,
+      wordProgressMap,
+      totalUniqueMasteredWords,
+      totalUniqueWordsInDatabase,
+      realStreak,
+      bestStreak,
+      totalValidStudySecondsAllTime,
+      mistakesCount,
+      challengeSummary,
+      refreshStorageState,
+      recordLearningWord,
+      recordQuizEvent,
+      recordFlashcardFlip,
+      recordMistakeCleared,
+      lastCompletedSession,
+      isSummaryModalOpen,
+      closeSummaryModal,
+      lastEmailReportStatus,
+      isAutoSendingEmail,
+      retryLastSessionEmail,
+      userProfile,
+      updateUserProfile,
+      profileCompletionPercent,
+      toastMessage,
+      showToast
+    }),
+    [
+      isDarkMode,
+      toggleTheme,
+      milestoneStore.user,
+      milestoneStore.roadmapDays,
+      milestoneStore.currentDayNumber,
+      userProfile,
+      realStreak,
+      userLevel,
+      setCurrentDayNumber,
+      activeSession,
+      activeSessionSeconds,
+      completeTask,
+      toggleTask,
+      cycleTaskStatus,
+      updateTaskTitle,
+      addCustomTask,
+      deleteTask,
+      checkAndAwardLevel,
+      levelUpModalData,
+      closeLevelUpModal,
+      staticElapsedSeconds,
+      staticRemainingSeconds,
+      effectiveTargetMinutes,
+      setTargetMinutes,
+      isRunning,
+      togglePause,
+      endAndSaveSession,
+      staticFormattedTime,
+      startSession,
+      pauseSession,
+      resumeSession,
+      endSession,
+      completedSessions,
+      wordProgressMap,
+      totalUniqueMasteredWords,
+      totalUniqueWordsInDatabase,
+      bestStreak,
+      totalValidStudySecondsAllTime,
+      mistakesCount,
+      challengeSummary,
+      refreshStorageState,
+      recordLearningWord,
+      recordQuizEvent,
+      recordFlashcardFlip,
+      recordMistakeCleared,
+      lastCompletedSession,
+      isSummaryModalOpen,
+      closeSummaryModal,
+      lastEmailReportStatus,
+      isAutoSendingEmail,
+      retryLastSessionEmail,
+      updateUserProfile,
+      profileCompletionPercent,
+      toastMessage,
+      showToast
+    ]
+  );
 
   return (
-    <AnalyticsContext.Provider
-      value={{
-        isDarkMode,
-        toggleTheme,
-        user: {
-          ...milestoneStore.user,
-          name: userProfile.name || milestoneStore.user.name,
-          streak: realStreak
-        },
-        userLevel,
-        roadmapDays: milestoneStore.roadmapDays,
-        currentDayNumber: milestoneStore.currentDayNumber,
-        setCurrentDayNumber,
-        session: {
-          isRunning: Boolean(activeSession && activeSession.status === 'active'),
-          startTime: activeSession ? activeSession.startTime : null,
-          elapsedSeconds: activeSessionSeconds
-        },
-        completeTask,
-        toggleTask,
-        cycleTaskStatus,
-        updateTaskTitle,
-        addCustomTask,
-        deleteTask,
-        checkAndAwardLevel,
-        levelUpModalData,
-        closeLevelUpModal,
-        activeSession,
-        activeSessionSeconds,
-        elapsedSeconds,
-        remainingSeconds,
-        targetMinutes: effectiveTargetMinutes,
-        setTargetMinutes,
-        isRunning,
-        togglePause,
-        endAndSaveSession,
-        formattedActiveSessionTime,
-        isSessionActive: Boolean(activeSession && activeSession.status === 'active'),
-        isSessionPaused: Boolean(activeSession && activeSession.status === 'paused'),
-        startSession,
-        pauseSession,
-        resumeSession,
-        endSession,
-        completedSessions,
-        wordProgressMap,
-        totalUniqueMasteredWords,
-        totalUniqueWordsInDatabase,
-        realStreak,
-        bestStreak,
-        totalValidStudySecondsAllTime,
-        mistakesCount,
-        challengeSummary,
-        refreshStorageState,
-        recordLearningWord,
-        recordQuizEvent,
-        recordFlashcardFlip,
-        recordMistakeCleared,
-        lastCompletedSession,
-        isSummaryModalOpen,
-        closeSummaryModal,
-        lastEmailReportStatus,
-        isAutoSendingEmail,
-        retryLastSessionEmail,
-        userProfile,
-        updateUserProfile,
-        profileCompletionPercent,
-        toastMessage,
-        showToast
-      }}
-    >
-      {children}
+    <AnalyticsContext.Provider value={analyticsContextValue}>
+      <FocusTimerEngineProvider
+        activeSession={activeSession}
+        effectiveTargetMinutes={effectiveTargetMinutes}
+        setTargetMinutes={setTargetMinutes}
+        isRunning={isRunning}
+        togglePause={togglePause}
+        startSession={startSession}
+        pauseSession={pauseSession}
+        resumeSession={resumeSession}
+        endAndSaveSession={endAndSaveSession}
+        activeSessionRef={activeSessionRef}
+        activeSessionSecondsRef={activeSessionSecondsRef}
+        syncTimerSecondsRef={syncTimerSecondsRef}
+        timerRef={timerRef}
+        lastTickTimeRef={lastTickTimeRef}
+        formatSeconds={formatSeconds}
+      >
+        {children}
+      </FocusTimerEngineProvider>
 
       {/* Milestone Level-Up Celebration Modal */}
       {levelUpModalData && (
@@ -1558,6 +1683,164 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 };
 
+interface FocusTimerEngineProviderProps {
+  children: React.ReactNode;
+  activeSession: ActiveSessionState | null;
+  effectiveTargetMinutes: number;
+  setTargetMinutes: (mins: number) => void;
+  isRunning: boolean;
+  togglePause: (modeLabel?: string) => void;
+  startSession: (initialMode?: string, targetMinutes?: number) => void;
+  pauseSession: () => void;
+  resumeSession: () => void;
+  endAndSaveSession: () => SessionRecord | null;
+  activeSessionRef: React.MutableRefObject<ActiveSessionState | null>;
+  activeSessionSecondsRef: React.MutableRefObject<number>;
+  syncTimerSecondsRef: React.MutableRefObject<((sec: number) => void) | null>;
+  timerRef: React.MutableRefObject<NodeJS.Timeout | null>;
+  lastTickTimeRef: React.MutableRefObject<number>;
+  formatSeconds: (sec: number) => string;
+}
+
+const FocusTimerEngineProvider: React.FC<FocusTimerEngineProviderProps> = React.memo(
+  ({
+    children,
+    activeSession,
+    effectiveTargetMinutes,
+    setTargetMinutes,
+    isRunning,
+    togglePause,
+    startSession,
+    pauseSession,
+    resumeSession,
+    endAndSaveSession,
+    activeSessionRef,
+    activeSessionSecondsRef,
+    syncTimerSecondsRef,
+    timerRef,
+    lastTickTimeRef,
+    formatSeconds
+  }) => {
+    const [liveSeconds, setLiveSeconds] = useState<number>(() => activeSessionSecondsRef.current);
+
+    useEffect(() => {
+      syncTimerSecondsRef.current = (sec: number) => {
+        setLiveSeconds(sec);
+      };
+      return () => {
+        syncTimerSecondsRef.current = null;
+      };
+    }, [syncTimerSecondsRef]);
+
+    useEffect(() => {
+      if (!activeSession) {
+        setLiveSeconds(0);
+      } else if (typeof activeSession.accumulatedSeconds === 'number') {
+        setLiveSeconds(activeSessionSecondsRef.current);
+      }
+    }, [activeSession?.id, activeSession?.status, activeSessionSecondsRef]);
+
+    useEffect(() => {
+      if (!activeSession || activeSession.status !== 'active') {
+        if (timerRef.current) clearInterval(timerRef.current);
+        return;
+      }
+
+      lastTickTimeRef.current = Date.now();
+
+      timerRef.current = setInterval(() => {
+        if (document.visibilityState === 'hidden') {
+          return;
+        }
+
+        const now = Date.now();
+        const elapsed = Math.round((now - lastTickTimeRef.current) / 1000);
+        const increment = elapsed >= 1 && elapsed <= 3 ? elapsed : 1;
+        lastTickTimeRef.current = now;
+
+        const nextSec = activeSessionSecondsRef.current + increment;
+        activeSessionSecondsRef.current = nextSec;
+        setLiveSeconds(nextSec);
+
+        const curr = activeSessionRef.current;
+        if (curr) {
+          const updated: ActiveSessionState = {
+            ...curr,
+            accumulatedSeconds: nextSec,
+            lastActiveTimestamp: now
+          };
+          activeSessionRef.current = updated;
+          saveActiveSession(updated);
+        }
+      }, 1000);
+
+      return () => {
+        if (timerRef.current) clearInterval(timerRef.current);
+      };
+    }, [activeSession?.status, activeSession?.id, activeSessionRef, activeSessionSecondsRef, lastTickTimeRef, timerRef]);
+
+    useEffect(() => {
+      const handleVisibilityChange = () => {
+        lastTickTimeRef.current = Date.now();
+      };
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }, [lastTickTimeRef]);
+
+    const elapsedSeconds = activeSession ? liveSeconds : 0;
+    const remainingSeconds = Math.max(0, effectiveTargetMinutes * 60 - elapsedSeconds);
+
+    const prevRemainingTimerRef = useRef<number>(remainingSeconds);
+    useEffect(() => {
+      if (prevRemainingTimerRef.current > 0 && remainingSeconds === 0 && isRunning) {
+        playTier5TimerBell();
+      }
+      prevRemainingTimerRef.current = remainingSeconds;
+    }, [remainingSeconds, isRunning]);
+
+    const timerContextValue = React.useMemo<FocusTimerContextType>(
+      () => ({
+        activeSessionSeconds: liveSeconds,
+        elapsedSeconds,
+        remainingSeconds,
+        formattedActiveSessionTime: formatSeconds(liveSeconds),
+        targetMinutes: effectiveTargetMinutes,
+        setTargetMinutes,
+        isRunning,
+        isSessionActive: Boolean(activeSession && activeSession.status === 'active'),
+        isSessionPaused: Boolean(activeSession && activeSession.status === 'paused'),
+        activeSession,
+        togglePause,
+        startSession,
+        pauseSession,
+        resumeSession,
+        endAndSaveSession
+      }),
+      [
+        liveSeconds,
+        elapsedSeconds,
+        remainingSeconds,
+        formatSeconds,
+        effectiveTargetMinutes,
+        setTargetMinutes,
+        isRunning,
+        activeSession,
+        togglePause,
+        startSession,
+        pauseSession,
+        resumeSession,
+        endAndSaveSession
+      ]
+    );
+
+    return (
+      <FocusTimerContext.Provider value={timerContextValue}>
+        {children}
+      </FocusTimerContext.Provider>
+    );
+  }
+);
+
 export const useAnalytics = () => {
   const context = useContext(AnalyticsContext);
   if (!context) {
@@ -1567,21 +1850,31 @@ export const useAnalytics = () => {
 };
 
 export const useFocusTimer = () => {
-  const context = useAnalytics();
+  const timerCtx = useContext(FocusTimerContext);
+  const analyticsCtx = useContext(AnalyticsContext);
+  if (timerCtx) {
+    return timerCtx;
+  }
+  if (!analyticsCtx) {
+    throw new Error('useFocusTimer must be used within an AnalyticsProvider');
+  }
   return {
-    elapsedSeconds: context.elapsedSeconds,
-    remainingSeconds: context.remainingSeconds,
-    targetMinutes: context.targetMinutes,
-    setTargetMinutes: context.setTargetMinutes,
-    isRunning: context.isRunning,
-    isSessionActive: context.isSessionActive,
-    isSessionPaused: context.isSessionPaused,
-    activeSession: context.activeSession,
-    togglePause: context.togglePause,
-    startSession: context.startSession,
-    pauseSession: context.pauseSession,
-    resumeSession: context.resumeSession,
-    endAndSaveSession: context.endAndSaveSession,
+    activeSessionSeconds: analyticsCtx.activeSessionSeconds,
+    elapsedSeconds: analyticsCtx.elapsedSeconds,
+    remainingSeconds: analyticsCtx.remainingSeconds,
+    formattedActiveSessionTime: analyticsCtx.formattedActiveSessionTime,
+    targetMinutes: analyticsCtx.targetMinutes,
+    setTargetMinutes: analyticsCtx.setTargetMinutes,
+    isRunning: analyticsCtx.isRunning,
+    isSessionActive: analyticsCtx.isSessionActive,
+    isSessionPaused: analyticsCtx.isSessionPaused,
+    activeSession: analyticsCtx.activeSession,
+    togglePause: analyticsCtx.togglePause,
+    startSession: analyticsCtx.startSession,
+    pauseSession: analyticsCtx.pauseSession,
+    resumeSession: analyticsCtx.resumeSession,
+    endAndSaveSession: analyticsCtx.endAndSaveSession
   };
 };
+
 
