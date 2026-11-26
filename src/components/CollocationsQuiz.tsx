@@ -11,6 +11,7 @@ import {
 } from '../data/academicLexiconEnrichment';
 import { filterQuizPool } from '../data/vocabSanitize';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
+import { triggerMiniBurst, triggerCompletionFireworks } from '../utils/celebration';
 import { recordQuizAnswer, saveMistake } from '../utils/storage';
 import { shuffleArray, shuffleOptionsWithStringAnswer } from '../utils/shuffle';
 import { useAnalytics } from '../context/AnalyticsContext';
@@ -242,7 +243,7 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
 
   const currentQ = questions[currentIndex];
 
-  const handleSelect = useCallback((ans: string) => {
+  const handleSelect = useCallback((ans: string, origin?: HTMLElement | null) => {
     if (isAnswered || isFinished || !currentQ) return;
 
     setSelectedOption(ans);
@@ -259,6 +260,7 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
 
     if (isCorrect) {
       sounds.playCorrect();
+      triggerMiniBurst(origin);
       setScore(s => s + 1);
     } else {
       sounds.playWrong();
@@ -289,6 +291,7 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
       setIsAnswered(false);
     } else {
       setIsFinished(true);
+      triggerCompletionFireworks();
       completeTask(currentDayNumber, CORE_TASK_IDS.COLLOCATIONS);
     }
   }, [currentIndex, questions.length, completeTask, currentDayNumber]);
@@ -341,7 +344,7 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
           </div>
 
           <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
-            "Các cụm từ cố định, giới từ đi kèm và cách kết hợp từ chuẩn văn phong báo chí học thuật."
+            Luyện cụm từ cố định và giới từ học thuật.
           </p>
         </div>
       </HorizonEngravingHeader>
@@ -486,7 +489,7 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
                     key={opt}
                     type="button"
                     disabled={isAnswered}
-                    onClick={() => handleSelect(opt)}
+                    onClick={(e) => handleSelect(opt, e.currentTarget)}
                     className={`py-3.5 px-4 rounded-[2px] border-[1.5px] font-mono text-sm sm:text-base font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${style}`}
                   >
                     <span className="text-[10px] opacity-65">[{idx + 1}]</span>

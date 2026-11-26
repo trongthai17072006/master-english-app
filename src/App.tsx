@@ -4,12 +4,12 @@ import { AnalyticsProvider, useAnalytics } from './context/AnalyticsContext';
 import { FloatingPillNavbar } from './components/FloatingPillNavbar';
 import { CinematicSplashHero } from './components/CinematicSplashHero';
 import { WarmLightWorkspace, WorkspaceMode } from './components/WarmLightWorkspace';
-import { DarkSaaSAnalytics } from './components/DarkSaaSAnalytics';
+import { FloatingMascotHelper } from './components/FloatingMascotHelper';
+import { EditorialAuthModal } from './components/EditorialAuthModal';
 import { UserProfileDrawer } from './components/UserProfileDrawer';
 import { LiveAiTutorModal } from './components/LiveAiTutorModal';
 import { SessionSummaryModal } from './components/SessionSummaryModal';
-import { FloatingMascotHelper } from './components/FloatingMascotHelper';
-import { EditorialAuthModal } from './components/EditorialAuthModal';
+import { DarkSaaSAnalytics } from './components/DarkSaaSAnalytics';
 import { getSupabaseClient, signOutSupabase } from './services/supabaseClient';
 import {
   subscribeToFirebaseAuth,
@@ -68,6 +68,8 @@ function getWorkspaceModeLabel(mode: WorkspaceMode): string {
       return 'Ngữ Cảnh IELTS Thực Chiến';
     case 'mistakes':
       return 'Ngân Hàng Lỗi Sai';
+    case 'translation-desk':
+      return 'Bàn Biên Dịch — Luyện Viết Việt-Anh';
     default:
       return 'Không Gian Học Tập Mastere';
   }
@@ -115,6 +117,14 @@ function resolveRouteFromPath(pathname: string): ResolvedRoute {
       label: 'Thẻ Hồ Sơ Lưu Trữ'
     };
   }
+  if (clean === '/ban-bien-dich' || clean === '/translation-desk') {
+    return {
+      view: 'workspace',
+      mode: 'translation-desk',
+      isProtected: true,
+      label: 'Bàn Biên Dịch — Luyện Viết Việt-Anh'
+    };
+  }
   if (clean === '/analytics' || clean === '/schedule') {
     return {
       view: 'analytics',
@@ -146,6 +156,7 @@ function getPathForState(view: AppView, mode: WorkspaceMode): string {
   if (mode === 'challenge-60') return '/ielts-60-day';
   if (mode === 'directory') return '/dictionary';
   if (mode === 'flashcards') return '/the-ho-so';
+  if (mode === 'translation-desk') return '/ban-bien-dich';
   return '/dashboard';
 }
 
@@ -851,41 +862,47 @@ function AppContent() {
       />
 
       {/* User Profile Drawer */}
-      <UserProfileDrawer
-        isOpen={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
-        onSignOutSuccess={handleGlobalSignOut}
-      />
+      {isProfileOpen && (
+        <UserProfileDrawer
+          isOpen={isProfileOpen}
+          onClose={() => setIsProfileOpen(false)}
+          onSignOutSuccess={handleGlobalSignOut}
+        />
+      )}
 
       {/* Live AI Tutor Modal */}
-      <LiveAiTutorModal
-        isOpen={isAiTutorOpen}
-        onClose={() => {
-          setIsAiTutorOpen(false);
-          setAiTutorData(null);
-        }}
-        data={aiTutorData}
-        activeSection={
-          effectiveView === 'analytics'
-            ? 'bao_cao'
-            : isProfileOpen
-            ? 'the_nha_bao'
-            : workspaceMode
-        }
-        isQuizActive={effectiveView === 'workspace' && workspaceMode === 'speed'}
-      />
+      {isAiTutorOpen && (
+        <LiveAiTutorModal
+          isOpen={isAiTutorOpen}
+          onClose={() => {
+            setIsAiTutorOpen(false);
+            setAiTutorData(null);
+          }}
+          data={aiTutorData}
+          activeSection={
+            effectiveView === 'analytics'
+              ? 'bao_cao'
+              : isProfileOpen
+              ? 'the_nha_bao'
+              : workspaceMode
+          }
+          isQuizActive={effectiveView === 'workspace' && workspaceMode === 'speed'}
+        />
+      )}
 
       {/* Post-Session Evaluation Modal */}
-      <SessionSummaryModal
-        isOpen={isSummaryModalOpen}
-        onClose={closeSummaryModal}
-        session={lastCompletedSession}
-        targetWordsPerSession={userProfile.wordsPerSessionGoal || 15}
-        onViewAnalytics={() => {
-          closeSummaryModal();
-          navigateApp('analytics');
-        }}
-      />
+      {isSummaryModalOpen && (
+        <SessionSummaryModal
+          isOpen={isSummaryModalOpen}
+          onClose={closeSummaryModal}
+          session={lastCompletedSession}
+          targetWordsPerSession={userProfile.wordsPerSessionGoal || 15}
+          onViewAnalytics={() => {
+            closeSummaryModal();
+            navigateApp('analytics');
+          }}
+        />
+      )}
 
       {/* Floating Mascot Helper */}
       <FloatingMascotHelper

@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   RotateCcw, Flame, CheckCircle2,
-  XCircle, Volume2, AlertTriangle, Award
+  XCircle, Volume2, AlertTriangle
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { triggerCompletionFireworks } from '../utils/celebration';
 import { speakWord } from '../utils/soundAndSpeech';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from './VintageNewspaperIllustrations';
 
@@ -60,15 +60,8 @@ export const QuizCompletionModal: React.FC<QuizCompletionModalProps> = ({
   }
 
   useEffect(() => {
-    try {
-      confetti({
-        particleCount: 65,
-        spread: 60,
-        origin: { y: 0.6 },
-        colors: ['#C92532', '#181614', '#493B2D', '#D97706']
-      });
-    } catch {}
-  }, [percentage]);
+    triggerCompletionFireworks();
+  }, []);
 
   const wrongCount = total - score;
   const filteredHistory = history.filter(item => {
@@ -114,10 +107,10 @@ export const QuizCompletionModal: React.FC<QuizCompletionModalProps> = ({
               </div>
 
               <h2 className="text-2xl sm:text-3xl font-serif font-black text-[#181614] tracking-tight">
-                Hoàn Thành Bài Kiểm Tra Xuất Sắc!
+                Hoàn Thành Bài Kiểm Tra!
               </h2>
               <p className="text-xs sm:text-sm text-[#51483D] leading-relaxed max-w-2xl">
-                Bạn đã hoàn tất bài kiểm tra phản xạ từ vựng học thuật C1/C2 theo chuẩn biên tập học thuật. Dưới đây là bản tổng kết điểm số và hồ sơ đối chiếu từng câu.
+                Tổng kết điểm số và đối chiếu chi tiết từng câu bên dưới.
               </p>
             </div>
           </div>
@@ -207,9 +200,6 @@ export const QuizCompletionModal: React.FC<QuizCompletionModalProps> = ({
             <h3 className="text-xl font-serif font-black text-[#181614]">
               Xem Lại Chi Tiết Từng Câu
             </h3>
-            <p className="text-xs text-[#51483D]">
-              Bấm vào biểu tượng loa để nghe lại cách phát âm IPA chuẩn của từ vựng.
-            </p>
           </div>
 
           {/* Editorial Filter Tabs */}

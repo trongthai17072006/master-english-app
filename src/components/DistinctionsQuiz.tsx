@@ -4,7 +4,6 @@ import { CheckCircle2, XCircle, BookOpen, ArrowLeft, ArrowRight, RotateCcw, Volu
 import { TRICKY_DISTINCTIONS, DistinctionPair, VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
 import { EXTRA_TRICKY_DISTINCTIONS } from '../data/doubledWorkspaceData';
 import {
-  getOxford30AsVocabItems,
   getMergedVocabularyPool,
   getSixCollocationsForWord,
   getTwoExamplesForWord,
@@ -12,6 +11,7 @@ import {
 } from '../data/academicLexiconEnrichment';
 import { filterQuizPool } from '../data/vocabSanitize';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
+import { triggerMiniBurst } from '../utils/celebration';
 import { recordQuizAnswer, saveMistake } from '../utils/storage';
 import { QuizCompletionModal, QuizHistoryItem } from './QuizCompletionModal';
 import { shuffleArray, shuffleOptionsWithIndex } from '../utils/shuffle';
@@ -158,7 +158,7 @@ export const DistinctionsQuiz: React.FC<DistinctionsQuizProps> = ({
 
   const currentItem = activeQuestions[activeQuestionIndex];
 
-  const handleSelect = (idx: number) => {
+  const handleSelect = (idx: number, origin?: HTMLElement | null) => {
     if (isAnswered || !currentItem) return;
 
     setSelectedAnswer(idx);
@@ -175,6 +175,7 @@ export const DistinctionsQuiz: React.FC<DistinctionsQuizProps> = ({
 
     if (isCorrect) {
       sounds.playCorrect();
+      triggerMiniBurst(origin);
       setScore(s => s + 1);
     } else {
       sounds.playWrong();
@@ -275,7 +276,7 @@ export const DistinctionsQuiz: React.FC<DistinctionsQuizProps> = ({
           </div>
 
           <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
-            "Đối chiếu, phân tích và làm rõ ranh giới sử dụng giữa các thuật ngữ dễ nhầm lẫn."
+            Phân biệt ranh giới sử dụng giữa các từ dễ nhầm lẫn.
           </p>
         </div>
       </HorizonEngravingHeader>
@@ -468,7 +469,7 @@ export const DistinctionsQuiz: React.FC<DistinctionsQuizProps> = ({
                   </button>
                 </div>
                 <p className="text-xs sm:text-sm font-mono font-semibold text-[#2C2520] uppercase tracking-wider">
-                  Chọn từ chuẩn xác nhất với ngữ cảnh và sắc thái ý nghĩa của câu:
+                  Chọn từ phù hợp nhất:
                 </p>
               </div>
 
@@ -497,7 +498,7 @@ export const DistinctionsQuiz: React.FC<DistinctionsQuizProps> = ({
                       key={idx}
                       type="button"
                       disabled={isAnswered}
-                      onClick={() => handleSelect(idx)}
+                      onClick={(e) => handleSelect(idx, e.currentTarget)}
                       className={`p-4 rounded-[2px] border-[1.5px] text-left font-semibold text-base sm:text-lg transition-all flex items-center justify-between cursor-pointer ${btnStyle}`}
                     >
                       <div className="flex items-center gap-3.5">

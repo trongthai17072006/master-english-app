@@ -4,7 +4,7 @@ import {
   Volume2, RotateCw, ArrowLeft, ArrowRight, Shuffle,
   CheckCircle2
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { triggerMiniBurst } from '../utils/celebration';
 import vocabDatabaseRaw from '../data/vocabDatabase.json';
 import { VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
 import {
@@ -234,14 +234,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
     );
 
     if (nowMastered) {
-      try {
-        confetti({
-          particleCount: 35,
-          spread: 45,
-          origin: { y: 0.7 },
-          colors: ['#C92532', '#181614', '#2E5A36']
-        });
-      } catch {}
+      triggerMiniBurst((e?.currentTarget as HTMLElement) || null);
     }
   }, [currentItem, refreshMastered, refreshStorageState, onMasteryChange, recordLearningWord]);
 
@@ -372,7 +365,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
           </div>
 
           <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
-            "Phân loại và duyệt nhanh các phiếu tư liệu ngôn ngữ theo phương pháp lặp lại ngắt quãng."
+            Ôn luyện từ vựng học thuật theo phương pháp lặp lại ngắt quãng.
           </p>
         </div>
       </HorizonEngravingHeader>
@@ -613,17 +606,17 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
 
                 <div className="pt-2 inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#E9DCC2] border border-[#493B2D] text-xs font-mono font-bold uppercase tracking-wider text-[#362E25] shadow-[2px_2px_0px_#181614]">
                   <RotateCw className="w-3.5 h-3.5 text-[#C92532]" />
-                  <span>NHẤN VÀO THẺ HOẶC GÕ [SPACE] ĐỂ LẬT MẶT SAU</span>
+                  <span>Lật mặt sau [Space]</span>
                 </div>
               </div>
 
               {/* Front Footer: Shortcuts & Side Indicator */}
               <div className="pt-3 border-t border-[#493B2D] flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#51483D]">
                 <span className="text-[11px] font-mono text-[#796B59]">
-                  PHÍM TẮT: [←] TRƯỚC • [→] TIẾP • [SPACE / CLICK] LẬT THẺ
+                  [←] Trước • [→] Tiếp • [Space] Lật
                 </span>
                 <span className="font-bold uppercase text-[#C92532] bg-[#E9DCC2] px-2.5 py-0.5 border border-[#493B2D]">
-                  MẶT TRƯỚC (TỪ VỰNG &amp; PHIÊN ÂM)
+                  MẶT TRƯỚC
                 </span>
               </div>
             </div>

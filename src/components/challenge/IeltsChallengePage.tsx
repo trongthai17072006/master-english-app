@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Trophy,
-  Flame,
   Calendar,
   CheckCircle2,
   ChevronLeft,
@@ -13,9 +12,7 @@ import {
   Mic,
   Headphones,
   FileText,
-  Target,
   Clock,
-  ArrowRight,
   History,
   Volume2,
   Sparkles,
@@ -50,6 +47,7 @@ import { CORE_TASK_IDS } from '../../services/milestoneEngine';
 import { speakWord } from '../../utils/soundAndSpeech';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from '../VintageNewspaperIllustrations';
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../../constants/engravings';
+import { triggerMiniBurst, triggerCompletionFireworks } from '../../utils/celebration';
 
 interface IeltsChallengePageProps {
   onBackToMain?: () => void;
@@ -183,6 +181,10 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
   const [rlState, setRlState] = useState<ReadingListeningState>(() => loadReadingListeningState());
   const [selectedQuizAnswers, setSelectedQuizAnswers] = useState<Record<number, string>>({});
 
+  const prevDayFullyDoneRef = useRef<boolean>(
+    Boolean(dayStatuses[activeDayNumber]?.vocab && dayStatuses[activeDayNumber]?.writing)
+  );
+
   const refreshState = () => {
     const data = loadChallengeData();
     setSummary(getChallengeOverallSummary());
@@ -191,6 +193,12 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
     setRlState(loadReadingListeningState());
 
     const activeDaySt = statuses[activeDayNumber];
+    const nowFullyDone = Boolean(activeDaySt?.vocab && activeDaySt?.writing);
+    if (nowFullyDone && !prevDayFullyDoneRef.current) {
+      triggerCompletionFireworks();
+    }
+    prevDayFullyDoneRef.current = nowFullyDone;
+
     if (activeDaySt?.vocab) {
       completeTask(activeDayNumber, CORE_TASK_IDS.VOCAB_15);
     }
@@ -201,6 +209,9 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
   };
 
   useEffect(() => {
+    const data = loadChallengeData();
+    const st = data.dayStatuses?.[activeDayNumber];
+    prevDayFullyDoneRef.current = Boolean(st?.vocab && st?.writing);
     refreshState();
     setSelectedQuizAnswers({});
   }, [activeDayNumber]);
@@ -212,7 +223,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
     setCurrentDayNumber(clamped);
   };
 
-  const toggleListeningDay = (day: number) => {
+  const toggleListeningDay = (day: number, origin?: HTMLElement | null) => {
     const current = loadReadingListeningState();
     const exists = current.listeningDoneDays.includes(day);
     const nextListening = exists
@@ -222,11 +233,12 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
     saveReadingListeningState(nextState);
     setRlState(nextState);
     if (!exists) {
+      triggerMiniBurst(origin);
       completeTask(day, CORE_TASK_IDS.CHALLENGE_60);
     }
   };
 
-  const toggleReadingDay = (day: number) => {
+  const toggleReadingDay = (day: number, origin?: HTMLElement | null) => {
     const current = loadReadingListeningState();
     const exists = current.readingDoneDays.includes(day);
     const nextReading = exists
@@ -236,6 +248,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
     saveReadingListeningState(nextState);
     setRlState(nextState);
     if (!exists) {
+      triggerMiniBurst(origin);
       completeTask(day, CORE_TASK_IDS.CHALLENGE_60);
     }
   };
@@ -467,7 +480,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
             </div>
 
             <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
-              “Kế hoạch phát hành và rà soát chuyên đề xuyên suốt 60 kỳ liên tiếp.”
+              Lộ trình 60 kỳ luyện 5 kỹ năng học thuật.
             </p>
           </div>
         </HorizonEngravingHeader>
@@ -606,9 +619,6 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
             <span className="text-[#C92532] text-lg">⚡</span>
             <span>Thanh Tiến Độ 5 Kỹ Năng IELTS Toàn Diện</span>
           </h2>
-          <span className="text-xs font-bold text-[#C92532] bg-[#F1E7D3] border border-[#C92532]/60 px-3.5 py-1 rounded-full self-start sm:self-auto">
-            Đồng bộ dữ liệu thời gian thực
-          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
@@ -904,14 +914,14 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                         {currentDayData.readingPassage?.title || `IELTS Reading — Ngữ Cảnh Học Thuật Ngày ${currentDayData.day}`}
                       </h3>
                       <p className="text-xs text-[#51483D]">
-                        Bài đọc học thuật 3 đoạn văn song ngữ chủ đề {currentDayData.themeEn}
+                        Bài đọc song ngữ — {currentDayData.themeEn}
                       </p>
                     </div>
                   </div>
 
                   <button
                     type="button"
-                    onClick={() => toggleReadingDay(currentDayData.day)}
+                    onClick={(e) => toggleReadingDay(currentDayData.day, e.currentTarget)}
                     className={`px-3.5 py-2 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold flex items-center gap-1.5 cursor-pointer transition-all shrink-0 ${
                       isReadingDoneToday
                         ? 'bg-[#2E5A36] text-[#F1E7D3] border-[#181614]'
@@ -997,9 +1007,12 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                               <button
                                 key={oIdx}
                                 type="button"
-                                onClick={() =>
-                                  setSelectedQuizAnswers(prev => ({ ...prev, [qIdx]: opt }))
-                                }
+                                onClick={(e) => {
+                                  if (isCorrect && selected !== opt) {
+                                    triggerMiniBurst(e.currentTarget);
+                                  }
+                                  setSelectedQuizAnswers(prev => ({ ...prev, [qIdx]: opt }));
+                                }}
                                 className={`p-2.5 rounded-[2px] text-left text-xs font-semibold border transition-all cursor-pointer ${
                                   isPicked
                                     ? isCorrect
@@ -1039,14 +1052,14 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                         IELTS Listening — Bài Giảng &amp; 15 Câu Học Thuật Ngày {currentDayData.day}
                       </h3>
                       <p className="text-xs text-[#51483D]">
-                        Tích hợp trực tiếp &amp; làm nổi bật (highlight) đủ 15 từ vựng mục tiêu chủ đề {currentDayData.themeEn}
+                        Bài giảng nghe kèm 15 từ mục tiêu
                       </p>
                     </div>
                   </div>
 
                   <button
                     type="button"
-                    onClick={() => toggleListeningDay(currentDayData.day)}
+                    onClick={(e) => toggleListeningDay(currentDayData.day, e.currentTarget)}
                     className={`px-3.5 py-2 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
                       isListeningDoneToday
                         ? 'bg-[#2E5A36] text-[#F1E7D3] border-[#181614]'
@@ -1153,7 +1166,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                       Bài Tập Listening Thực Chiến &amp; Chiến Lược Nghe Chuyên Sâu (Trích Từ "Ôn thi vstep.pdf" Trang 11 &amp; 81–83)
                     </h3>
                     <p className="text-xs text-[#51483D]">
-                      Luyện nghe hội thoại ngắn (Short Conversations) kèm Transcript, Đáp án giải thích và Quy trình 3 bước cải thiện Listening 20 phút/ngày
+                      Hội thoại ngắn kèm transcript và giải thích
                     </p>
                   </div>
                 </div>
@@ -1200,9 +1213,12 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                                   <button
                                     key={oIdx}
                                     type="button"
-                                    onClick={() =>
-                                      setSelectedQuizAnswers(prev => ({ ...prev, [quizKey]: opt }))
-                                    }
+                                    onClick={(e) => {
+                                      if (isRight && picked !== opt) {
+                                        triggerMiniBurst(e.currentTarget);
+                                      }
+                                      setSelectedQuizAnswers(prev => ({ ...prev, [quizKey]: opt }));
+                                    }}
                                     className={`w-full p-2 rounded-[2px] border text-left font-semibold cursor-pointer ${
                                       isSelected
                                         ? isRight
@@ -1281,7 +1297,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                 Lịch Sử Hoàn Thành Nhiệm Vụ 60 Ngày
               </h2>
               <p className="text-xs text-[#51483D]">
-                Lưu vết tự động tiến độ học tập của từng ngày — Nhấp vào ngày bất kỳ để ôn tập lại
+                Chọn ngày bất kỳ để ôn lại
               </p>
             </div>
           </div>

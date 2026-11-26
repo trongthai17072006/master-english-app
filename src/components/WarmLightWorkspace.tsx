@@ -4,25 +4,30 @@ import {
   BookOpen,
   Flame,
   Calendar,
-  Plus,
   ArrowRight,
   Volume2,
-  RotateCcw,
   Check,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   PenTool,
-  Mic,
   ClipboardCheck,
-  Sparkles,
   BarChart2,
-  Edit3,
-  Trash2,
   Search,
   X
 } from 'lucide-react';
 import { AppLayout, WorkspaceMode as LayoutWorkspaceMode } from './AppLayout';
+import type { TutorExplanationData } from './LiveAiTutorModal';
+import { CHALLENGE_60_DAYS } from '../data/challenge60Data';
+import { VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
+import { getOxford30AsVocabItems } from '../data/academicLexiconEnrichment';
+import { loadCustomContentStore, CUSTOM_CONTENT_EVENT } from '../services/customContentStore';
+import { speakWord } from '../utils/soundAndSpeech';
+import { UserStats } from '../utils/storage';
+import { getLocalDateString } from '../services/learningStorage';
+import { useAnalytics } from '../context/AnalyticsContext';
+import { TaskItem, getDayTaskProgress, createDefaultRoadmapDay } from '../services/milestoneEngine';
+import { VINTAGE_EDITORIAL_ASSETS } from './VintageNewspaperIllustrations';
+import { triggerMiniBurst } from '../utils/celebration';
+import { AppErrorBoundary } from './AppErrorBoundary';
 import { SpeedQuiz } from './SpeedQuiz';
 import { DistinctionsQuiz } from './DistinctionsQuiz';
 import { CollocationsQuiz } from './CollocationsQuiz';
@@ -31,25 +36,18 @@ import { FlashcardsMode } from './FlashcardsMode';
 import { MistakeBank } from './MistakeBank';
 import { InteractiveNodeMatching } from './InteractiveNodeMatching';
 import { ExpandedExamplesLibrary } from './ExpandedExamplesLibrary';
-import { VocabDirectory, removeVietnameseTones } from './VocabDirectory';
+import { VocabDirectory } from './VocabDirectory';
 import { IeltsChallengePage } from './challenge/IeltsChallengePage';
-import { TutorExplanationData } from './LiveAiTutorModal';
-import { CHALLENGE_60_DAYS } from '../data/challenge60Data';
-import { VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
-import { getOxford30AsVocabItems } from '../data/academicLexiconEnrichment';
-import { loadCustomContentStore, CUSTOM_CONTENT_EVENT } from '../services/customContentStore';
-import { speakWord } from '../utils/soundAndSpeech';
-import { UserStats, getStats } from '../utils/storage';
-import { getLocalDateString } from '../services/learningStorage';
-import { useAnalytics } from '../context/AnalyticsContext';
-import { TaskItem, getDayTaskProgress, createDefaultRoadmapDay } from '../services/milestoneEngine';
-import {
-  VINTAGE_EDITORIAL_ASSETS,
-  VintageEngravingFrame,
-  VintageCatHeadphonesBanner,
-  VintageBigBenKeepGoingBanner,
-  VintageTowerBridgeEngraving
-} from './VintageNewspaperIllustrations';
+import { TranslationDeskPage } from '../pages/TranslationDeskPage';
+
+function removeVietnameseTones(str: string): string {
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
 
 export type WorkspaceMode =
   | 'dashboard'
@@ -66,6 +64,7 @@ export type WorkspaceMode =
   | 'directory'
   | 'mistakes'
   | 'challenge-60'
+  | 'translation-desk'
   | 'schedule';
 
 export interface WarmLightWorkspaceProps {
@@ -752,6 +751,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
       meaning: currentWord.meaning,
       level: 'C1'
     });
+    triggerMiniBurst();
     handleMasteryOrMistakeChange();
     showToast(`Đã lưu từ "${currentWord.word}" vào sổ từ vựng!`);
   };
@@ -780,8 +780,12 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const [editingTodoId, setEditingTodoId] = useState<string | null>(null);
   const [editingTodoText, setEditingTodoText] = useState<string>('');
 
-  const handleToggleTodoItem = (taskId: string) => {
+  const handleToggleTodoItem = (taskId: string, origin?: HTMLElement | null) => {
     if (editingTodoId === taskId) return;
+    const target = todos.find((t) => t.id === taskId);
+    if (target && !target.completed) {
+      triggerMiniBurst(origin);
+    }
     toggleTask(syncedActiveDay, taskId);
   };
 
@@ -960,7 +964,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
     return Math.min(98, rawTotal);
   }, [dayProgress.completedCount, dayProgress.totalCount, completedSessions.length, resolvedMasteredCount]);
 
-  // If mode is 'directory' or 'challenge-60', render those dedicated pages inside AppLayout
+  // If mode is 'directory' or 'translation-desk', render those dedicated pages inside AppLayout
   if (activeMode === 'directory') {
     return (
       <AppLayout
@@ -971,11 +975,30 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
         onOpenAnalytics={onOpenAnalytics}
         mistakeCount={verifiedMistakesCount}
       >
-        <VocabDirectory
-          onBack={() => handleSelectMode('dashboard')}
-          onMasteryChange={handleMasteryOrMistakeChange}
-          initialSearchQuery={directorySearchSeed}
-        />
+        <AppErrorBoundary resetKey="directory" onReset={() => handleSelectMode('dashboard')}>
+          <VocabDirectory
+            onBack={() => handleSelectMode('dashboard')}
+            onMasteryChange={handleMasteryOrMistakeChange}
+            initialSearchQuery={directorySearchSeed}
+          />
+        </AppErrorBoundary>
+      </AppLayout>
+    );
+  }
+
+  if (activeMode === 'translation-desk') {
+    return (
+      <AppLayout
+        activeMode="translation-desk"
+        onSelectMode={(m) => handleSelectMode(m)}
+        onOpenProfile={() => onOpenProfile?.()}
+        onOpenTutor={() => onOpenTutor?.()}
+        onOpenAnalytics={onOpenAnalytics}
+        mistakeCount={verifiedMistakesCount}
+      >
+        <AppErrorBoundary resetKey="translation-desk" onReset={() => handleSelectMode('dashboard')}>
+          <TranslationDeskPage onBackToDashboard={() => handleSelectMode('dashboard')} />
+        </AppErrorBoundary>
       </AppLayout>
     );
   }
@@ -1003,9 +1026,6 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
               <span className="px-2 py-0.5 bg-[#181614] text-[#F1E7D3] font-mono font-bold tracking-widest text-[10px] uppercase">
                 TRANG NHẤT — SỐ PHÁT HÀNH HÔM NAY
               </span>
-              <span className="text-xs font-serif italic text-[#51483D]">
-                “Bản tin tổng hợp tiêu điểm ngôn từ và lịch trình xuất bản hàng ngày.”
-              </span>
             </div>
             <div className="flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider">
               <span className="text-[#C92532] font-extrabold">
@@ -1030,7 +1050,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                         handleTriggerGlobalSearch();
                       }
                     }}
-                    placeholder={`Tra cứu từ vựng, quy chuẩn hành văn hoặc thuật ngữ trong kho 5.000 tư liệu...`}
+                    placeholder="Tra cứu từ vựng, cấu trúc học thuật..."
                     className="w-full px-3 py-2 bg-transparent text-xs sm:text-sm font-dm font-medium text-[#181614] placeholder-[#51483D] focus:outline-none"
                   />
                   {globalSearchQuery && (
@@ -1125,72 +1145,74 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                - Homepage (isDashboardView): 3 Clean Editorial Zones (Zone A, Zone B, Zone C)
            ================================================================= */}
         {!isDashboardView ? (
-          <div className="space-y-4">
-            {activeMode === 'challenge-60' && (
-              <IeltsChallengePage
-                onBackToWorkspace={() => handleSelectMode('dashboard')}
-                onOpenTutor={(data) => onOpenTutor?.(data)}
-              />
-            )}
+          <AppErrorBoundary resetKey={activeMode} onReset={() => handleSelectMode('dashboard')}>
+            <div className="space-y-4">
+              {activeMode === 'challenge-60' && (
+                <IeltsChallengePage
+                  onBackToWorkspace={() => handleSelectMode('dashboard')}
+                  onOpenTutor={(data) => onOpenTutor?.(data)}
+                />
+              )}
 
-            {activeMode === 'speed' && (
-              <SpeedQuiz
-                onMasteryChange={handleMasteryOrMistakeChange}
-                onGoToMistakes={() => handleSelectMode('mistakes')}
-                onOpenDirectory={() => handleSelectMode('directory')}
-                onBackToDashboard={() => handleSelectMode('dashboard')}
-              />
-            )}
+              {activeMode === 'speed' && (
+                <SpeedQuiz
+                  onMasteryChange={handleMasteryOrMistakeChange}
+                  onGoToMistakes={() => handleSelectMode('mistakes')}
+                  onOpenDirectory={() => handleSelectMode('directory')}
+                  onBackToDashboard={() => handleSelectMode('dashboard')}
+                />
+              )}
 
-            {(activeMode === 'matching' || activeMode === 'node-matching') && (
-              <InteractiveNodeMatching onGoBack={() => handleSelectMode('dashboard')} />
-            )}
+              {(activeMode === 'matching' || activeMode === 'node-matching') && (
+                <InteractiveNodeMatching onGoBack={() => handleSelectMode('dashboard')} />
+              )}
 
-            {activeMode === 'distinctions' && (
-              <DistinctionsQuiz
-                onMasteryChange={handleMasteryOrMistakeChange}
-                onGoToMistakes={() => handleSelectMode('mistakes')}
-                onBackToDashboard={() => handleSelectMode('dashboard')}
-              />
-            )}
+              {activeMode === 'distinctions' && (
+                <DistinctionsQuiz
+                  onMasteryChange={handleMasteryOrMistakeChange}
+                  onGoToMistakes={() => handleSelectMode('mistakes')}
+                  onBackToDashboard={() => handleSelectMode('dashboard')}
+                />
+              )}
 
-            {activeMode === 'collocations' && (
-              <CollocationsQuiz
-                onMasteryChange={handleMasteryOrMistakeChange}
-                onBackToDashboard={() => handleSelectMode('dashboard')}
-              />
-            )}
+              {activeMode === 'collocations' && (
+                <CollocationsQuiz
+                  onMasteryChange={handleMasteryOrMistakeChange}
+                  onBackToDashboard={() => handleSelectMode('dashboard')}
+                />
+              )}
 
-            {activeMode === 'context' && (
-              <ContextQuiz
-                onMasteryChange={handleMasteryOrMistakeChange}
-                onBackToDashboard={() => handleSelectMode('dashboard')}
-              />
-            )}
+              {activeMode === 'context' && (
+                <ContextQuiz
+                  onMasteryChange={handleMasteryOrMistakeChange}
+                  onBackToDashboard={() => handleSelectMode('dashboard')}
+                />
+              )}
 
-            {activeMode === 'flashcards' && (
-              <FlashcardsMode
-                onMasteryChange={handleMasteryOrMistakeChange}
-                onBackToDashboard={() => handleSelectMode('dashboard')}
-              />
-            )}
+              {activeMode === 'flashcards' && (
+                <FlashcardsMode
+                  onMasteryChange={handleMasteryOrMistakeChange}
+                  onBackToDashboard={() => handleSelectMode('dashboard')}
+                />
+              )}
 
-            {(activeMode === 'structures' ||
-              activeMode === 'structure' ||
-              activeMode === 'example-library') && (
-              <ExpandedExamplesLibrary
-                initialPdfItemNumber={selectedLibraryPdfItem}
-                onBackToDashboard={() => handleSelectMode('dashboard')}
-              />
-            )}
+              {(activeMode === 'structures' ||
+                activeMode === 'structure' ||
+                activeMode === 'example-library') && (
+                <ExpandedExamplesLibrary
+                  initialPdfItemNumber={selectedLibraryPdfItem}
+                  onBackToDashboard={() => handleSelectMode('dashboard')}
+                />
+              )}
 
-            {activeMode === 'mistakes' && (
-              <MistakeBank
-                onMistakeChange={handleMasteryOrMistakeChange}
-                onBackToDashboard={() => handleSelectMode('dashboard')}
-              />
-            )}
-          </div>
+              {activeMode === 'mistakes' && (
+                <MistakeBank
+                  onMistakeChange={handleMasteryOrMistakeChange}
+                  onBackToDashboard={() => handleSelectMode('dashboard')}
+                />
+              )}
+            </div>
+          </AppErrorBoundary>
         ) : (
           /* =================================================================
              TRANG NHẤT — 3 CLEAN EDITORIAL ZONES (MATCHING REFERENCE IMAGE)
@@ -1606,14 +1628,14 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                       {todos.map((item) => (
                         <div
                           key={item.id}
-                          onClick={() => handleToggleTodoItem(item.id)}
+                          onClick={(e) => handleToggleTodoItem(item.id, e.currentTarget)}
                           className="flex items-center gap-3 p-2.5 rounded-[2px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 cursor-pointer transition-colors"
                         >
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleToggleTodoItem(item.id);
+                              handleToggleTodoItem(item.id, e.currentTarget);
                             }}
                             className={`w-5 h-5 rounded-[2px] flex items-center justify-center shrink-0 border-[1.5px] ${
                               item.completed

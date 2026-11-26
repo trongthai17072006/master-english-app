@@ -181,9 +181,6 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
             >
               MASTER ENGLISH
             </span>
-            <span className="hidden xl:inline font-serif italic text-xs text-[#DCC9A8]/85">
-              The Academic Editorial
-            </span>
           </div>
         </button>
 
@@ -215,7 +212,6 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>Workspace</span>
               {!isAuthenticated && <Lock className="w-3 h-3 text-[#C92532] ml-0.5" />}
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform duration-200 ${

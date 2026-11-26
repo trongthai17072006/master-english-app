@@ -4,7 +4,7 @@ import {
   Trash2, RotateCcw, CheckCircle2,
   XCircle, ArrowLeft, ArrowRight, AlertTriangle, Volume2
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { triggerMiniBurst, triggerCompletionFireworks } from '../utils/celebration';
 import { MistakeRecord, getMistakes, removeMistake, clearAllMistakes, recordQuizAnswer } from '../utils/storage';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
 import { useAnalytics } from '../context/AnalyticsContext';
@@ -44,7 +44,6 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
   const [retestScore, setRetestScore] = useState<number>(0);
   const [retestFinished, setRetestFinished] = useState<boolean>(false);
 
-  const bannerRef = useRef<HTMLDivElement>(null);
   const pageWrapperRef = useRef<HTMLDivElement>(null);
 
   const [visibleCount, setVisibleCount] = useState<number>(24);
@@ -100,7 +99,7 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
     return all.sort(() => 0.5 - Math.random());
   }, [currentMistake, mistakes]);
 
-  const handleRetestSelect = (choice: string) => {
+  const handleRetestSelect = (choice: string, origin?: HTMLElement | null) => {
     if (isRetestAnswered || !currentMistake) return;
 
     setUserRetestChoice(choice);
@@ -121,14 +120,7 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
       removeMistake(currentMistake.id);
       recordMistakeCleared(currentMistake.id);
       refreshStorageState();
-      try {
-        confetti({
-          particleCount: 25,
-          spread: 40,
-          origin: { y: 0.6 },
-          colors: ['#C92532', '#181614', '#2E5A36']
-        });
-      } catch {}
+      triggerMiniBurst(origin);
     } else {
       sounds.playWrong();
     }
@@ -141,6 +133,7 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
       setIsRetestAnswered(false);
     } else {
       setRetestFinished(true);
+      triggerCompletionFireworks();
       refreshList();
     }
   };
@@ -234,7 +227,7 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
                     key={idx}
                     type="button"
                     disabled={isRetestAnswered}
-                    onClick={() => handleRetestSelect(opt)}
+                    onClick={(e) => handleRetestSelect(opt, e.currentTarget)}
                     className={`p-4 rounded-[2px] border-[1.5px] text-sm sm:text-base font-medium text-left transition-all flex items-center justify-between cursor-pointer ${style}`}
                   >
                     <div className="flex items-center gap-3">
@@ -341,7 +334,7 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
           </div>
 
           <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
-            “Chính xác là cốt cách tối thượng của kiểm duyệt; rà soát và hiệu đính lại trước khi xuất bản.”
+            Rà soát và hiệu đính các câu làm sai.
           </p>
 
           {mistakes.length > 0 && (
@@ -381,11 +374,8 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
             className="w-28 h-28 mx-auto"
           />
           <h3 className="text-xl font-serif font-black text-[#181614]">
-            Tuyệt vời! Hiện không có lỗi sai nào tồn đọng.
+            Chưa có lỗi sai tồn đọng.
           </h3>
-          <p className="text-xs sm:text-sm text-[#51483D] max-w-md mx-auto leading-relaxed">
-            Khi bạn làm bài trắc nghiệm ở bất kỳ chế độ nào và chọn nhầm, hệ thống sẽ tự động đóng dấu vào đây để bạn luyện tập lại.
-          </p>
         </motion.div>
       ) : (
         <div className="space-y-4">

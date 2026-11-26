@@ -1,15 +1,16 @@
-import React, { useState, useMemo, useEffect, useCallback, useDeferredValue } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import confetti from 'canvas-confetti';
+import { triggerMiniBurst } from '../utils/celebration';
 import { 
   Search, Volume2, 
   Lightbulb, RotateCcw,
   X, Check, ArrowRight,
-  Undo2, Star, Shuffle, ChevronDown, BookOpen, Plus
+  Undo2, Star, Shuffle, ChevronDown, BookOpen, Plus,
+  Globe, LayoutGrid, Sparkles
 } from 'lucide-react';
 import { VOCAB_DATABASE, GRAMMAR_TIPS, VocabItem } from '../data/vocabularyData';
+import { VocabGlobe3D } from './VocabGlobe3D';
 import {
-  getOxford30AsVocabItems,
   getMergedVocabularyPool,
   resolveEnrichedWordEntry,
   getSixCollocationsForWord,
@@ -84,7 +85,14 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
   const { recordLearningWord, wordProgressMap } = useAnalytics();
   const [activeTab, setActiveTab] = useState<DirectoryTab>('unlearned');
   const [searchTerm, setSearchTerm] = useState<string>(initialSearchQuery);
-  const deferredSearchTerm = useDeferredValue(searchTerm);
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState<string>(initialSearchQuery);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
   const [selectedPos, setSelectedPos] = useState<string>('all');
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
@@ -97,6 +105,29 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
   const [isImporterOpen, setIsImporterOpen] = useState<boolean>(false);
   const [recallMode, setRecallMode] = useState<'none' | 'redact-meaning' | 'redact-word'>('none');
   const [revealedCardIds, setRevealedCardIds] = useState<Record<string, boolean>>({});
+  const [viewMode, setViewMode] = useState<'globe' | 'grid'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'grid' : 'globe'
+  );
+  const [selectedGlobeWord, setSelectedGlobeWord] = useState<VocabItem | null>(null);
+  const [seedFiveTrigger, setSeedFiveTrigger] = useState<number>(0);
+  const [globePinCount, setGlobePinCount] = useState<number>(0);
+  const [globeUnavailable, setGlobeUnavailable] = useState<boolean>(false);
+
+  const handleGlobeFallback = useCallback(() => {
+    setGlobeUnavailable(true);
+    setViewMode('grid');
+  }, []);
+
+  const handleSeedFiveWords = useCallback(() => {
+    setSeedFiveTrigger((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (viewMode !== 'globe' || activeTab === 'grammar') {
+      setSelectedGlobeWord(null);
+      setGlobePinCount(0);
+    }
+  }, [viewMode, activeTab]);
 
   const toggleRevealCard = useCallback((id: string) => {
     setRevealedCardIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -207,13 +238,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     }
 
     if (!isCurrentlyMastered) {
-      try {
-        confetti({
-          particleCount: 30,
-          spread: 55,
-          origin: { y: 0.65 }
-        });
-      } catch {}
+      triggerMiniBurst((e?.currentTarget as HTMLElement) || null);
 
       setToast({
         id,
@@ -243,9 +268,9 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     return allVocabDatabase.reduce((acc, item) => (masteredSet.has(item.id) ? acc + 1 : acc), 0);
   }, [masteredSet, allVocabDatabase]);
 
-  // Filter words across the ENTIRE 5,468-word store with useDeferredValue + useMemo
+  // Filter words across the full vocabulary store with 180ms debounced search + useMemo
   const filteredWords = useMemo(() => {
-    const rawTerm = deferredSearchTerm.trim().toLowerCase();
+    const rawTerm = debouncedSearchTerm.trim().toLowerCase();
     const normalizedTerm = rawTerm ? removeVietnameseTones(rawTerm) : '';
 
     // When searching, search across the full database and rank exact/prefix matches first;
@@ -313,12 +338,12 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
       if (bWord.startsWith(rawTerm) && !aWord.startsWith(rawTerm)) return 1;
       return 0;
     });
-  }, [deferredSearchTerm, selectedPos, selectedLevel, selectedTopic, activeTab, masteredSet, allVocabDatabase, shuffledDatabase]);
+  }, [debouncedSearchTerm, selectedPos, selectedLevel, selectedTopic, activeTab, masteredSet, allVocabDatabase, shuffledDatabase]);
 
   // Reset visible count whenever filters or tab changes
   useEffect(() => {
     setVisibleCount(INITIAL_BATCH_SIZE);
-  }, [deferredSearchTerm, selectedPos, selectedLevel, selectedTopic, activeTab, shuffleSeed]);
+  }, [debouncedSearchTerm, selectedPos, selectedLevel, selectedTopic, activeTab, shuffleSeed]);
 
   const visibleWords = useMemo(() => {
     return filteredWords.slice(0, visibleCount);
@@ -340,6 +365,391 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
 
   const totalVocab = allVocabDatabase.length;
   const unlearnedCount = Math.max(0, totalVocab - masteredCount);
+
+  const globeFilterKey = `${activeTab}|${debouncedSearchTerm.trim().toLowerCase()}|${selectedTopic}|${selectedPos}|${selectedLevel}|shuffle:${shuffleSeed}`;
+
+  const liveSelectedGlobeWord = useMemo(() => {
+    if (!selectedGlobeWord) return null;
+    return vocabByIdMap.get(selectedGlobeWord.id) || selectedGlobeWord;
+  }, [selectedGlobeWord, vocabByIdMap]);
+
+  // Shared exact vocabulary card renderer (used by both the untouched 2-column Grid View and 3D Globe Right Detail Panel)
+  const renderVocabCard = (item: VocabItem, displayIndex: number, useMotionLayout = true) => {
+    const isMastered = masteredSet.has(item.id);
+    const srsStatus = wordProgressMap[item.id]?.status;
+    const isReviewing = !isMastered && (srsStatus === 'learning' || srsStatus === 'reviewing');
+    const isPlaying = playingWord === item.word;
+    const topicTag = (item.tags && item.tags[0]) || 'Academic';
+    const enrichedItem = resolveEnrichedWordEntry(item);
+    const memoryNote = isCustomVocabItem(item)
+      ? !isBlank(item.detailedNote)
+        ? String(item.detailedNote)
+        : ''
+      : sanitizeNote(item.detailedNote);
+
+    const cardContent = (
+      <>
+        <div className="space-y-2.5">
+          {/* Row 1: Natural Index + Bold Headword + IPA Box + Right Action Buttons */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-baseline gap-2.5 flex-wrap min-w-0">
+              <span className="font-mono font-bold text-sm text-[#5C5549]">
+                {displayIndex}.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (recallMode === 'redact-word' && !revealedCardIds[item.id]) {
+                    toggleRevealCard(item.id);
+                  } else {
+                    handlePlayWord(item.word);
+                  }
+                }}
+                className={`font-dm font-black text-2xl sm:text-[26px] text-[#181614] hover:text-[#8C1D18] transition-colors cursor-pointer text-left leading-none px-1 ${
+                  recallMode === 'redact-word'
+                    ? revealedCardIds[item.id]
+                      ? 'newspaper-redacted-revealed'
+                      : 'newspaper-redacted'
+                    : ''
+                }`}
+                title={
+                  recallMode === 'redact-word' && !revealedCardIds[item.id]
+                    ? 'Bấm để mở khóa từ tiếng Anh'
+                    : 'Bấm để nghe phát âm'
+                }
+              >
+                {item.word}
+              </button>
+              {item.ipa && recallMode !== 'redact-word' && (
+                <span className="px-2.5 py-0.5 rounded-none bg-[#E9DCC2] border border-[#181614]/50 font-mono text-xs text-[#5C5549]">
+                  {item.ipa}
+                </span>
+              )}
+            </div>
+
+            {/* Top-Right 3 Vintage Action Buttons: Audio, Star (Mastered), AI */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => handlePlayWord(item.word)}
+                className={`w-8 h-8 rounded-[6px] border flex items-center justify-center cursor-pointer ${
+                  isPlaying
+                    ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] audio-playing'
+                    : 'bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] border-[#493B2D]'
+                }`}
+                title="Nghe phát âm"
+              >
+                <Volume2 className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => handleToggle(item.id, e)}
+                className={`w-8 h-8 rounded-[6px] border flex items-center justify-center cursor-pointer ${
+                  isMastered
+                    ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
+                    : 'bg-[#F1E7D3] hover:bg-[#E8B7AC]/60 text-[#C92532] border-[#C92532]'
+                }`}
+                title={isMastered ? 'Đã thuộc (Bấm để hoàn tác)' : 'Đánh dấu Đã thuộc'}
+              >
+                <Star className={`w-4 h-4 ${isMastered ? 'fill-[#F1E7D3]' : ''}`} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (onOpenTutor) {
+                    onOpenTutor({
+                      title: `Phân tích chuyên sâu: ${item.word}`,
+                      word1: item.word,
+                      ipa: item.ipa,
+                      meaning: item.meaning,
+                      nuanceExplanation: memoryNote,
+                      writingExample:
+                        item.exampleEn ||
+                        `Researchers highlighted the significance of ${item.word} in contemporary studies.`,
+                      speakingExample:
+                        item.collocations?.[0] ||
+                        `From my perspective, ${item.word} is a key aspect of this issue.`,
+                      commonMistake:
+                        'Lưu ý kết hợp đúng Collocation và từ loại trong câu học thuật.',
+                      examTip: `Sử dụng cụm "${item.collocations?.[0] || item.word}" để nâng điểm tiêu chí Lexical Resource lên Band 7.0+.`
+                    });
+                  } else {
+                    window.dispatchEvent(
+                      new CustomEvent('open-ai-tutor-word', {
+                        detail: { word: item.word }
+                      })
+                    );
+                  }
+                }}
+                className="px-2.5 h-8 rounded-[6px] bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] border border-[#181614] font-mono font-bold text-[11px] flex items-center justify-center cursor-pointer"
+                title="Hỏi Giáo sư Mèo về từ này"
+              >
+                <span>{isMastered ? '✓' : 'AI'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Row 2: POS, Level, Corpus Source, Topic & SRS Status Chips */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="px-2 py-0.5 rounded-[4px] bg-[#E8B7AC]/65 border border-[#C92532] text-[#C92532] text-[11px] font-mono font-bold lowercase">
+              {item.pos}
+            </span>
+            {item.level && (
+              <span className="px-2 py-0.5 rounded-[4px] bg-[#E9DCC2] border border-[#493B2D]/60 text-[#51483D] text-[11px] font-mono font-bold">
+                {item.level}
+              </span>
+            )}
+            {enrichedItem.source_corpus && (
+              <span className="px-2 py-0.5 rounded-[4px] bg-[#181614] text-[#F1E7D3] border border-[#C92532] text-[10px] font-mono font-bold">
+                ★ {enrichedItem.source_corpus}
+              </span>
+            )}
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-[#E9DCC2] border border-[#493B2D]/60 text-[#51483D] text-[11px] font-dm font-semibold capitalize">
+              {topicTag}
+            </span>
+            {isMastered && (
+              <span className="px-2 py-0.5 rounded-[4px] bg-[#181614] text-[#F1E7D3] text-[10px] font-dm font-bold">
+                Đã thuộc
+              </span>
+            )}
+            {isReviewing && (
+              <span className="px-2 py-0.5 rounded-[4px] bg-[#DCC9A8] border border-[#493B2D] text-[#181614] text-[10px] font-dm font-bold">
+                Đang ôn SRS
+              </span>
+            )}
+          </div>
+
+          {/* Row 3: Bold Vietnamese Meaning (with Newspaper Redaction Active Recall support) */}
+          <div
+            onClick={() => {
+              if (recallMode === 'redact-meaning') {
+                toggleRevealCard(item.id);
+              }
+            }}
+            title={
+              recallMode === 'redact-meaning' && !revealedCardIds[item.id]
+                ? 'Bấm vào dải mực đen để đối chiếu nghĩa tiếng Việt'
+                : undefined
+            }
+            className="space-y-1"
+          >
+            <p
+              className={`font-dm font-extrabold text-[15px] text-[#181614] leading-snug px-1.5 py-0.5 ${
+                recallMode === 'redact-meaning'
+                  ? revealedCardIds[item.id]
+                    ? 'newspaper-redacted-revealed'
+                    : 'newspaper-redacted'
+                  : ''
+              }`}
+            >
+              {item.meaning}
+            </p>
+            {recallMode === 'redact-meaning' && !revealedCardIds[item.id] && (
+              <span className="inline-block font-mono text-[10px] font-bold uppercase text-[#8C1D18] cursor-pointer">
+                [BẤM VÀO DẢI MỰC ĐEN ĐỂ LẬT NGHĨA]
+              </span>
+            )}
+          </div>
+
+          {/* Row 4: Red Left-Bordered Memory Box */}
+          {memoryNote && (
+            <div className="p-2.5 rounded-[4px] bg-[#E9DCC2]/90 border border-[#493B2D]/40 border-l-4 border-l-[#C92532] text-xs font-dm text-[#181614] flex items-start gap-1.5">
+              <span className="text-[#C92532] font-bold shrink-0">⚡</span>
+              <span className="leading-relaxed">
+                <strong className="text-[#C92532]">Ghi nhớ nhanh:</strong> {memoryNote}
+              </span>
+            </div>
+          )}
+
+          {/* Row 5: Collocations Chips (6 Academic Collocations) */}
+          {(() => {
+            const sixCollocations = getSixCollocationsForWord(item);
+            if (sixCollocations.length === 0) return null;
+            return (
+              <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                <span className="text-xs font-dm font-extrabold text-[#181614]">
+                  Collocations:
+                </span>
+                {sixCollocations.map((c, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    data-sound="none"
+                    data-speak="true"
+                    data-speak-only="true"
+                    data-collocation="true"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakWord(c);
+                    }}
+                    className="collocation-tag inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[4px] bg-[#E9DCC2] hover:bg-[#E8B7AC]/60 border border-[#C92532]/60 text-xs font-dm font-bold text-[#991D27] cursor-pointer transition-colors"
+                    title="Bấm để nghe phát âm cụm từ tiếng Anh"
+                  >
+                    <span className="text-[#C92532]">⚡</span>
+                    <span>{c}</span>
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
+        </div>
+
+        {/* Row 6: 2 Italic English Examples + Sentence Audio + Oxford Dossier Button */}
+        <div className="pt-2 border-t border-[#493B2D]/25 space-y-2 text-xs">
+          {(() => {
+            const twoEx = getTwoExamplesForWord(item);
+            const validEx1 =
+              !isBlank(twoEx.en1) &&
+              twoEx.en1.trim().length > 2 &&
+              twoEx.en1.trim() !== '""' &&
+              twoEx.en1.trim() !== '“”';
+            if (!validEx1) return null;
+            const validEx2 =
+              !isBlank(twoEx.en2) &&
+              twoEx.en2.trim().length > 2 &&
+              twoEx.en2.trim() !== '""' &&
+              twoEx.en2.trim() !== '“”' &&
+              twoEx.en2.trim().toLowerCase() !== twoEx.en1.trim().toLowerCase();
+            return (
+              <div data-sound="none" data-example="true" className="example-box space-y-1.5">
+                <div className="space-y-0.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <p
+                      data-sound="none"
+                      data-speak="true"
+                      data-speak-only="true"
+                      data-example="true"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        speakWord(twoEx.en1);
+                      }}
+                      title="Bấm để nghe phát âm câu ví dụ"
+                      className="example-sentence font-serif italic font-bold text-[13px] text-[#181614] hover:text-[#C92532] leading-relaxed cursor-pointer transition-colors"
+                    >
+                      “{twoEx.en1}”
+                    </p>
+                    <button
+                      type="button"
+                      data-sound="none"
+                      data-speak="true"
+                      data-speak-only="true"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        speakWord(twoEx.en1);
+                      }}
+                      className="p-1 rounded-[3px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 text-[#C92532] shrink-0 cursor-pointer"
+                      title="Nghe phát âm cả câu ví dụ"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  {!isBlank(twoEx.vi1) && twoEx.vi1.trim() !== '""' && twoEx.vi1.trim() !== '“”' && (
+                    <p className="font-dm text-[#51483D] flex items-start gap-1.5">
+                      <span className="text-[#C92532] font-bold">↳</span>
+                      <span>{twoEx.vi1}</span>
+                    </p>
+                  )}
+                </div>
+
+                {validEx2 && (
+                  <div className="space-y-0.5 pt-1 border-t border-dashed border-[#493B2D]/25">
+                    <div className="flex items-start justify-between gap-2">
+                      <p
+                        data-sound="none"
+                        data-speak="true"
+                        data-speak-only="true"
+                        data-example="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakWord(twoEx.en2);
+                        }}
+                        title="Bấm để nghe phát âm câu ví dụ 2"
+                        className="example-sentence font-serif italic font-bold text-[13px] text-[#181614] hover:text-[#C92532] leading-relaxed cursor-pointer transition-colors"
+                      >
+                        “{twoEx.en2}”
+                      </p>
+                      <button
+                        type="button"
+                        data-sound="none"
+                        data-speak="true"
+                        data-speak-only="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakWord(twoEx.en2);
+                        }}
+                        className="p-1 rounded-[3px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 text-[#C92532] shrink-0 cursor-pointer"
+                        title="Nghe phát âm cả câu ví dụ 2"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {!isBlank(twoEx.vi2) && twoEx.vi2.trim() !== '""' && twoEx.vi2.trim() !== '“”' && (
+                      <p className="font-dm text-[#51483D] flex items-start gap-1.5">
+                        <span className="text-[#C92532] font-bold">↳</span>
+                        <span>{twoEx.vi2}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            {(() => {
+              const upg = enrichedItem.upgrade_from;
+              if (
+                isBlank(upg) ||
+                /change\s*\/\s*affect|important\s*factor\s*\/\s*issue|\[(verb|noun|adj|adv)\]/i.test(upg)
+              ) {
+                return <span />;
+              }
+              return (
+                <span className="text-[11px] font-mono text-[#51483D] truncate">
+                  Lexical Upgrade: <strong className="text-[#C92532]">{upg} → {item.word}</strong>
+                </span>
+              );
+            })()}
+            <button
+              type="button"
+              data-sound="sub"
+              onClick={() => setSelectedDetailWord(item)}
+              className="px-2.5 py-1 rounded-[3px] bg-[#181614] hover:bg-[#C92532] text-[#F1E7D3] font-oswald text-[11px] uppercase tracking-wider font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            >
+              <BookOpen className="w-3 h-3" />
+              <span>Hồ sơ Oxford (3 ngữ cảnh)</span>
+            </button>
+          </div>
+        </div>
+      </>
+    );
+
+    if (useMotionLayout) {
+      return (
+        <motion.div
+          key={item.id}
+          layout
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.18 } }}
+          className="newspaper-card p-4 sm:p-5 flex flex-col justify-between space-y-3 hover:border-[#C92532] transition-colors"
+        >
+          {cardContent}
+        </motion.div>
+      );
+    }
+
+    return (
+      <div
+        key={item.id}
+        className="newspaper-card p-4 sm:p-5 flex flex-col justify-between space-y-3 border-[#1C1917] shadow-[3px_3px_0px_#1C1917]"
+      >
+        {cardContent}
+      </div>
+    );
+  };
 
   return (
     <div className="w-full min-w-0 space-y-6 pb-12 relative">
@@ -427,7 +837,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
             <div className="mt-0.5">TRA CỨU BÁCH KHOA</div>
           </div>
           <p className="text-[14px] sm:text-[15px] font-serif italic font-bold text-[#51483D] pt-1">
-            “Hệ thống tra cứu toàn diện định nghĩa, phiên âm IPA, ngữ cảnh và ví dụ sử dụng.”
+            Tra cứu định nghĩa, phiên âm IPA và ví dụ học thuật.
           </p>
         </div>
       </HorizonEngravingHeader>
@@ -444,7 +854,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                 <Search className="w-5 h-5 text-[#181614] ml-4 shrink-0 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder={`Tìm kiếm trong kho ${allVocabDatabase.length.toLocaleString('vi-VN')} từ (từ tiếng Anh, nghĩa tiếng Việt, collocations)...`}
+                  placeholder="Tìm từ tiếng Anh, nghĩa Việt, collocation..."
                   value={searchTerm}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -623,9 +1033,72 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                 <span>Đổi bộ từ / Làm mới</span>
               </button>
 
+              {/* Segmented View Toggle: 3D Globe vs Grid View */}
+              <div
+                className="inline-flex items-center rounded-[4px] border border-[#181614] bg-[#F1E7D3] p-0.5 shadow-[1px_1px_0px_#181614]"
+                role="group"
+                aria-label="Chế độ hiển thị kho từ vựng"
+              >
+                <button
+                  type="button"
+                  disabled={globeUnavailable}
+                  onClick={() => setViewMode('globe')}
+                  className={`px-2.5 py-1 rounded-[3px] text-xs font-oswald uppercase tracking-wider font-bold flex items-center gap-1.5 transition-colors ${
+                    globeUnavailable
+                      ? 'opacity-45 cursor-not-allowed text-[#51483D]'
+                      : viewMode === 'globe'
+                      ? 'bg-[#1C1917] text-[#F4EFE6] shadow-[1px_1px_0px_#A67C37] cursor-pointer'
+                      : 'text-[#181614] hover:bg-[#E9DCC2] cursor-pointer'
+                  }`}
+                  title={
+                    globeUnavailable
+                      ? 'Trình duyệt không hỗ trợ WebGL 3D — đang dùng Dạng Thẻ Lưới'
+                      : 'Khám phá từ vựng trên Quả Địa Cầu Học Thuật 3D'
+                  }
+                >
+                  <Globe className={`w-3.5 h-3.5 ${viewMode === 'globe' ? 'text-[#A67C37]' : 'text-[#B32624]'}`} />
+                  <span>Bản Đồ 3D</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className={`px-2.5 py-1 rounded-[3px] text-xs font-oswald uppercase tracking-wider font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    viewMode === 'grid'
+                      ? 'bg-[#1C1917] text-[#F4EFE6] shadow-[1px_1px_0px_#A67C37]'
+                      : 'text-[#181614] hover:bg-[#E9DCC2]'
+                  }`}
+                  title="Xem danh sách dạng thẻ lưới 2 cột truyền thống"
+                >
+                  <LayoutGrid className={`w-3.5 h-3.5 ${viewMode === 'grid' ? 'text-[#A67C37]' : 'text-[#181614]'}`} />
+                  <span>Dạng Thẻ Lưới</span>
+                </button>
+              </div>
+
+              {viewMode === 'globe' && !globeUnavailable && (
+                <button
+                  type="button"
+                  onClick={handleSeedFiveWords}
+                  disabled={filteredWords.length === 0}
+                  className="px-2.5 py-1.5 rounded-[4px] bg-[#F4EFE6] hover:bg-[#E9DCC2] disabled:opacity-45 text-[#1C1917] border border-[#A67C37] font-dm font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors shadow-[1px_1px_0px_#1C1917]"
+                  title="Gieo ngẫu nhiên 5 từ chưa dùng trong bộ lọc hiện tại lên quả địa cầu"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#B32624]" />
+                  <span>Gieo ngẫu nhiên 5 từ</span>
+                </button>
+              )}
+
               <span>
-                Đang hiện <strong className="text-[#181614]">{visibleWords.length.toLocaleString('vi-VN')}</strong> /{' '}
-                <strong className="text-[#181614]">{filteredWords.length.toLocaleString('vi-VN')}</strong> từ
+                {viewMode === 'globe' ? (
+                  <>
+                    Đã ghim <strong className="text-[#B32624]">{globePinCount}</strong> /{' '}
+                    <strong className="text-[#181614]">{filteredWords.length.toLocaleString('vi-VN')}</strong> từ lọc
+                  </>
+                ) : (
+                  <>
+                    Đang hiện <strong className="text-[#181614]">{visibleWords.length.toLocaleString('vi-VN')}</strong> /{' '}
+                    <strong className="text-[#181614]">{filteredWords.length.toLocaleString('vi-VN')}</strong> từ
+                  </>
+                )}
               </span>
             </div>
           )}
@@ -681,14 +1154,9 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
             <div className="newspaper-card p-10 text-center space-y-3">
               <h3 className="font-oswald font-bold text-lg uppercase text-[#181614]">
                 {activeTab === 'mastered' && masteredCount === 0
-                  ? 'Chưa có từ vựng nào trong mục Đã Thuộc'
-                  : 'Không tìm thấy từ vựng phù hợp trong mục đang chọn'}
+                  ? 'Chưa có từ đã thuộc.'
+                  : 'Không tìm thấy từ phù hợp.'}
               </h3>
-              <p className="text-xs font-dm text-[#51483D] max-w-md mx-auto">
-                {searchTerm && activeTab !== 'all'
-                  ? 'Từ bạn tìm có thể nằm ở mục Toàn Bộ (bao gồm cả từ đã thuộc và cần học).'
-                  : 'Hãy thử từ khóa khác hoặc bấm xóa bộ lọc để xem toàn bộ kho từ.'}
-              </p>
               <div className="flex items-center justify-center gap-2">
                 {searchTerm && activeTab !== 'all' && (
                   <button
@@ -719,369 +1187,77 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
               </div>
             </div>
           ) : (
+            viewMode === 'globe' && !globeUnavailable ? (
+              <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,62fr)_minmax(0,38fr)] gap-4 items-start">
+                {/* Left 62%: Interactive 3D Academic Globe */}
+                <VocabGlobe3D
+                  filteredWords={filteredWords}
+                  filterKey={globeFilterKey}
+                  masteredSet={masteredSet}
+                  selectedWordId={liveSelectedGlobeWord?.id || null}
+                  onSelectWord={(word) => setSelectedGlobeWord(word)}
+                  seedFiveTrigger={seedFiveTrigger}
+                  onPinCountChange={setGlobePinCount}
+                  onFallbackToGrid={handleGlobeFallback}
+                />
+
+                {/* Right 38%: Exact Reused Vocabulary Detail Card */}
+                <div className="min-w-0 space-y-3">
+                  {liveSelectedGlobeWord ? (
+                    <>
+                      <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-[4px] bg-[#1C1917] text-[#F4EFE6] border border-[#A67C37] text-[11px] font-mono">
+                        <span className="uppercase tracking-wider font-bold text-[#A67C37]">
+                          ★ HỒ SƠ TỪ ĐANG CHỌN
+                        </span>
+                        <span className="text-[#F4EFE6]/85">
+                          {globePinCount} / 15 ghim trên địa cầu
+                        </span>
+                      </div>
+                      {renderVocabCard(liveSelectedGlobeWord, Math.max(1, globePinCount), false)}
+                    </>
+                  ) : (
+                    <div className="newspaper-card p-6 space-y-4 border-2 border-[#1C1917] bg-[#F4EFE6] shadow-[3px_3px_0px_#1C1917]">
+                      <div className="flex items-center gap-2.5 border-b border-[#493B2D]/35 pb-3">
+                        <div className="w-9 h-9 rounded-[4px] bg-[#B32624] text-[#F4EFE6] border border-[#1C1917] flex items-center justify-center shrink-0 shadow-[2px_2px_0px_#1C1917]">
+                          <Globe className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <span className="block font-mono text-[10px] font-bold uppercase tracking-widest text-[#A67C37]">
+                            BẢN ĐỒ HỌC THUẬT
+                          </span>
+                          <h3 className="font-oswald font-bold text-lg uppercase text-[#1C1917] leading-tight">
+                            Chạm địa cầu để mở từ
+                          </h3>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleSeedFiveWords}
+                          className="px-4 py-2 rounded-[4px] bg-[#B32624] hover:bg-[#8E1B1A] text-[#F4EFE6] border border-[#1C1917] font-oswald uppercase tracking-wider font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors shadow-[2px_2px_0px_#1C1917]"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Gieo ngẫu nhiên 5 từ</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setViewMode('grid')}
+                          className="px-3.5 py-2 rounded-[4px] bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#1C1917] border border-[#493B2D] font-dm font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <LayoutGrid className="w-3.5 h-3.5" />
+                          <span>Xem Dạng Thẻ Lưới</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
             <>
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
                 <AnimatePresence mode="popLayout">
-                  {visibleWords.map((item, index) => {
-                    const isMastered = masteredSet.has(item.id);
-                    const srsStatus = wordProgressMap[item.id]?.status;
-                    const isReviewing = !isMastered && (srsStatus === 'learning' || srsStatus === 'reviewing');
-                    const isPlaying = playingWord === item.word;
-                    const topicTag = (item.tags && item.tags[0]) || 'Academic';
-                    const displayIndex = index + 1;
-                    const enrichedItem = resolveEnrichedWordEntry(item);
-                    const memoryNote = isCustomVocabItem(item)
-                      ? !isBlank(item.detailedNote)
-                        ? String(item.detailedNote)
-                        : ''
-                      : sanitizeNote(item.detailedNote);
-
-                    return (
-                      <motion.div
-                        key={item.id}
-                        layout
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.18 } }}
-                        className="newspaper-card p-4 sm:p-5 flex flex-col justify-between space-y-3 hover:border-[#C92532] transition-colors"
-                      >
-                        <div className="space-y-2.5">
-                          {/* Row 1: Natural Index + Bold Headword + IPA Box + Right Action Buttons */}
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-baseline gap-2.5 flex-wrap min-w-0">
-                              <span className="font-mono font-bold text-sm text-[#5C5549]">
-                                {displayIndex}.
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (recallMode === 'redact-word' && !revealedCardIds[item.id]) {
-                                    toggleRevealCard(item.id);
-                                  } else {
-                                    handlePlayWord(item.word);
-                                  }
-                                }}
-                                className={`font-dm font-black text-2xl sm:text-[26px] text-[#181614] hover:text-[#8C1D18] transition-colors cursor-pointer text-left leading-none px-1 ${
-                                  recallMode === 'redact-word'
-                                    ? revealedCardIds[item.id]
-                                      ? 'newspaper-redacted-revealed'
-                                      : 'newspaper-redacted'
-                                    : ''
-                                }`}
-                                title={
-                                  recallMode === 'redact-word' && !revealedCardIds[item.id]
-                                    ? 'Bấm để mở khóa từ tiếng Anh'
-                                    : 'Bấm để nghe phát âm'
-                                }
-                              >
-                                {item.word}
-                              </button>
-                              {item.ipa && recallMode !== 'redact-word' && (
-                                <span className="px-2.5 py-0.5 rounded-none bg-[#E9DCC2] border border-[#181614]/50 font-mono text-xs text-[#5C5549]">
-                                  {item.ipa}
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Top-Right 3 Vintage Action Buttons: Audio, Star (Mastered), AI */}
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => handlePlayWord(item.word)}
-                                className={`w-8 h-8 rounded-[6px] border flex items-center justify-center cursor-pointer ${
-                                  isPlaying
-                                    ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] audio-playing'
-                                    : 'bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] border-[#493B2D]'
-                                }`}
-                                title="Nghe phát âm"
-                              >
-                                <Volume2 className="w-4 h-4" />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={(e) => handleToggle(item.id, e)}
-                                className={`w-8 h-8 rounded-[6px] border flex items-center justify-center cursor-pointer ${
-                                  isMastered
-                                    ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
-                                    : 'bg-[#F1E7D3] hover:bg-[#E8B7AC]/60 text-[#C92532] border-[#C92532]'
-                                }`}
-                                title={isMastered ? 'Đã thuộc (Bấm để hoàn tác)' : 'Đánh dấu Đã thuộc'}
-                              >
-                                <Star className={`w-4 h-4 ${isMastered ? 'fill-[#F1E7D3]' : ''}`} />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (onOpenTutor) {
-                                    onOpenTutor({
-                                      title: `Phân tích chuyên sâu: ${item.word}`,
-                                      word1: item.word,
-                                      ipa: item.ipa,
-                                      meaning: item.meaning,
-                                      nuanceExplanation: memoryNote,
-                                      writingExample:
-                                        item.exampleEn ||
-                                        `Researchers highlighted the significance of ${item.word} in contemporary studies.`,
-                                      speakingExample:
-                                        item.collocations?.[0] ||
-                                        `From my perspective, ${item.word} is a key aspect of this issue.`,
-                                      commonMistake:
-                                        'Lưu ý kết hợp đúng Collocation và từ loại trong câu học thuật.',
-                                      examTip: `Sử dụng cụm "${item.collocations?.[0] || item.word}" để nâng điểm tiêu chí Lexical Resource lên Band 7.0+.`
-                                    });
-                                  } else {
-                                    window.dispatchEvent(
-                                      new CustomEvent('open-ai-tutor-word', {
-                                        detail: { word: item.word }
-                                      })
-                                    );
-                                  }
-                                }}
-                                className="px-2.5 h-8 rounded-[6px] bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] border border-[#181614] font-mono font-bold text-[11px] flex items-center justify-center cursor-pointer"
-                                title="Hỏi Giáo sư Mèo về từ này"
-                              >
-                                <span>{isMastered ? '✓' : 'AI'}</span>
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Row 2: POS, Level, Corpus Source, Topic & SRS Status Chips */}
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="px-2 py-0.5 rounded-[4px] bg-[#E8B7AC]/65 border border-[#C92532] text-[#C92532] text-[11px] font-mono font-bold lowercase">
-                              {item.pos}
-                            </span>
-                            {item.level && (
-                              <span className="px-2 py-0.5 rounded-[4px] bg-[#E9DCC2] border border-[#493B2D]/60 text-[#51483D] text-[11px] font-mono font-bold">
-                                {item.level}
-                              </span>
-                            )}
-                            {enrichedItem.source_corpus && (
-                              <span className="px-2 py-0.5 rounded-[4px] bg-[#181614] text-[#F1E7D3] border border-[#C92532] text-[10px] font-mono font-bold">
-                                ★ {enrichedItem.source_corpus}
-                              </span>
-                            )}
-                            <span className="px-2.5 py-0.5 rounded-[4px] bg-[#E9DCC2] border border-[#493B2D]/60 text-[#51483D] text-[11px] font-dm font-semibold capitalize">
-                              {topicTag}
-                            </span>
-                            {isMastered && (
-                              <span className="px-2 py-0.5 rounded-[4px] bg-[#181614] text-[#F1E7D3] text-[10px] font-dm font-bold">
-                                Đã thuộc
-                              </span>
-                            )}
-                            {isReviewing && (
-                              <span className="px-2 py-0.5 rounded-[4px] bg-[#DCC9A8] border border-[#493B2D] text-[#181614] text-[10px] font-dm font-bold">
-                                Đang ôn SRS
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Row 3: Bold Vietnamese Meaning (with Newspaper Redaction Active Recall support) */}
-                          <div
-                            onClick={() => {
-                              if (recallMode === 'redact-meaning') {
-                                toggleRevealCard(item.id);
-                              }
-                            }}
-                            title={
-                              recallMode === 'redact-meaning' && !revealedCardIds[item.id]
-                                ? 'Bấm vào dải mực đen để đối chiếu nghĩa tiếng Việt'
-                                : undefined
-                            }
-                            className="space-y-1"
-                          >
-                            <p
-                              className={`font-dm font-extrabold text-[15px] text-[#181614] leading-snug px-1.5 py-0.5 ${
-                                recallMode === 'redact-meaning'
-                                  ? revealedCardIds[item.id]
-                                    ? 'newspaper-redacted-revealed'
-                                    : 'newspaper-redacted'
-                                  : ''
-                              }`}
-                            >
-                              {item.meaning}
-                            </p>
-                            {recallMode === 'redact-meaning' && !revealedCardIds[item.id] && (
-                              <span className="inline-block font-mono text-[10px] font-bold uppercase text-[#8C1D18] cursor-pointer">
-                                [BẤM VÀO DẢI MỰC ĐEN ĐỂ LẬT NGHĨA]
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Row 4: Red Left-Bordered Memory Box */}
-                          {memoryNote && (
-                            <div className="p-2.5 rounded-[4px] bg-[#E9DCC2]/90 border border-[#493B2D]/40 border-l-4 border-l-[#C92532] text-xs font-dm text-[#181614] flex items-start gap-1.5">
-                              <span className="text-[#C92532] font-bold shrink-0">⚡</span>
-                              <span className="leading-relaxed">
-                                <strong className="text-[#C92532]">Ghi nhớ nhanh:</strong> {memoryNote}
-                              </span>
-                            </div>
-                          )}
-
-                          {/* Row 5: Collocations Chips (6 Academic Collocations) */}
-                          {(() => {
-                            const sixCollocations = getSixCollocationsForWord(item);
-                            if (sixCollocations.length === 0) return null;
-                            return (
-                              <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                                <span className="text-xs font-dm font-extrabold text-[#181614]">
-                                  Collocations:
-                                </span>
-                                {sixCollocations.map((c, i) => (
-                                  <button
-                                    key={i}
-                                    type="button"
-                                    data-sound="none"
-                                    data-speak="true"
-                                    data-speak-only="true"
-                                    data-collocation="true"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      speakWord(c);
-                                    }}
-                                    className="collocation-tag inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[4px] bg-[#E9DCC2] hover:bg-[#E8B7AC]/60 border border-[#C92532]/60 text-xs font-dm font-bold text-[#991D27] cursor-pointer transition-colors"
-                                    title="Bấm để nghe phát âm cụm từ tiếng Anh"
-                                  >
-                                    <span className="text-[#C92532]">⚡</span>
-                                    <span>{c}</span>
-                                  </button>
-                                ))}
-                              </div>
-                            );
-                          })()}
-                        </div>
-
-                        {/* Row 6: 2 Italic English Examples + Sentence Audio + Oxford Dossier Button */}
-                        <div className="pt-2 border-t border-[#493B2D]/25 space-y-2 text-xs">
-                          {(() => {
-                            const twoEx = getTwoExamplesForWord(item);
-                            const validEx1 =
-                              !isBlank(twoEx.en1) &&
-                              twoEx.en1.trim().length > 2 &&
-                              twoEx.en1.trim() !== '""' &&
-                              twoEx.en1.trim() !== '“”';
-                            if (!validEx1) return null;
-                            const validEx2 =
-                              !isBlank(twoEx.en2) &&
-                              twoEx.en2.trim().length > 2 &&
-                              twoEx.en2.trim() !== '""' &&
-                              twoEx.en2.trim() !== '“”' &&
-                              twoEx.en2.trim().toLowerCase() !== twoEx.en1.trim().toLowerCase();
-                            return (
-                              <div data-sound="none" data-example="true" className="example-box space-y-1.5">
-                                <div className="space-y-0.5">
-                                  <div className="flex items-start justify-between gap-2">
-                                    <p
-                                      data-sound="none"
-                                      data-speak="true"
-                                      data-speak-only="true"
-                                      data-example="true"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        speakWord(twoEx.en1);
-                                      }}
-                                      title="Bấm để nghe phát âm câu ví dụ"
-                                      className="example-sentence font-serif italic font-bold text-[13px] text-[#181614] hover:text-[#C92532] leading-relaxed cursor-pointer transition-colors"
-                                    >
-                                      “{twoEx.en1}”
-                                    </p>
-                                    <button
-                                      type="button"
-                                      data-sound="none"
-                                      data-speak="true"
-                                      data-speak-only="true"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        speakWord(twoEx.en1);
-                                      }}
-                                      className="p-1 rounded-[3px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 text-[#C92532] shrink-0 cursor-pointer"
-                                      title="Nghe phát âm cả câu ví dụ"
-                                    >
-                                      <Volume2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                  {!isBlank(twoEx.vi1) && twoEx.vi1.trim() !== '""' && twoEx.vi1.trim() !== '“”' && (
-                                    <p className="font-dm text-[#51483D] flex items-start gap-1.5">
-                                      <span className="text-[#C92532] font-bold">↳</span>
-                                      <span>{twoEx.vi1}</span>
-                                    </p>
-                                  )}
-                                </div>
-
-                                {validEx2 && (
-                                  <div className="space-y-0.5 pt-1 border-t border-dashed border-[#493B2D]/25">
-                                    <div className="flex items-start justify-between gap-2">
-                                      <p
-                                        data-sound="none"
-                                        data-speak="true"
-                                        data-speak-only="true"
-                                        data-example="true"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          speakWord(twoEx.en2);
-                                        }}
-                                        title="Bấm để nghe phát âm câu ví dụ 2"
-                                        className="example-sentence font-serif italic font-bold text-[13px] text-[#181614] hover:text-[#C92532] leading-relaxed cursor-pointer transition-colors"
-                                      >
-                                        “{twoEx.en2}”
-                                      </p>
-                                      <button
-                                        type="button"
-                                        data-sound="none"
-                                        data-speak="true"
-                                        data-speak-only="true"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          speakWord(twoEx.en2);
-                                        }}
-                                        className="p-1 rounded-[3px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 text-[#C92532] shrink-0 cursor-pointer"
-                                        title="Nghe phát âm cả câu ví dụ 2"
-                                      >
-                                        <Volume2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                    {!isBlank(twoEx.vi2) && twoEx.vi2.trim() !== '""' && twoEx.vi2.trim() !== '“”' && (
-                                      <p className="font-dm text-[#51483D] flex items-start gap-1.5">
-                                        <span className="text-[#C92532] font-bold">↳</span>
-                                        <span>{twoEx.vi2}</span>
-                                      </p>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })()}
-
-                          <div className="flex items-center justify-between gap-2 pt-1">
-                            {(() => {
-                              const upg = enrichedItem.upgrade_from;
-                              if (
-                                isBlank(upg) ||
-                                /change\s*\/\s*affect|important\s*factor\s*\/\s*issue|\[(verb|noun|adj|adv)\]/i.test(upg)
-                              ) {
-                                return <span />;
-                              }
-                              return (
-                                <span className="text-[11px] font-mono text-[#51483D] truncate">
-                                  Lexical Upgrade: <strong className="text-[#C92532]">{upg} → {item.word}</strong>
-                                </span>
-                              );
-                            })()}
-                            <button
-                              type="button"
-                              data-sound="sub"
-                              onClick={() => setSelectedDetailWord(item)}
-                              className="px-2.5 py-1 rounded-[3px] bg-[#181614] hover:bg-[#C92532] text-[#F1E7D3] font-oswald text-[11px] uppercase tracking-wider font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-                            >
-                              <BookOpen className="w-3 h-3" />
-                              <span>Hồ sơ Oxford (3 ngữ cảnh)</span>
-                            </button>
-                          </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
+                  {visibleWords.map((item, index) => renderVocabCard(item, index + 1, true))}
                 </AnimatePresence>
               </div>
 
@@ -1124,6 +1300,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                 </div>
               </div>
             </>
+            )
           )}
         </div>
       )}

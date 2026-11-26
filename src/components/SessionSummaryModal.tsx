@@ -1,11 +1,21 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
-  CheckCircle2, Clock, BookOpen, RotateCcw,
-  Award, X
+  Clock,
+  BookOpen,
+  RotateCcw,
+  Award,
+  X,
+  ArrowRight,
+  BarChart3
 } from 'lucide-react';
 import { SessionRecord } from '../services/learningStorage';
-import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from './VintageNewspaperIllustrations';
+import { VINTAGE_EDITORIAL_ASSETS } from './VintageNewspaperIllustrations';
+import {
+  EditorialQuillInkwell,
+  ParchmentCornerFiligree,
+  VintageCompletionStamp
+} from './EditorialAccents';
 
 interface SessionSummaryModalProps {
   isOpen: boolean;
@@ -22,167 +32,187 @@ export const SessionSummaryModal: React.FC<SessionSummaryModalProps> = ({
   targetWordsPerSession = 15,
   onViewAnalytics
 }) => {
+  const prefersReducedMotion = useReducedMotion();
+
   if (!isOpen || !session) return null;
 
   const durationMin = Math.floor(session.durationSeconds / 60);
   const durationSec = session.durationSeconds % 60;
-  const formattedDuration = `${durationMin} phút ${durationSec} giây`;
+  const formattedDuration =
+    durationMin > 0 ? `${durationMin}p ${durationSec}s` : `${durationSec} giây`;
 
-  const startTimeStr = new Date(session.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const endTimeStr = new Date(session.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const startTimeStr = new Date(session.startTime).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+  const endTimeStr = new Date(session.endTime).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
 
   const newWordsCount = session.wordsMastered.length;
   const reviewedCount = session.wordsReviewed.length;
   const isGoalMet = newWordsCount >= targetWordsPerSession;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#181614]/75">
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#1C1917]/75 backdrop-blur-xs"
+      onClick={onClose}
+    >
       <motion.div
-        initial={{ scale: 0.96, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.96, opacity: 0 }}
-        className="w-full max-w-xl bg-[#F1E7D3] newspaper-card border-2 border-[#181614] rounded-[2px] shadow-[6px_6px_0px_#181614] overflow-hidden text-[#181614] p-1.5"
+        initial={prefersReducedMotion ? { opacity: 1 } : { scale: 0.96, opacity: 0, y: 8 }}
+        animate={{ scale: 1, opacity: 1, y: 0 }}
+        exit={prefersReducedMotion ? { opacity: 0 } : { scale: 0.96, opacity: 0, y: 8 }}
+        transition={{ duration: 0.22, ease: 'easeOut' }}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-[540px] rounded-xl bg-[#F4EBDA] border border-[#3B2F22] shadow-[0_22px_54px_rgba(24,18,12,0.48)] overflow-hidden text-[#1C1917]"
       >
-        {/* Inner Double-Rule Frame */}
-        <div className="border border-[#493B2D] p-5 sm:p-6 space-y-4">
-          {/* Masthead Header */}
-          <div className="flex items-start justify-between border-b-2 border-[#181614] pb-3.5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-[#181614] text-[#F1E7D3] border border-[#493B2D] flex items-center justify-center shrink-0 shadow-[2px_2px_0px_#C92532]">
-                <CheckCircle2 className="w-5 h-5 text-[#F1E7D3]" />
+        {/* Dark Charcoal Top Bar */}
+        <div className="bg-[#1C1917] text-[#F4EBDA] px-5 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em]">
+            <span className="inline-block w-2.5 h-2.5 bg-[#9E2422] rounded-[1px]" />
+            <span>TỔNG KẾT PHIÊN HỌC</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng tổng kết phiên học"
+            className="p-1 text-[#D8CBB6] hover:text-white hover:bg-white/10 rounded transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Double-Bordered Parchment Body */}
+        <div className="p-2.5 sm:p-3.5 bg-gradient-to-br from-[#F7EEDD] via-[#F2E6CF] to-[#EBDAC0]">
+          <div className="relative rounded-lg border border-[#C6B392] bg-[#FAF4E6]/92 px-5 py-6 sm:px-7 sm:py-7 space-y-6 overflow-hidden">
+            {/* Corner Filigrees */}
+            <ParchmentCornerFiligree className="w-5 h-5 text-[#A99575] absolute top-1.5 left-1.5" />
+            <ParchmentCornerFiligree className="w-5 h-5 text-[#A99575] absolute top-1.5 right-1.5 rotate-90" />
+            <ParchmentCornerFiligree className="w-5 h-5 text-[#A99575] absolute bottom-1.5 left-1.5 -rotate-90" />
+            <ParchmentCornerFiligree className="w-5 h-5 text-[#A99575] absolute bottom-1.5 right-1.5 rotate-180" />
+
+            {/* Subtle Sepia Quill Accent on Right */}
+            <div className="hidden sm:block absolute -right-2 top-8 w-24 h-30 opacity-30 pointer-events-none">
+              <EditorialQuillInkwell className="w-full h-full" />
+            </div>
+
+            {/* Centerpiece Mascot Portrait Frame + Animated Crimson Completion Stamp */}
+            <div className="relative flex flex-col items-center text-center space-y-3">
+              <motion.div
+                initial={prefersReducedMotion ? { opacity: 1 } : { scale: 0.92, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
+                className="relative"
+              >
+                {/* Double-Bordered Vintage Portrait Frame */}
+                <div className="p-1.5 rounded-lg border border-[#B9A483] bg-[#F5EBDA] shadow-[0_6px_18px_rgba(72,54,34,0.14)]">
+                  <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-md border border-[#C9B89A] overflow-hidden bg-[#FAF4E6]">
+                    <img
+                      src={VINTAGE_EDITORIAL_ASSETS.mascot.graduationCap}
+                      alt="Linh vật MASTER English"
+                      className="w-full h-full object-cover scale-[1.12] mix-blend-multiply select-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Animated Vintage Completion Ink Stamp */}
+                <VintageCompletionStamp
+                  label={isGoalMet ? 'XUẤT BẢN' : 'ĐÃ HOÀN TẤT'}
+                  sublabel="MASTER ENGLISH"
+                  className="absolute -bottom-3 -right-7 sm:-right-10"
+                />
+              </motion.div>
+
+              <div className="pt-2 space-y-1">
+                <h3 className="font-serif font-black text-2xl sm:text-[26px] text-[#1C1917] tracking-tight leading-tight">
+                  Phiên Học Đã Hoàn Tất
+                </h3>
+                <p className="font-serif italic text-xs text-[#6B5B47]">
+                  — {startTimeStr} – {endTimeStr} • {isGoalMet ? 'Đạt mục tiêu phiên' : `Mục tiêu ${targetWordsPerSession} từ`} —
+                </p>
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 bg-[#C92532] text-[#F1E7D3] border border-[#181614]">
-                    GHI NHẬN THỰC TẾ
-                  </span>
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-[#796B59]">
-                    OFFICIAL ACADEMIC DISPATCH
+            </div>
+
+            {/* 4 Compact Editorial Stat Tiles */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-lg border border-[#D4C3A3] bg-[#F6EEDC] px-4 py-3 text-center space-y-1">
+                <div className="inline-flex items-center justify-center gap-1.5 text-[#6B5B47]">
+                  <Clock className="w-3.5 h-3.5 text-[#9E2422]" />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider">
+                    Thời gian học
                   </span>
                 </div>
-                <h3 className="text-xl font-serif font-black text-[#181614] mt-1 tracking-tight">
-                  Tóm Tắt Phiên Học Vừa Hoàn Tất
-                </h3>
+                <div className="font-serif font-black text-xl sm:text-2xl text-[#1C1917] tabular-nums">
+                  {formattedDuration}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-[#D4C3A3] bg-[#F6EEDC] px-4 py-3 text-center space-y-1">
+                <div className="inline-flex items-center justify-center gap-1.5 text-[#6B5B47]">
+                  <BookOpen className="w-3.5 h-3.5 text-[#2E5A36]" />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider">
+                    Số từ mới
+                  </span>
+                </div>
+                <div className="font-serif font-black text-xl sm:text-2xl text-[#2E5A36] tabular-nums">
+                  +{newWordsCount}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-[#D4C3A3] bg-[#F6EEDC] px-4 py-3 text-center space-y-1">
+                <div className="inline-flex items-center justify-center gap-1.5 text-[#6B5B47]">
+                  <RotateCcw className="w-3.5 h-3.5 text-[#A67C37]" />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider">
+                    Lượt ôn tập
+                  </span>
+                </div>
+                <div className="font-serif font-black text-xl sm:text-2xl text-[#1C1917] tabular-nums">
+                  {reviewedCount}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-[#D4C3A3] bg-[#F6EEDC] px-4 py-3 text-center space-y-1">
+                <div className="inline-flex items-center justify-center gap-1.5 text-[#6B5B47]">
+                  <Award className="w-3.5 h-3.5 text-[#9E2422]" />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider">
+                    Kết quả Quiz
+                  </span>
+                </div>
+                <div className="font-serif font-black text-xl sm:text-2xl text-[#9E2422] tabular-nums">
+                  {session.quizQuestionsCorrect}/{session.quizQuestionsAnswered}
+                </div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Đóng cửa sổ"
-              className="p-1.5 border border-[#493B2D] bg-[#E9DCC2] text-[#181614] hover:bg-[#C92532] hover:text-[#F1E7D3] hover:border-[#181614] transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
 
-          {/* Mascot & Editorial Certification Banner */}
-          <div className="flex flex-col sm:flex-row items-center gap-4 p-3.5 bg-[#E9DCC2] border border-[#493B2D] shadow-[inset_0_0_16px_rgba(121,107,89,0.16)]">
-            <VintageEngravingFrame
-              src={VINTAGE_EDITORIAL_ASSETS.mascot.graduationCap}
-              alt="Scholar Cat with Graduation Cap"
-              className="w-20 h-20 shrink-0"
-            />
-            <div className="space-y-1.5 flex-1 text-center sm:text-left">
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#DCE6D5] border border-[#2E5A36] text-[#2E5A36] font-mono text-[10px] font-bold uppercase tracking-wider">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#2E5A36] shrink-0" />
-                <span>Đã lưu phiên học thành công!</span>
-              </div>
-              <h4 className="text-sm sm:text-base font-serif font-bold text-[#181614]">
-                Nỗ lực tuyệt vời! Đã chốt và lưu phiên học.
-              </h4>
-              <p className="text-xs text-[#51483D] leading-relaxed">
-                Dữ liệu thời gian và từ vựng của phiên này đã được đóng dấu vào sổ cái lịch sử học tập chính thức.
-              </p>
-            </div>
-          </div>
-
-          {/* Core Session Stats 2x2 Print Ledger Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 border border-[#181614] bg-[#F1E7D3] divide-y sm:divide-y-0 sm:divide-x divide-[#493B2D]">
-            {/* Top Row Left: Thời lượng hợp lệ */}
-            <div className="p-3.5 space-y-1 border-b border-[#493B2D]">
-              <span className="font-mono text-[10px] font-bold text-[#796B59] uppercase tracking-wider flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#C92532]" />
-                <span>Thời lượng hợp lệ</span>
-              </span>
-              <div className="font-mono text-lg font-extrabold text-[#C92532] tabular-nums">
-                {formattedDuration}
-              </div>
-              <span className="font-mono text-[10px] text-[#51483D] block">
-                Khung giờ: {startTimeStr} — {endTimeStr}
-              </span>
-            </div>
-
-            {/* Top Row Right: Từ mới đã thuộc */}
-            <div className="p-3.5 space-y-1 border-b border-[#493B2D]">
-              <span className="font-mono text-[10px] font-bold text-[#796B59] uppercase tracking-wider flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-[#2E5A36]" />
-                <span>Từ mới đã thuộc</span>
-              </span>
-              <div className="font-mono text-lg font-extrabold text-[#2E5A36] tabular-nums">
-                +{newWordsCount} từ
-              </div>
-              <span className="font-mono text-[10px] text-[#51483D] block">
-                Mục tiêu phiên: {targetWordsPerSession} từ ({isGoalMet ? '✓ Đạt chuẩn' : 'Chưa đạt'})
-              </span>
-            </div>
-
-            {/* Bottom Row Left: Lượt từ ôn tập */}
-            <div className="p-3.5 space-y-1">
-              <span className="font-mono text-[10px] font-bold text-[#796B59] uppercase tracking-wider flex items-center gap-1.5">
-                <RotateCcw className="w-3.5 h-3.5 text-[#51483D]" />
-                <span>Lượt từ ôn tập</span>
-              </span>
-              <div className="font-mono text-lg font-extrabold text-[#181614] tabular-nums">
-                {reviewedCount} lượt
-              </div>
-              <span className="font-mono text-[10px] text-[#51483D] block">
-                Không tính trùng vào từ mới
-              </span>
-            </div>
-
-            {/* Bottom Row Right: Câu hỏi Quiz */}
-            <div className="p-3.5 space-y-1">
-              <span className="font-mono text-[10px] font-bold text-[#796B59] uppercase tracking-wider flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5 text-[#C92532]" />
-                <span>Câu hỏi Quiz</span>
-              </span>
-              <div className="font-mono text-lg font-extrabold text-[#181614] tabular-nums">
-                {session.quizQuestionsAnswered} câu
-              </div>
-              <span className="font-mono text-[10px] text-[#51483D] block">
-                Đúng: {session.quizQuestionsCorrect}/{session.quizQuestionsAnswered} (
-                {session.quizQuestionsAnswered > 0
-                  ? Math.round((session.quizQuestionsCorrect / session.quizQuestionsAnswered) * 100)
-                  : 0}
-                %)
-              </span>
-            </div>
-          </div>
-
-          {/* Footer Actions */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2 border-t border-[#493B2D]">
-            {onViewAnalytics && (
+            {/* Bottom Actions Only */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+              {onViewAnalytics && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onViewAnalytics();
+                  }}
+                  className="flex-1 py-2.5 px-4 rounded-lg border border-[#B9A483] bg-[#FAF4E6] hover:bg-[#EFE2C8] text-[#1C1917] text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <BarChart3 className="w-3.5 h-3.5 text-[#9E2422]" />
+                  <span>Xem báo cáo</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => {
-                  onClose();
-                  onViewAnalytics();
-                }}
-                className="flex-1 py-2.5 px-4 btn-newspaper-secondary text-xs font-bold uppercase tracking-wider cursor-pointer"
+                onClick={onClose}
+                className="flex-1 py-2.5 px-4 rounded-lg bg-[#9E2422] hover:bg-[#821C1A] text-[#FAF4E6] text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 shadow-[0_3px_10px_rgba(122,24,22,0.22)] transition-colors cursor-pointer"
               >
-                Xem Báo Cáo Thống Kê
+                <span>Đóng phiên học</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-2.5 px-4 btn-newspaper-red text-xs font-bold uppercase tracking-wider cursor-pointer"
-            >
-              Đóng &amp; Tiếp Tục
-            </button>
+            </div>
           </div>
         </div>
       </motion.div>
     </div>
   );
 };
+

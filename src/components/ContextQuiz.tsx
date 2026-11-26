@@ -7,6 +7,7 @@ import {
 } from '../data/doubledWorkspaceData';
 import { getSixCollocationsForWord, isBlank } from '../data/academicLexiconEnrichment';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
+import { triggerMiniBurst, triggerCompletionFireworks } from '../utils/celebration';
 import { recordQuizAnswer, saveMistake } from '../utils/storage';
 import { shuffleArray, shuffleOptionsWithStringAnswer } from '../utils/shuffle';
 import { getSmartBatch, POOL_KEYS } from '../utils/questionPool';
@@ -43,7 +44,7 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
 
   const currentQ = questions[currentIndex];
 
-  const handleSelect = (option: string) => {
+  const handleSelect = (option: string, origin?: HTMLElement | null) => {
     if (isAnswered || isFinished) return;
 
     setSelectedOption(option);
@@ -60,6 +61,7 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
 
     if (isCorrect) {
       sounds.playCorrect();
+      triggerMiniBurst(origin);
       setScore(s => s + 1);
     } else {
       sounds.playWrong();
@@ -82,6 +84,7 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
       setIsAnswered(false);
     } else {
       setIsFinished(true);
+      triggerCompletionFireworks();
     }
   };
 
@@ -133,7 +136,7 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
           </div>
 
           <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
-            "Phân tích ngữ cảnh thực tiễn qua các bài viết, ấn phẩm nghiên cứu và bình luận học thuật."
+            Luyện điền từ theo ngữ cảnh học thuật.
           </p>
         </div>
       </HorizonEngravingHeader>
@@ -281,7 +284,7 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
                     key={opt}
                     type="button"
                     disabled={isAnswered}
-                    onClick={() => handleSelect(opt)}
+                    onClick={(e) => handleSelect(opt, e.currentTarget)}
                     className={`p-4 rounded-[2px] border-[1.5px] font-medium text-sm sm:text-base text-left transition-all flex items-center justify-between cursor-pointer ${style}`}
                   >
                     <div className="flex items-center gap-3">

@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion } from 'motion/react';
-import confetti from 'canvas-confetti';
+import { triggerMiniBurst, triggerCompletionFireworks } from '../utils/celebration';
 import {
-  Clock, Zap, RotateCcw, Award, ArrowLeft
+  Clock, RotateCcw, Award, ArrowLeft
 } from 'lucide-react';
 import { VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
 import {
-  getOxford30AsVocabItems,
   getMergedVocabularyPool,
   getSixCollocationsForWord
 } from '../data/academicLexiconEnrichment';
@@ -212,14 +211,11 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
       if (item) speakWord(item.word);
 
       if (updated.length === leftNodes.length) {
-        try {
-          confetti({
-            particleCount: 40,
-            spread: 60,
-            origin: { y: 0.6 },
-            colors: ['#C92532', '#181614', '#2E5A36']
-          });
-        } catch {}
+        if (round >= 6) {
+          triggerCompletionFireworks();
+        } else {
+          triggerMiniBurst(rightRefs.current[rId] || leftRefs.current[lId]);
+        }
 
         setTimeout(() => {
           if (round < 6) {
@@ -229,6 +225,8 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
             onComplete?.(score + 20);
           }
         }, 1200);
+      } else {
+        triggerMiniBurst(rightRefs.current[rId] || leftRefs.current[lId]);
       }
     } else {
       sounds.playWrong();
@@ -285,7 +283,7 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
           </div>
 
           <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
-            "Kết nối các mắt xích ngữ nghĩa và phản xạ ghép cặp tư liệu."
+            Ghép cặp từ vựng học thuật với collocation chuẩn.
           </p>
         </div>
       </HorizonEngravingHeader>
@@ -528,11 +526,8 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
           </motion.div>
         )}
 
-          {/* Helper Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#51483D] border-t-2 border-[#181614] pt-3">
-            <span className="font-mono">
-              [HƯỚNG DẪN]: Bấm 1 từ học thuật bên trái rồi bấm cụm nghĩa phù hợp bên phải để nối.
-            </span>
+          {/* Footer Action */}
+          <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-[#51483D] border-t-2 border-[#181614] pt-3">
             <button
               type="button"
               onClick={() => initRound(round)}

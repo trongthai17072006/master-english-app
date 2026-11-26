@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
 import {
-  getOxford30AsVocabItems,
   getMergedVocabularyPool,
   getSixCollocationsForWord,
   getTwoExamplesForWord,
@@ -23,6 +22,7 @@ import {
 } from '../data/academicLexiconEnrichment';
 import { filterQuizPool, isCustomVocabItem } from '../data/vocabSanitize';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
+import { triggerMiniBurst } from '../utils/celebration';
 import { recordQuizAnswer, saveMistake, incrementQuizCount } from '../utils/storage';
 import { QuizCompletionModal, QuizHistoryItem } from './QuizCompletionModal';
 import { ContentImporterModal } from './ContentImporterModal';
@@ -206,7 +206,7 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
 
   // Handle option pick
   const handleSelect = useCallback(
-    (index: number) => {
+    (index: number, origin?: HTMLElement | null) => {
       if (isAnswered || !isPlaying) return;
 
       const currentQ = questions[currentIndex];
@@ -222,6 +222,7 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
 
       if (isCorrect) {
         sounds.playCorrect();
+        triggerMiniBurst(origin);
         setScore(s => s + 1);
         setStreak(curr => {
           const next = curr + 1;
@@ -380,7 +381,7 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
             </div>
 
             <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
-              "Hệ thống lưu trữ, phân loại và biên mục chất liệu ngôn từ trọng tâm."
+              Luyện phản xạ từ vựng học thuật theo chủ đề.
             </p>
           </div>
         </HorizonEngravingHeader>
@@ -415,19 +416,6 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
                 >
                   Đặt lại vòng
                 </button>
-              </div>
-
-              <div className="hidden md:flex items-center gap-1.5 text-xs text-[#51483D]">
-                <span className="inline-block w-2 h-2 bg-[#C92532] border border-[#181614]" />
-                <span className="font-semibold">Phím tắt máy chữ: bấm</span>
-                <kbd className="px-1.5 py-0.5 text-[10px] border border-[#181614] bg-[#E9DCC2] text-[#181614] font-mono font-bold shadow-[1px_1px_0px_#181614]">
-                  1-4
-                </kbd>
-                <span>để chọn,</span>
-                <kbd className="px-1.5 py-0.5 text-[10px] border border-[#181614] bg-[#E9DCC2] text-[#181614] font-mono font-bold shadow-[1px_1px_0px_#181614]">
-                  Enter
-                </kbd>
-                <span>để qua câu.</span>
               </div>
             </div>
 
@@ -854,7 +842,7 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
                     key={idx}
                     type="button"
                     disabled={isAnswered}
-                    onClick={() => handleSelect(idx)}
+                    onClick={(e) => handleSelect(idx, e.currentTarget)}
                     className={`w-full p-4 rounded-[2px] border-[1.5px] text-left font-semibold text-base sm:text-lg transition-all flex items-center justify-between group cursor-pointer ${optionStyle}`}
                   >
                     <div className="flex items-center gap-3.5">

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import confetti from 'canvas-confetti';
+import { triggerMiniBurst } from '../utils/celebration';
 import {
   Search,
   Bookmark,
@@ -333,16 +333,7 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
         setActiveStructureId(nextCandidate.id);
       }
 
-      try {
-        confetti({
-          particleCount: 28,
-          spread: 55,
-          origin: { y: 0.65 },
-          colors: ['#C92532', '#181614', '#2E5A36'],
-        });
-      } catch {
-        // ignore confetti error
-      }
+      triggerMiniBurst((e?.currentTarget as HTMLElement) || null);
 
       if (targetItem) {
         setToast({
@@ -451,16 +442,7 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
           createdAt: new Date().toLocaleDateString('vi-VN'),
         };
         setUserNotes((prev) => [newNote, ...prev]);
-        try {
-          confetti({
-            particleCount: 32,
-            spread: 60,
-            origin: { y: 0.65 },
-            colors: ['#8C1D18', '#181614', '#2E5A36'],
-          });
-        } catch {
-          // ignore
-        }
+        triggerMiniBurst();
         setToast({
           id: structure.id,
           pdfItemNumber: structure.pdfItemNumber,
@@ -627,7 +609,7 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
           </div>
 
           <p className="font-serif italic font-bold text-[14px] sm:text-[15px] text-[#51483D] pt-1">
-            “Sổ tay quy tắc dựng câu, cấu trúc ngữ pháp và chuẩn mực biên tập.”
+            Sổ tay công thức và cú pháp hành văn học thuật.
           </p>
         </div>
       </HorizonEngravingHeader>
@@ -701,7 +683,7 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Tìm kiếm cấu trúc ngữ pháp"
-              placeholder="Tìm theo công thức (lead sb to, feasible, not only...), nghĩa tiếng Việt..."
+              placeholder="Tìm công thức, cấu trúc hoặc nghĩa Việt..."
               className="w-full pl-9 pr-16 py-2 input-newspaper text-sm"
             />
             {searchQuery && (
@@ -805,17 +787,10 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
                 <div className="p-8 text-center space-y-3 bg-[#F1E7D3]">
                   <p className="text-sm font-serif font-bold text-[#181614]">
                     {filterMode === 'LEARNED' && learnedCount === 0
-                      ? 'Chưa có cấu trúc nào trong mục Đã thuộc'
+                      ? 'Chưa có cấu trúc đã thuộc.'
                       : filterMode === 'SAVED' && savedCount === 0
-                        ? 'Chưa có cấu trúc nào được lưu đánh dấu'
-                        : 'Không tìm thấy cấu trúc khớp với từ khóa'}
-                  </p>
-                  <p className="text-xs text-[#51483D] leading-relaxed">
-                    {filterMode === 'LEARNED' && learnedCount === 0
-                      ? 'Khi học xong một cấu trúc ở mục Cần học, hãy bấm nút "Đã thuộc" để lưu tiến độ vào danh sách này.'
-                      : filterMode === 'SAVED' && savedCount === 0
-                        ? 'Bấm biểu tượng đánh dấu trên bất kỳ công thức nào bạn muốn ôn tập riêng.'
-                        : 'Hãy thử từ khóa ngắn hơn hoặc khôi phục lại bộ lọc mặc định.'}
+                        ? 'Chưa có cấu trúc đã lưu.'
+                        : 'Không tìm thấy cấu trúc phù hợp.'}
                   </p>
                   <button
                     type="button"
