@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, Suspense } from 'react';
 import {
   Target,
   BookOpen,
@@ -28,17 +28,53 @@ import { TaskItem, getDayTaskProgress, createDefaultRoadmapDay } from '../servic
 import { VINTAGE_EDITORIAL_ASSETS } from './VintageNewspaperIllustrations';
 import { triggerMiniBurst } from '../utils/celebration';
 import { AppErrorBoundary } from './AppErrorBoundary';
-import { SpeedQuiz } from './SpeedQuiz';
-import { DistinctionsQuiz } from './DistinctionsQuiz';
-import { CollocationsQuiz } from './CollocationsQuiz';
-import { ContextQuiz } from './ContextQuiz';
-import { FlashcardsMode } from './FlashcardsMode';
-import { MistakeBank } from './MistakeBank';
-import { InteractiveNodeMatching } from './InteractiveNodeMatching';
-import { ExpandedExamplesLibrary } from './ExpandedExamplesLibrary';
-import { VocabDirectory } from './VocabDirectory';
-import { IeltsChallengePage } from './challenge/IeltsChallengePage';
-import { TranslationDeskPage } from '../pages/TranslationDeskPage';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+
+const SpeedQuiz = lazyWithRetry(() => import('./SpeedQuiz').then((m) => ({ default: m.SpeedQuiz })));
+const DistinctionsQuiz = lazyWithRetry(() =>
+  import('./DistinctionsQuiz').then((m) => ({ default: m.DistinctionsQuiz }))
+);
+const CollocationsQuiz = lazyWithRetry(() =>
+  import('./CollocationsQuiz').then((m) => ({ default: m.CollocationsQuiz }))
+);
+const ContextQuiz = lazyWithRetry(() => import('./ContextQuiz').then((m) => ({ default: m.ContextQuiz })));
+const FlashcardsMode = lazyWithRetry(() =>
+  import('./FlashcardsMode').then((m) => ({ default: m.FlashcardsMode }))
+);
+const MistakeBank = lazyWithRetry(() => import('./MistakeBank').then((m) => ({ default: m.MistakeBank })));
+const InteractiveNodeMatching = lazyWithRetry(() =>
+  import('./InteractiveNodeMatching').then((m) => ({ default: m.InteractiveNodeMatching }))
+);
+const ExpandedExamplesLibrary = lazyWithRetry(() =>
+  import('./ExpandedExamplesLibrary').then((m) => ({ default: m.ExpandedExamplesLibrary }))
+);
+const VocabDirectory = lazyWithRetry(() =>
+  import('./VocabDirectory').then((m) => ({ default: m.VocabDirectory }))
+);
+const IeltsChallengePage = lazyWithRetry(() =>
+  import('./challenge/IeltsChallengePage').then((m) => ({ default: m.IeltsChallengePage }))
+);
+const TranslationDeskPage = lazyWithRetry(() =>
+  import('../pages/TranslationDeskPage').then((m) => ({ default: m.TranslationDeskPage }))
+);
+
+function WorkspaceModuleLoader({ label = 'Đang mở chuyên mục...' }: { label?: string }) {
+  return (
+    <div className="w-full min-h-[320px] flex items-center justify-center p-6">
+      <div className="newspaper-card border-2 border-[#181614] rounded-none shadow-[3px_3px_0px_#181614] p-1.5 w-full max-w-sm">
+        <div className="border border-[#493B2D] bg-[#F9F5EC] px-5 py-4 text-center space-y-2">
+          <span className="inline-block px-2 py-0.5 bg-[#181614] text-[#F1E7D3] font-mono text-[10px] font-bold uppercase tracking-widest">
+            TÒA SOẠN ĐANG NẠP DỮ LIỆU
+          </span>
+          <p className="font-serif font-bold text-sm text-[#181614]">{label}</p>
+          <div className="w-full h-1.5 bg-[#DCC9A8] border border-[#493B2D] overflow-hidden">
+            <div className="h-full w-1/2 bg-[#C92532] animate-pulse" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function removeVietnameseTones(str: string): string {
   return str
@@ -976,11 +1012,13 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
         mistakeCount={verifiedMistakesCount}
       >
         <AppErrorBoundary resetKey="directory" onReset={() => handleSelectMode('dashboard')}>
-          <VocabDirectory
-            onBack={() => handleSelectMode('dashboard')}
-            onMasteryChange={handleMasteryOrMistakeChange}
-            initialSearchQuery={directorySearchSeed}
-          />
+          <Suspense fallback={<WorkspaceModuleLoader label="Đang mở Tổng Kho Từ Vựng..." />}>
+            <VocabDirectory
+              onBack={() => handleSelectMode('dashboard')}
+              onMasteryChange={handleMasteryOrMistakeChange}
+              initialSearchQuery={directorySearchSeed}
+            />
+          </Suspense>
         </AppErrorBoundary>
       </AppLayout>
     );
@@ -997,7 +1035,9 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
         mistakeCount={verifiedMistakesCount}
       >
         <AppErrorBoundary resetKey="translation-desk" onReset={() => handleSelectMode('dashboard')}>
-          <TranslationDeskPage onBackToDashboard={() => handleSelectMode('dashboard')} />
+          <Suspense fallback={<WorkspaceModuleLoader label="Đang mở Bàn Biên Dịch..." />}>
+            <TranslationDeskPage onBackToDashboard={() => handleSelectMode('dashboard')} />
+          </Suspense>
         </AppErrorBoundary>
       </AppLayout>
     );
@@ -1146,72 +1186,74 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
            ================================================================= */}
         {!isDashboardView ? (
           <AppErrorBoundary resetKey={activeMode} onReset={() => handleSelectMode('dashboard')}>
-            <div className="space-y-4">
-              {activeMode === 'challenge-60' && (
-                <IeltsChallengePage
-                  onBackToWorkspace={() => handleSelectMode('dashboard')}
-                  onOpenTutor={(data) => onOpenTutor?.(data)}
-                />
-              )}
+            <Suspense fallback={<WorkspaceModuleLoader label="Đang chuẩn bị bài luyện tập..." />}>
+              <div className="space-y-4">
+                {activeMode === 'challenge-60' && (
+                  <IeltsChallengePage
+                    onBackToWorkspace={() => handleSelectMode('dashboard')}
+                    onOpenTutor={(data) => onOpenTutor?.(data)}
+                  />
+                )}
 
-              {activeMode === 'speed' && (
-                <SpeedQuiz
-                  onMasteryChange={handleMasteryOrMistakeChange}
-                  onGoToMistakes={() => handleSelectMode('mistakes')}
-                  onOpenDirectory={() => handleSelectMode('directory')}
-                  onBackToDashboard={() => handleSelectMode('dashboard')}
-                />
-              )}
+                {activeMode === 'speed' && (
+                  <SpeedQuiz
+                    onMasteryChange={handleMasteryOrMistakeChange}
+                    onGoToMistakes={() => handleSelectMode('mistakes')}
+                    onOpenDirectory={() => handleSelectMode('directory')}
+                    onBackToDashboard={() => handleSelectMode('dashboard')}
+                  />
+                )}
 
-              {(activeMode === 'matching' || activeMode === 'node-matching') && (
-                <InteractiveNodeMatching onGoBack={() => handleSelectMode('dashboard')} />
-              )}
+                {(activeMode === 'matching' || activeMode === 'node-matching') && (
+                  <InteractiveNodeMatching onGoBack={() => handleSelectMode('dashboard')} />
+                )}
 
-              {activeMode === 'distinctions' && (
-                <DistinctionsQuiz
-                  onMasteryChange={handleMasteryOrMistakeChange}
-                  onGoToMistakes={() => handleSelectMode('mistakes')}
-                  onBackToDashboard={() => handleSelectMode('dashboard')}
-                />
-              )}
+                {activeMode === 'distinctions' && (
+                  <DistinctionsQuiz
+                    onMasteryChange={handleMasteryOrMistakeChange}
+                    onGoToMistakes={() => handleSelectMode('mistakes')}
+                    onBackToDashboard={() => handleSelectMode('dashboard')}
+                  />
+                )}
 
-              {activeMode === 'collocations' && (
-                <CollocationsQuiz
-                  onMasteryChange={handleMasteryOrMistakeChange}
-                  onBackToDashboard={() => handleSelectMode('dashboard')}
-                />
-              )}
+                {activeMode === 'collocations' && (
+                  <CollocationsQuiz
+                    onMasteryChange={handleMasteryOrMistakeChange}
+                    onBackToDashboard={() => handleSelectMode('dashboard')}
+                  />
+                )}
 
-              {activeMode === 'context' && (
-                <ContextQuiz
-                  onMasteryChange={handleMasteryOrMistakeChange}
-                  onBackToDashboard={() => handleSelectMode('dashboard')}
-                />
-              )}
+                {activeMode === 'context' && (
+                  <ContextQuiz
+                    onMasteryChange={handleMasteryOrMistakeChange}
+                    onBackToDashboard={() => handleSelectMode('dashboard')}
+                  />
+                )}
 
-              {activeMode === 'flashcards' && (
-                <FlashcardsMode
-                  onMasteryChange={handleMasteryOrMistakeChange}
-                  onBackToDashboard={() => handleSelectMode('dashboard')}
-                />
-              )}
+                {activeMode === 'flashcards' && (
+                  <FlashcardsMode
+                    onMasteryChange={handleMasteryOrMistakeChange}
+                    onBackToDashboard={() => handleSelectMode('dashboard')}
+                  />
+                )}
 
-              {(activeMode === 'structures' ||
-                activeMode === 'structure' ||
-                activeMode === 'example-library') && (
-                <ExpandedExamplesLibrary
-                  initialPdfItemNumber={selectedLibraryPdfItem}
-                  onBackToDashboard={() => handleSelectMode('dashboard')}
-                />
-              )}
+                {(activeMode === 'structures' ||
+                  activeMode === 'structure' ||
+                  activeMode === 'example-library') && (
+                  <ExpandedExamplesLibrary
+                    initialPdfItemNumber={selectedLibraryPdfItem}
+                    onBackToDashboard={() => handleSelectMode('dashboard')}
+                  />
+                )}
 
-              {activeMode === 'mistakes' && (
-                <MistakeBank
-                  onMistakeChange={handleMasteryOrMistakeChange}
-                  onBackToDashboard={() => handleSelectMode('dashboard')}
-                />
-              )}
-            </div>
+                {activeMode === 'mistakes' && (
+                  <MistakeBank
+                    onMistakeChange={handleMasteryOrMistakeChange}
+                    onBackToDashboard={() => handleSelectMode('dashboard')}
+                  />
+                )}
+              </div>
+            </Suspense>
           </AppErrorBoundary>
         ) : (
           /* =================================================================

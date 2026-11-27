@@ -14,6 +14,20 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'lucide-react',
+        'motion/react',
+        'recharts',
+        'canvas-confetti',
+        '@supabase/supabase-js',
+        'firebase/app',
+        'firebase/auth',
+      ],
+    },
     build: {
       sourcemap: false,
       reportCompressedSize: false,
@@ -22,12 +36,37 @@ export default defineConfig(() => {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules')) {
+              if (
+                id.includes('/react/') ||
+                id.includes('/react-dom/') ||
+                id.includes('/scheduler/')
+              ) {
+                return 'vendor-react';
+              }
               if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
               if (id.includes('@supabase')) return 'vendor-supabase';
               if (id.includes('firebase') || id.includes('@firebase')) return 'vendor-firebase';
               if (id.includes('motion') || id.includes('framer-motion')) return 'vendor-motion';
               if (id.includes('lucide-react')) return 'vendor-icons';
               return 'vendor';
+            }
+            if (
+              id.includes('vocabDatabase.json') ||
+              id.includes('existingVocab.json') ||
+              id.includes('vocabularyData') ||
+              id.includes('academicLexiconEnrichment')
+            ) {
+              return 'data-vocab-db';
+            }
+            if (
+              id.includes('src/data/curriculum/') ||
+              id.includes('vstepPdfKnowledgeBankData') ||
+              id.includes('challenge60Data')
+            ) {
+              return 'data-curriculum';
+            }
+            if (id.includes('rubyTypingAudioB64')) {
+              return 'data-audio';
             }
           },
         },

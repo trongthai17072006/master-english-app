@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { BoundedBannerTimer } from '../components/BoundedBannerTimer';
+import { FigCaption } from '../components/FigCaption';
 
 /**
  * 19th-Century Woodcut & Copperplate Engravings Registry
@@ -124,11 +125,7 @@ export const HorizonEngravingHeader: React.FC<HorizonEngravingHeaderProps> = ({
               ...imageStyle,
             }}
           />
-          {figLabel && (
-            <span className="hidden sm:inline-block absolute bottom-2.5 right-3 px-2 py-0.5 bg-[#EADFC8]/95 border border-[#1B1816]/80 font-mono text-[9.5px] font-bold uppercase tracking-widest text-[#1B1816]">
-              {figLabel}
-            </span>
-          )}
+          {figLabel && <FigCaption label={figLabel} />}
         </div>
 
         {/* Left Typography & Optional Right Action/Progress Slot (z-index: 2) */}

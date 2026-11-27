@@ -8,6 +8,7 @@ import { VocabItem } from '../data/vocabularyData';
 declare global {
   interface Window {
     THREE?: any;
+    topojson?: any;
   }
 }
 
@@ -19,6 +20,18 @@ const THREE_CDN_URLS = [
 const ORBIT_CONTROLS_CDN_URLS = [
   'https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js',
   'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'
+];
+
+// Real-world coastline data (Natural Earth via world-atlas) + TopoJSON decoder
+const TOPOJSON_CLIENT_CDN_URLS = [
+  'https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js',
+  'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js'
+];
+
+// 110m = coarse, engraved-atlas look and tiny download. Swap to land-50m.json for more detail.
+const WORLD_LAND_URLS = [
+  'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json',
+  'https://unpkg.com/world-atlas@2.0.2/land-110m.json'
 ];
 
 let threeLoadPromise: Promise<any> | null = null;
@@ -131,6 +144,87 @@ function loadThreeR128(): Promise<any> {
 }
 
 // ============================================================================
+// Real World Land Loader (world-atlas TopoJSON -> flat polygon list)
+// ============================================================================
+// polygons -> rings -> [lon, lat]
+type LandPolygons = number[][][][];
+// null = ocean only (while loading), 'fallback' = stylized blobs if the CDN fails
+type LandInput = LandPolygons | 'fallback' | null;
+
+let landLoadPromise: Promise<LandPolygons> | null = null;
+
+async function fetchJsonWithTimeout(url: string, timeoutMs = 12000): Promise<any> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    return await res.json();
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function extractPolygons(geo: any, out: LandPolygons = []): LandPolygons {
+  if (!geo) return out;
+  switch (geo.type) {
+    case 'FeatureCollection':
+      for (const f of geo.features || []) extractPolygons(f, out);
+      break;
+    case 'Feature':
+      extractPolygons(geo.geometry, out);
+      break;
+    case 'GeometryCollection':
+      for (const g of geo.geometries || []) extractPolygons(g, out);
+      break;
+    case 'Polygon':
+      out.push(geo.coordinates);
+      break;
+    case 'MultiPolygon':
+      for (const p of geo.coordinates || []) out.push(p);
+      break;
+    default:
+      break;
+  }
+  return out;
+}
+
+function loadWorldLand(): Promise<LandPolygons> {
+  if (landLoadPromise) return landLoadPromise;
+
+  landLoadPromise = (async () => {
+    if (!window.topojson || typeof window.topojson.feature !== 'function') {
+      await loadFromCandidates(TOPOJSON_CLIENT_CDN_URLS);
+    }
+    if (!window.topojson || typeof window.topojson.feature !== 'function') {
+      throw new Error('topojson-client failed to attach to window.topojson');
+    }
+
+    let topo: any = null;
+    let lastError: unknown = null;
+    for (const url of WORLD_LAND_URLS) {
+      try {
+        topo = await fetchJsonWithTimeout(url);
+        break;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    if (!topo) throw lastError || new Error('Could not load world land data');
+
+    const geo = window.topojson.feature(topo, topo.objects.land);
+    const polys = extractPolygons(geo);
+    if (polys.length === 0) throw new Error('World land data was empty');
+    return polys;
+  })().catch((err) => {
+    landLoadPromise = null;
+    throw err;
+  });
+
+  return landLoadPromise;
+}
+
+// ============================================================================
 // Constants & Palette (MASTER English Vintage Newspaper Aesthetic)
 // ============================================================================
 const PALETTE = {
@@ -145,6 +239,9 @@ const PALETTE = {
 
 const GLOBE_RADIUS = 1.68;
 const MAX_PINS = 15;
+
+// Globe auto-spin: ~7 degrees per second (one full turn in ~51 s)
+const AUTO_ROTATE_RAD_PER_SEC = (7 * Math.PI) / 180;
 
 interface OrbitRingSpec {
   id: string;
@@ -218,135 +315,108 @@ export interface VocabGlobe3DProps {
 
 // ============================================================================
 // Procedural Vintage Cartographic Texture Generator (Zero External Files)
+// Painted in a 1024x512 logical space, rendered at 2x for crisp coastlines.
+// Call repaint(land) once real coastline data arrives.
 // ============================================================================
+const TEXTURE_LOGICAL_W = 1024;
+const TEXTURE_LOGICAL_H = 512;
+const TEXTURE_SCALE = 2;
+
 function createVintageGlobeTexture(THREE: any, maxAnisotropy: number) {
-  const width = 1024;
-  const height = 512;
+  const width = TEXTURE_LOGICAL_W;
+  const height = TEXTURE_LOGICAL_H;
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = width * TEXTURE_SCALE;
+  canvas.height = height * TEXTURE_SCALE;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  // Base warm newsprint parchment gradient (subtle polar warmth)
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-  bgGrad.addColorStop(0, '#E9DFC9');
-  bgGrad.addColorStop(0.18, '#F4EFE6');
-  bgGrad.addColorStop(0.5, '#F6F1E8');
-  bgGrad.addColorStop(0.82, '#F4EFE6');
-  bgGrad.addColorStop(1, '#E7DCC4');
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  // Subtle deterministic paper grain & vintage parchment mottling
-  let seed = 4219;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
+  // Equirectangular projection: lon -180..180 -> x, lat 90..-90 -> y
+  const traceLand = (polys: LandPolygons) => {
+    ctx.beginPath();
+    for (const poly of polys) {
+      for (const ring of poly) {
+        for (let i = 0; i < ring.length; i++) {
+          const x = ((ring[i][0] + 180) / 360) * width;
+          const y = ((90 - ring[i][1]) / 180) * height;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      }
+    }
   };
 
-  for (let i = 0; i < 65; i++) {
-    const x = rand() * width;
-    const y = rand() * height;
-    const r = 24 + rand() * 88;
-    const radGrad = ctx.createRadialGradient(x, y, 0, x, y, r);
-    radGrad.addColorStop(0, 'rgba(166, 124, 55, 0.055)');
-    radGrad.addColorStop(1, 'rgba(166, 124, 55, 0)');
-    ctx.fillStyle = radGrad;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  const drawRealLand = (polys: LandPolygons) => {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
-  // Stylized vintage cartographic landmass wash (abstract academic atlas zones)
-  const blobs = [
-    { cx: 0.22, cy: 0.34, rx: 0.11, ry: 0.12 },
-    { cx: 0.29, cy: 0.62, rx: 0.06, ry: 0.14 },
-    { cx: 0.52, cy: 0.30, rx: 0.09, ry: 0.09 },
-    { cx: 0.55, cy: 0.56, rx: 0.075, ry: 0.14 },
-    { cx: 0.72, cy: 0.35, rx: 0.14, ry: 0.13 },
-    { cx: 0.81, cy: 0.68, rx: 0.065, ry: 0.07 }
-  ];
-  ctx.save();
-  for (const b of blobs) {
-    ctx.fillStyle = 'rgba(218, 203, 174, 0.58)';
-    ctx.strokeStyle = 'rgba(28, 25, 23, 0.18)';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    const steps = 36;
-    for (let s = 0; s <= steps; s++) {
-      const a = (s / steps) * Math.PI * 2;
-      const wobble = 1 + 0.14 * Math.sin(a * 3 + b.cx * 10) + 0.09 * Math.cos(a * 5 + b.cy * 12);
-      const px = (b.cx + Math.cos(a) * b.rx * wobble) * width;
-      const py = (b.cy + Math.sin(a) * b.ry * wobble) * height;
-      if (s === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    // Antique "water-lining": faint brass ripples hugging every coast
+    traceLand(polys);
+    ctx.strokeStyle = 'rgba(166, 124, 55, 0.07)';
+    for (const w of [8, 5.5, 3]) {
+      ctx.lineWidth = w;
+      ctx.stroke();
     }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.restore();
 
-  // Fine antique newsprint stipple
-  ctx.fillStyle = 'rgba(28, 25, 23, 0.04)';
-  for (let i = 0; i < 4200; i++) {
-    ctx.fillRect(rand() * width, rand() * height, 1.2, 1.2);
-  }
+    // Warm parchment-deep land wash
+    ctx.fillStyle = 'rgba(218, 203, 174, 0.92)';
+    ctx.fill('evenodd');
 
-  // Fine cartographic graticule lines etched into parchment
-  ctx.strokeStyle = 'rgba(28, 25, 23, 0.11)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i <= 24; i++) {
-    const x = (i / 24) * width;
+    // Fine engraved hatching clipped to the landmasses
+    ctx.save();
+    ctx.clip('evenodd');
+    ctx.strokeStyle = 'rgba(28, 25, 23, 0.07)';
+    ctx.lineWidth = 0.6;
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
+    for (let x = 0; x <= width + height; x += 3.4) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x - height, height);
+    }
     ctx.stroke();
-  }
-  for (let j = 1; j < 12; j++) {
-    const y = (j / 12) * height;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
+    ctx.restore();
+
+    // Ink coastline
+    traceLand(polys);
+    ctx.strokeStyle = 'rgba(28, 25, 23, 0.55)';
+    ctx.lineWidth = 0.9;
     ctx.stroke();
-  }
+    ctx.restore();
+  };
 
-  // Brass Equator & Tropics ruled lines with degree tick marks
-  const equatorY = height * 0.5;
-  ctx.strokeStyle = 'rgba(166, 124, 55, 0.65)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(0, equatorY);
-  ctx.lineTo(width, equatorY);
-  ctx.stroke();
+  // Used only if the coastline CDN is unreachable
+  const drawFallbackBlobs = () => {
+    const blobs = [
+      { cx: 0.22, cy: 0.34, rx: 0.11, ry: 0.12 },
+      { cx: 0.29, cy: 0.62, rx: 0.06, ry: 0.14 },
+      { cx: 0.52, cy: 0.30, rx: 0.09, ry: 0.09 },
+      { cx: 0.55, cy: 0.56, rx: 0.075, ry: 0.14 },
+      { cx: 0.72, cy: 0.35, rx: 0.14, ry: 0.13 },
+      { cx: 0.81, cy: 0.68, rx: 0.065, ry: 0.07 }
+    ];
+    ctx.save();
+    for (const b of blobs) {
+      ctx.fillStyle = 'rgba(218, 203, 174, 0.58)';
+      ctx.strokeStyle = 'rgba(28, 25, 23, 0.18)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      const steps = 36;
+      for (let s = 0; s <= steps; s++) {
+        const a = (s / steps) * Math.PI * 2;
+        const wobble = 1 + 0.14 * Math.sin(a * 3 + b.cx * 10) + 0.09 * Math.cos(a * 5 + b.cy * 12);
+        const px = (b.cx + Math.cos(a) * b.rx * wobble) * width;
+        const py = (b.cy + Math.sin(a) * b.ry * wobble) * height;
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
 
-  ctx.strokeStyle = 'rgba(28, 25, 23, 0.35)';
-  ctx.lineWidth = 1;
-  for (let t = 0; t < 72; t++) {
-    const tx = (t / 72) * width;
-    const tickH = t % 6 === 0 ? 7 : 3.5;
-    ctx.beginPath();
-    ctx.moveTo(tx, equatorY - tickH);
-    ctx.lineTo(tx, equatorY + tickH);
-    ctx.stroke();
-  }
-
-  // Dashed Tropics of Cancer & Capricorn
-  ctx.save();
-  ctx.setLineDash([6, 6]);
-  ctx.strokeStyle = 'rgba(179, 38, 36, 0.28)';
-  ctx.lineWidth = 1.2;
-  const tropicOffset = (23.5 / 180) * height;
-  for (const ty of [equatorY - tropicOffset, equatorY + tropicOffset]) {
-    ctx.beginPath();
-    ctx.moveTo(0, ty);
-    ctx.lineTo(width, ty);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // Subtle compass rose engravings along oceans
   const drawCompass = (cx: number, cy: number, size: number) => {
     ctx.save();
     ctx.translate(cx, cy);
@@ -368,19 +438,132 @@ function createVintageGlobeTexture(THREE: any, maxAnisotropy: number) {
     }
     ctx.restore();
   };
-  drawCompass(width * 0.40, height * 0.56, 20);
-  drawCompass(width * 0.88, height * 0.46, 18);
-  drawCompass(width * 0.12, height * 0.50, 16);
+
+  const paint = (land: LandInput) => {
+    ctx.setTransform(TEXTURE_SCALE, 0, 0, TEXTURE_SCALE, 0, 0);
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+
+    // Base warm newsprint parchment gradient (subtle polar warmth)
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    bgGrad.addColorStop(0, '#E9DFC9');
+    bgGrad.addColorStop(0.18, '#F4EFE6');
+    bgGrad.addColorStop(0.5, '#F6F1E8');
+    bgGrad.addColorStop(0.82, '#F4EFE6');
+    bgGrad.addColorStop(1, '#E7DCC4');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle deterministic paper grain & vintage parchment mottling
+    let seed = 4219;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    for (let i = 0; i < 65; i++) {
+      const x = rand() * width;
+      const y = rand() * height;
+      const r = 24 + rand() * 88;
+      const radGrad = ctx.createRadialGradient(x, y, 0, x, y, r);
+      radGrad.addColorStop(0, 'rgba(166, 124, 55, 0.055)');
+      radGrad.addColorStop(1, 'rgba(166, 124, 55, 0)');
+      ctx.fillStyle = radGrad;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Landmasses: real coastlines, or stylized fallback if the CDN failed
+    if (land === 'fallback') {
+      drawFallbackBlobs();
+    } else if (land && land.length > 0) {
+      drawRealLand(land);
+    }
+
+    // Fine antique newsprint stipple
+    ctx.fillStyle = 'rgba(28, 25, 23, 0.04)';
+    for (let i = 0; i < 4200; i++) {
+      ctx.fillRect(rand() * width, rand() * height, 1.2, 1.2);
+    }
+
+    // Fine cartographic graticule lines etched into parchment (every 15 degrees)
+    ctx.strokeStyle = 'rgba(28, 25, 23, 0.11)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 24; i++) {
+      const x = (i / 24) * width;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+    for (let j = 1; j < 12; j++) {
+      const y = (j / 12) * height;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+
+    // Brass Equator & Tropics ruled lines with degree tick marks
+    const equatorY = height * 0.5;
+    ctx.strokeStyle = 'rgba(166, 124, 55, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, equatorY);
+    ctx.lineTo(width, equatorY);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(28, 25, 23, 0.35)';
+    ctx.lineWidth = 1;
+    for (let t = 0; t < 72; t++) {
+      const tx = (t / 72) * width;
+      const tickH = t % 6 === 0 ? 7 : 3.5;
+      ctx.beginPath();
+      ctx.moveTo(tx, equatorY - tickH);
+      ctx.lineTo(tx, equatorY + tickH);
+      ctx.stroke();
+    }
+
+    // Dashed Tropics of Cancer & Capricorn
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = 'rgba(179, 38, 36, 0.28)';
+    ctx.lineWidth = 1.2;
+    const tropicOffset = (23.5 / 180) * height;
+    for (const ty of [equatorY - tropicOffset, equatorY + tropicOffset]) {
+      ctx.beginPath();
+      ctx.moveTo(0, ty);
+      ctx.lineTo(width, ty);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Subtle compass rose engravings (all three sit in open ocean on the real map)
+    drawCompass(width * 0.40, height * 0.56, 20); // South Atlantic
+    drawCompass(width * 0.88, height * 0.46, 18); // West Pacific
+    drawCompass(width * 0.12, height * 0.50, 16); // Central Pacific
+  };
+
+  paint(null);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.encoding = THREE.sRGBEncoding;
   texture.anisotropy = Math.min(maxAnisotropy || 4, 8);
   texture.needsUpdate = true;
-  return texture;
+
+  return {
+    texture,
+    repaint: (land: LandInput) => {
+      paint(land);
+      texture.needsUpdate = true;
+    }
+  };
 }
 
 // ============================================================================
 // Wireframe Latitude/Longitude Helper
+// (15 degree steps in both directions so it lines up with the texture graticule)
 // ============================================================================
 function createLatLonWireframe(THREE: any, radius: number) {
   const positions: number[] = [];
@@ -406,8 +589,8 @@ function createLatLonWireframe(THREE: any, radius: number) {
     }
   }
 
-  // Meridians every 20 degrees
-  for (let lonDeg = 0; lonDeg < 360; lonDeg += 20) {
+  // Meridians every 15 degrees
+  for (let lonDeg = 0; lonDeg < 360; lonDeg += 15) {
     const theta = (lonDeg * Math.PI) / 180;
     const cosT = Math.cos(theta);
     const sinT = Math.sin(theta);
@@ -792,21 +975,33 @@ export const VocabGlobe3D: React.FC<VocabGlobe3DProps> = ({
       controls.target.set(0, 0, 0);
       controls.update();
 
-      // Warm Editorial Studio Lighting Rig
+      // Always-on spin. OrbitControls r128 pauses it while the user drags and resumes right after.
+      // The per-update angle is frame-based in r128, so the speed is rescaled every tick from real elapsed time.
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 0;
+
+      // Warm Editorial Studio Lighting Rig.
+      // The directional lights live in a rig that follows the camera orientation, so the globe keeps the
+      // same soft studio lighting while it spins (instead of one side going dark as the view orbits).
       const hemiLight = new THREE.HemisphereLight(0xfffaf0, 0xcab897, 0.88);
       scene.add(hemiLight);
 
+      const lightRig = new THREE.Group();
+      scene.add(lightRig);
+
       const keyLight = new THREE.DirectionalLight(0xfff6e5, 0.78);
       keyLight.position.set(5.5, 6.5, 6.0);
-      scene.add(keyLight);
+      lightRig.add(keyLight);
 
       const fillLight = new THREE.DirectionalLight(0xe9dcc2, 0.36);
       fillLight.position.set(-5.0, -2.5, 4.0);
-      scene.add(fillLight);
+      lightRig.add(fillLight);
 
       const rimLight = new THREE.DirectionalLight(0xc8a35f, 0.34);
       rimLight.position.set(-3.0, 4.5, -6.0);
-      scene.add(rimLight);
+      lightRig.add(rimLight);
+
+      lightRig.quaternion.copy(camera.quaternion);
 
       // Composite Globe Assembly Group
       const globeAssembly = new THREE.Group();
@@ -814,7 +1009,8 @@ export const VocabGlobe3D: React.FC<VocabGlobe3DProps> = ({
 
       // 1. Primary Parchment Sphere with Procedural Cartographic Texture
       const maxAniso = renderer.capabilities?.getMaxAnisotropy?.() || 4;
-      const globeTexture = createVintageGlobeTexture(THREE, maxAniso);
+      const globeTextureBundle = createVintageGlobeTexture(THREE, maxAniso);
+      const globeTexture = globeTextureBundle ? globeTextureBundle.texture : null;
       const sphereGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 64, 48);
       const sphereMat = new THREE.MeshStandardMaterial({
         color: globeTexture ? 0xffffff : new THREE.Color(PALETTE.parchment),
@@ -825,6 +1021,17 @@ export const VocabGlobe3D: React.FC<VocabGlobe3DProps> = ({
       const globeMesh = new THREE.Mesh(sphereGeo, sphereMat);
       globeMesh.userData = { hitKind: 'surface' };
       globeAssembly.add(globeMesh);
+
+      // Real coastlines arrive asynchronously; the globe is already usable (ocean + graticule) meanwhile.
+      if (globeTextureBundle) {
+        loadWorldLand()
+          .then((polys) => {
+            if (!disposed) globeTextureBundle.repaint(polys);
+          })
+          .catch(() => {
+            if (!disposed) globeTextureBundle.repaint('fallback');
+          });
+      }
 
       // 2. Subtle Latitude / Longitude Wireframe Lines
       const graticule = createLatLonWireframe(THREE, GLOBE_RADIUS * 1.003);
@@ -1541,13 +1748,28 @@ export const VocabGlobe3D: React.FC<VocabGlobe3DProps> = ({
         frameId = 0;
       };
 
+      let lastTickMs = performance.now();
+
       const tick = () => {
         if (disposed || document.hidden) {
           frameId = 0;
           return;
         }
+
+        const nowMs = performance.now();
+        // Clamp so a long pause (hidden tab, slow software GL frame) never causes a sudden jump
+        const dtSec = Math.min(0.25, Math.max(0, (nowMs - lastTickMs) / 1000));
+        lastTickMs = nowMs;
+
+        // r128 applies (2π / 3600 * autoRotateSpeed) radians per update() call, so convert
+        // the desired angular velocity into that per-call value using the real frame time.
+        controls.autoRotateSpeed = (AUTO_ROTATE_RAD_PER_SEC * dtSec * 3600) / (Math.PI * 2);
         controls.update();
-        updateLabelsAndPins(performance.now());
+
+        // Keep the studio lights fixed relative to the viewer while the globe turns
+        lightRig.quaternion.copy(camera.quaternion);
+
+        updateLabelsAndPins(nowMs);
         renderer.render(scene, camera);
         if (isSoftwareGl) {
           afterDraw(tick);
@@ -1562,6 +1784,7 @@ export const VocabGlobe3D: React.FC<VocabGlobe3DProps> = ({
         if (document.hidden) {
           cancelScheduledFrame();
         } else if (!frameId) {
+          lastTickMs = performance.now();
           tick();
         }
       };
@@ -1576,6 +1799,7 @@ export const VocabGlobe3D: React.FC<VocabGlobe3DProps> = ({
       if (!disposed) {
         setIsLoadingEngine(false);
         if (!document.hidden) {
+          lastTickMs = performance.now();
           tick();
         }
       }

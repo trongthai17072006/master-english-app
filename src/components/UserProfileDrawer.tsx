@@ -473,6 +473,8 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                       <img
                         src={avatarSrc}
                         alt={displayName}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover scale-[1.1] mix-blend-multiply block"
                       />
                       <div className="absolute inset-0 bg-[#1C1917]/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-[#FAF4E6] gap-1">

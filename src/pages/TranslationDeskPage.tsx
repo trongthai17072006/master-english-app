@@ -325,10 +325,18 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
 
   // View A filters, pagination & bookmarks
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState<string>('');
   const [selectedGroup, setSelectedGroup] = useState<string>('ALL');
   const [selectedLevel, setSelectedLevel] = useState<string>('ALL');
   const [progressFilter, setProgressFilter] = useState<ProgressFilter>('all');
   const [currentPage, setCurrentPage] = useState<number>(1);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
   const [bookmarkedIds, setBookmarkedIds] = useState<number[]>(() => {
     try {
       const raw = localStorage.getItem('master_english_translation_bookmarks_v1');
@@ -393,12 +401,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     try {
       if (forceRefresh || !inFlightDatasetPromise) {
         inFlightDatasetPromise = (async () => {
-          let resp = await fetch('/data_all_50.json', { cache: 'default' });
-          if (!resp.ok) {
-            resp = await fetch('/assets/aistudio/data_all_50_a99b685b.json', {
-              cache: 'default'
-            });
-          }
+          const resp = await fetch('/data_all_50.json', { cache: 'default' });
           if (!resp.ok) {
             throw new Error(`HTTP ${resp.status}`);
           }
@@ -478,9 +481,9 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     return { total: stories.length, completed, inProgress };
   }, [stories, draftStore]);
 
-  // Filtered stories for View A
+  // Filtered stories for View A (180ms debounced search + memoized)
   const filteredStories = useMemo(() => {
-    const q = searchQuery.trim();
+    const q = debouncedSearchQuery.trim();
     const qNorm = normalizeVietnamese(q);
 
     return stories.filter((story) => {
@@ -500,14 +503,14 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
 
       return true;
     });
-  }, [stories, searchQuery, selectedGroup, selectedLevel, progressFilter, draftStore]);
+  }, [stories, debouncedSearchQuery, selectedGroup, selectedLevel, progressFilter, draftStore]);
 
   const ITEMS_PER_PAGE = 12;
   const totalPages = Math.max(1, Math.ceil(filteredStories.length / ITEMS_PER_PAGE));
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedGroup, selectedLevel, progressFilter]);
+  }, [debouncedSearchQuery, selectedGroup, selectedLevel, progressFilter]);
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -1395,18 +1398,18 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
   return (
     <div className="w-full space-y-4">
       {/* =================================================================
-          1. TOP EDITORIAL MASTHEAD & SEARCH BAR (MATCHING TRANG NHẤT HEADER)
+          1. TOP EDITORIAL MASTHEAD & SEARCH BAR (SYNCED WITH KỲ 60 TOKENS)
          ================================================================= */}
-      <header className="relative w-full newspaper-card border-2 border-[#181614] rounded-none px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[3px_3px_0px_#181614]">
+      <header className="relative w-full rounded-[2px] border-2 border-[var(--ink)] editorial-press-surface px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[var(--shadow-hard)]">
         {/* Top Dark Masthead Rule */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#493B2D]/50 pb-1.5 mb-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] pb-1.5 mb-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2 py-0.5 bg-[#181614] text-[#F1E7D3] font-mono font-bold tracking-widest text-[10px] uppercase">
+            <span className="px-2 py-0.5 rounded-[2px] bg-[var(--ink)] text-[var(--paper-editorial)] font-mono font-bold tracking-widest text-[10px] uppercase">
               BÀN BIÊN DỊCH — KHO 50 PHÓNG SỰ ĐỜI SỐNG
             </span>
           </div>
           <div className="flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider">
-            <span className="text-[#C92532] font-extrabold">
+            <span className="text-[var(--editorial-red-press)] font-extrabold">
               PHÒNG PHÓNG VIÊN • B1–B2
             </span>
           </div>
@@ -1416,8 +1419,8 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-2.5">
           {/* Vintage Broadsheet Search Bar with Crimson TRA CỨU Button */}
           <div className="lg:col-span-9">
-            <div className="flex items-center rounded-none border-2 border-[#181614] bg-[#F1E7D3] overflow-hidden shadow-[2px_2px_0px_#181614] h-full">
-              <Search className="w-4 h-4 text-[#2C2520] ml-3.5 shrink-0" />
+            <div className="flex items-center rounded-[2px] border-[1.5px] border-[var(--ink)] bg-[var(--paper-editorial)] overflow-hidden shadow-[var(--shadow-hard-sm)] h-full">
+              <Search className="w-4 h-4 text-[var(--ink)] ml-3.5 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
@@ -1428,13 +1431,13 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                   }
                 }}
                 placeholder="Tra cứu tên bài, chủ đề hoặc số đề (#1–#50)..."
-                className="w-full px-3 py-2 bg-transparent text-xs sm:text-sm font-dm font-medium text-[#181614] placeholder-[#51483D] focus:outline-none"
+                className="w-full px-3 py-2 bg-transparent text-xs sm:text-sm font-dm font-medium text-[var(--ink)] placeholder-[#51483D] focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="p-1.5 text-[#2C2520] hover:text-[#C92532] cursor-pointer"
+                  className="p-1.5 text-[var(--ink)] hover:text-[var(--editorial-red-press)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--editorial-red-press)]"
                   aria-label="Xóa từ khóa tìm kiếm"
                 >
                   <X className="w-4 h-4" />
@@ -1443,7 +1446,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
               <button
                 type="button"
                 onClick={() => setCurrentPage(1)}
-                className="px-4 py-2 bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] font-oswald font-bold text-xs sm:text-sm uppercase tracking-wider border-l-2 border-[#181614] cursor-pointer shrink-0 whitespace-nowrap"
+                className="px-4 py-2 bg-[var(--editorial-red-press)] hover:bg-[#A61B24] text-[var(--paper-editorial)] font-oswald font-bold text-xs sm:text-sm uppercase tracking-wider border-l-[1.5px] border-[var(--ink)] cursor-pointer shrink-0 whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--paper-editorial)]"
               >
                 Tra cứu
               </button>
@@ -1451,7 +1454,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
           </div>
 
           {/* Sharp Level Segmented Control (Tất cả / B1 / B2) */}
-          <div className="lg:col-span-3 flex items-stretch rounded-none border-2 border-[#181614] bg-[#E9DCC2] shadow-[2px_2px_0px_#181614] divide-x-2 divide-[#181614]">
+          <div className="lg:col-span-3 flex items-stretch rounded-[2px] border-[1.5px] border-[var(--ink)] bg-[var(--paper-editorial-aged)] shadow-[var(--shadow-hard-sm)] divide-x-[1.5px] divide-[var(--ink)] overflow-hidden">
             {(['ALL', 'B1', 'B2'] as const).map((lvl) => {
               const active = selectedLevel === lvl;
               return (
@@ -1459,10 +1462,10 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                   key={lvl}
                   type="button"
                   onClick={() => setSelectedLevel(lvl)}
-                  className={`flex-1 px-3 py-2 rounded-none font-oswald font-bold text-xs sm:text-sm uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 px-3 py-2 font-oswald font-bold text-xs sm:text-sm uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--editorial-red-press)] ${
                     active
-                      ? 'bg-[#C92532] text-[#F1E7D3]'
-                      : 'bg-[#F1E7D3] text-[#181614] hover:bg-[#DCC9A8]'
+                      ? 'bg-[var(--editorial-red-press)] text-[var(--paper-editorial)]'
+                      : 'bg-[var(--paper-editorial)] text-[var(--ink)] hover:bg-[var(--paper-editorial-aged)]'
                   }`}
                 >
                   {lvl === 'ALL' ? 'Tất cả' : lvl}
@@ -1474,198 +1477,222 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
       </header>
 
       {/* =================================================================
-          2. FRONT-PAGE HERO & EDITORIAL PRESS LEDGER (12-COL SPLIT)
+          2. FRONT-PAGE HERO & EDITORIAL PRESS LEDGER (100% SYNCED WITH KỲ 60)
          ================================================================= */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Left (8 cols) — Main Broadsheet Hero Banner with Exclusive Sydney Opera House Engraving */}
+        {/* Left (8 cols) — Main Broadsheet Hero Banner */}
         <section
           aria-label="Bàn Biên Dịch Hero Banner"
-          className="lg:col-span-8 newspaper-card border-2 border-[#181614] rounded-none shadow-[4px_4px_0px_#181614] relative overflow-hidden p-1.5 flex flex-col justify-between"
+          className="lg:col-span-8 relative overflow-hidden border border-[#1c1917] bg-[#f4e8ce] shadow-[4px_4px_0_#1c1917] flex flex-col justify-center"
         >
-          <div className="relative overflow-hidden border border-[#493B2D] bg-[#F9F5EC] h-full p-5 sm:p-7 flex items-center min-h-[228px]">
-            {/* Exclusive Sydney Opera House Vintage Engraving anchored right, outer printed red border cropped */}
-            <img
-              src="/art/sydney.png"
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-y-0 right-0 w-[62%] h-full object-cover object-center scale-[1.16] mix-blend-multiply opacity-90 pointer-events-none select-none"
-            />
+          {/* Full-Bleed Vintage Editorial Sydney Opera House Banner */}
+          <img
+            src="/images/sydney-editorial-banner.png"
+            alt="Nhà hát Con Sò, Sydney"
+            loading="eager"
+            fetchPriority="high"
+            decoding="sync"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right select-none"
+          />
 
-            {/* Smooth Left-to-Right Cream Parchment Mask behind Left Copy */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 pointer-events-none z-[1]"
-              style={{
-                background:
-                  'linear-gradient(to right, #F9F5EC 0%, #F9F5EC 45%, rgba(249,245,236,0.88) 58%, rgba(249,245,236,0.05) 100%)'
-              }}
-            />
+          {/* Subtle Left Scrim for Crisp Readability Over Paper Grain */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-[52%] bg-gradient-to-r from-[#f6ebd3]/65 via-[#f6ebd3]/25 to-transparent"
+          />
 
-            {/* Editorial Typography & Primary Crimson CTA */}
-            <div className="relative z-10 max-w-xl space-y-3.5 text-left">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <div
-                  className="inline-flex items-center gap-2 px-3.5 py-1 bg-[#DCC9A8] text-[#181614] border-[1.5px] border-[#493B2D] font-serif font-bold text-xs uppercase tracking-[0.14em]"
-                  style={{ backgroundImage: 'var(--grain)' }}
-                >
-                  <span className="text-[#493B2D]">★</span>
-                  <span className="text-[#181614]">BÀN BIÊN DỊCH</span>
-                  <span className="text-[#493B2D]">★</span>
-                </div>
-                <span
-                  className="text-[#51483D] text-xs tracking-widest select-none"
-                  aria-hidden="true"
-                >
-                  ★ ★ ★
-                </span>
-              </div>
-
-              <div className="space-y-1">
-                <h1 className="font-serif font-black text-3xl sm:text-4xl xl:text-[42px] text-[#181614] leading-[1.06] tracking-tight">
-                  50 Bài Phóng Sự
-                  <br />
-                  <span className="text-[#C92532]">Đời Sống.</span>{' '}
-                  <span className="text-[#181614]">Thực Chiến.</span>
-                </h1>
-              </div>
-
-              <p className="font-serif font-bold text-sm sm:text-base text-[#181614]">
-                — Tập viết Việt – Anh trên giấy bản thảo tòa soạn. —
-              </p>
-
-              {featuredContinueStory && (
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenStory(featuredContinueStory.story)}
-                    className="px-6 py-2.5 rounded-none bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border-2 border-[#181614] shadow-[3px_3px_0px_#181614] font-oswald font-bold text-sm sm:text-base uppercase tracking-wider inline-flex items-center gap-2.5 cursor-pointer transition-all active:translate-y-0.5 whitespace-nowrap"
-                    style={{ backgroundImage: 'var(--grain)' }}
-                  >
-                    <span>
-                      {featuredContinueStory.isDraft
-                        ? `VIẾT TIẾP BÀI #${String(featuredContinueStory.story.id).padStart(2, '0')}`
-                        : `MỞ BẢN THẢO #${String(featuredContinueStory.story.id).padStart(2, '0')}`}
-                    </span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* Right (4 cols) — Editorial Press Ledger (Clean Solid #F9F5EC Surface) */}
-        <section
-          aria-label="Sổ Theo Dõi Bản Thảo"
-          className="lg:col-span-4 newspaper-card border-2 border-[#181614] rounded-none shadow-[4px_4px_0px_#181614] p-1.5 flex flex-col justify-between"
-        >
-          <div className="relative border border-[#493B2D] bg-[#F9F5EC] h-full p-4 sm:p-5 flex flex-col justify-between">
-            {/* Header Rule */}
-            <div className="flex items-center justify-between border-b border-[#493B2D]/50 pb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-[#C92532] text-sm leading-none">★</span>
-                <h2 className="font-serif font-black text-sm sm:text-base uppercase tracking-wider text-[#181614]">
-                  SỔ BẢN THẢO
-                </h2>
-              </div>
-              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#51483D]">
-                PRESS LEDGER
+          {/* Left Typography & Primary CTA */}
+          <div className="relative z-10 max-w-[52%] p-6 lg:p-8 flex flex-col justify-center space-y-2.5 text-left">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-[#eadfc8] text-[var(--ink)] border border-[var(--ink)] font-mono font-bold text-[10.5px] uppercase tracking-[0.14em]">
+                <span>★</span>
+                <span>BÀN BIÊN DỊCH</span>
+                <span>★</span>
               </span>
             </div>
 
-            {/* 3-Column Sharp Editorial Stat Ledger (Clickable Status Filters) */}
-            <div className="grid grid-cols-3 divide-x divide-[#493B2D]/40 my-3">
-              <button
-                type="button"
-                onClick={() => setProgressFilter('all')}
-                className={`px-2 py-2 text-center transition-colors cursor-pointer ${
-                  progressFilter === 'all'
-                    ? 'bg-[#E9DCC2] border-b-2 border-[#C92532]'
-                    : 'hover:bg-[#E9DCC2]/70 border-b-2 border-transparent'
-                }`}
-                title="Xem tất cả đề bài"
-              >
-                <span className="block font-serif font-black text-2xl sm:text-3xl text-[#181614] leading-none tabular-nums">
-                  {archiveStats.total}
-                </span>
-                <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#51483D] mt-1.5 whitespace-nowrap">
-                  Tổng Đề
-                </span>
-              </button>
+            <h1 className="font-headline uppercase text-[var(--ink)] leading-[1.12]! tracking-[-0.01em] text-[clamp(28px,2.6vw,44px)] pt-1">
+              <span className="block">50 BÀI PHÓNG SỰ</span>
+              <span className="block text-[var(--editorial-red-press)] mt-1">
+                ĐỜI SỐNG. THỰC CHIẾN.
+              </span>
+            </h1>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setProgressFilter((prev) => (prev === 'draft' ? 'all' : 'draft'))
-                }
-                className={`px-2 py-2 text-center transition-colors cursor-pointer ${
-                  progressFilter === 'draft'
-                    ? 'bg-[#E9DCC2] border-b-2 border-[#C92532]'
-                    : 'hover:bg-[#E9DCC2]/70 border-b-2 border-transparent'
-                }`}
-                title="Lọc bài đang viết nháp"
-              >
-                <span className="block font-serif font-black text-2xl sm:text-3xl text-[#C92532] leading-none tabular-nums">
-                  {archiveStats.inProgress}
-                </span>
-                <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#51483D] mt-1.5 whitespace-nowrap">
-                  Đang Nháp
-                </span>
-              </button>
+            <p className="font-serif italic font-bold text-[13.5px] sm:text-[15px] text-[#51483D] pt-0.5 leading-snug max-w-[34ch]">
+              — Tập viết Việt – Anh trên giấy bản thảo tòa soạn. —
+            </p>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setProgressFilter((prev) => (prev === 'completed' ? 'all' : 'completed'))
-                }
-                className={`px-2 py-2 text-center transition-colors cursor-pointer ${
-                  progressFilter === 'completed'
-                    ? 'bg-[#E9DCC2] border-b-2 border-[#181614]'
-                    : 'hover:bg-[#E9DCC2]/70 border-b-2 border-transparent'
-                }`}
-                title="Lọc bài đã hoàn thành"
-              >
-                <span className="block font-serif font-black text-2xl sm:text-3xl text-[#1E4D2B] leading-none tabular-nums">
-                  {archiveStats.completed}
-                </span>
-                <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#51483D] mt-1.5 whitespace-nowrap">
-                  Hoàn Thành
-                </span>
-              </button>
+            {featuredContinueStory && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenStory(featuredContinueStory.story)}
+                  className="px-5 py-2.5 rounded-[2px] bg-[var(--editorial-red-press)] hover:bg-[#A61B24] text-[var(--paper-editorial)] border-[1.5px] border-[var(--ink)] shadow-[var(--shadow-hard-sm)] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#1B1816] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] font-oswald font-bold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-all whitespace-nowrap"
+                >
+                  <span>
+                    {featuredContinueStory.isDraft
+                      ? `VIẾT TIẾP BÀI #${String(featuredContinueStory.story.id).padStart(2, '0')}`
+                      : `MỞ BẢN THẢO #${String(featuredContinueStory.story.id).padStart(2, '0')}`}
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Bottom-Right Engraving Plate Caption */}
+          <figcaption className="absolute bottom-2 right-2 z-10 border border-[#1c1917] bg-[#f5ead4]/95 px-2 py-0.5 font-mono text-[10px] tracking-widest uppercase text-[#1c1917]">
+            FIG. III — BÀN BIÊN DỊCH THỰC CHIẾN
+          </figcaption>
+        </section>
+
+        {/* Right (4 cols) — Editorial Press Ledger */}
+        <section
+          aria-label="Sổ Theo Dõi Bản Thảo"
+          className="lg:col-span-4 relative overflow-hidden border border-[#1c1917] bg-gradient-to-br from-[#f5ebd4] to-[#eeddbb] shadow-[4px_4px_0_#1c1917] p-5 flex flex-col justify-between"
+        >
+          {/* Header Rule with Mini Crimson Wax Press Seal */}
+          <div className="flex items-center justify-between border-b border-[var(--rule)] pb-2">
+            <div className="flex items-center gap-2">
+              <span className="text-[var(--editorial-red-press)] text-sm leading-none">★</span>
+              <h2 className="font-headline text-lg sm:text-xl uppercase tracking-[0.02em] text-[var(--ink)] leading-none">
+                SỔ BẢN THẢO
+              </h2>
             </div>
-
-            {/* Bottom Crimson Ink Progress Bar (Matching Trang Nhất) */}
-            <div className="space-y-1.5 pt-2.5 border-t border-[#493B2D]/40">
-              <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-[#51483D]">
-                <span>Tiến độ hoàn thành</span>
-                <span className="text-[#181614] font-extrabold tabular-nums">
-                  {archiveStats.completed}/{archiveStats.total} bài ({completionPercent}%)
-                </span>
-              </div>
-              <div className="w-full h-2.5 bg-[#DCC9A8] border border-[#493B2D] rounded-none overflow-hidden">
-                <div
-                  className="h-full bg-[#C92532] transition-all duration-300"
-                  style={{ width: `${completionPercent}%` }}
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#51483D]">
+                PRESS LEDGER
+              </span>
+              {/* Crisp Mini Crimson Wax Seal Emblem */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 28 28"
+                className="w-5 h-5 shrink-0 drop-shadow-[0_1px_1px_rgba(24,22,20,0.28)]"
+                fill="none"
+              >
+                <path
+                  d="M14 1.5L16.4 3.1L19.2 2.4L20.5 5L23.3 5.7L23.4 8.6L25.7 10.4L24.5 13L25.7 15.6L23.4 17.4L23.3 20.3L20.5 21L19.2 23.6L16.4 22.9L14 24.5L11.6 22.9L8.8 23.6L7.5 21L4.7 20.3L4.6 17.4L2.3 15.6L3.5 13L2.3 10.4L4.6 8.6L4.7 5.7L7.5 5L8.8 2.4L11.6 3.1L14 1.5Z"
+                  fill="#C8202B"
+                  stroke="#5C1312"
+                  strokeWidth="0.9"
                 />
-              </div>
+                <circle cx="14" cy="13" r="7.2" fill="#991D27" stroke="#E8C98A" strokeWidth="0.7" strokeDasharray="1.5 1.3" />
+                <text
+                  x="14"
+                  y="16.2"
+                  textAnchor="middle"
+                  fill="#F3EAD6"
+                  fontFamily="'Playfair Display', Georgia, serif"
+                  fontWeight="800"
+                  fontSize="9.5"
+                >
+                  M
+                </text>
+              </svg>
+            </div>
+          </div>
+
+          {/* 3-Column Sharp Editorial Stat Ledger (Clickable Status Filters using --paper / --rule tokens) */}
+          <div className="grid grid-cols-3 divide-x divide-[var(--rule)] border-b border-[var(--rule)] my-2 pb-1">
+            <button
+              type="button"
+              onClick={() => setProgressFilter('all')}
+              className={`px-2 py-2 text-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--editorial-red-press)] ${
+                progressFilter === 'all'
+                  ? 'bg-[var(--paper-editorial-aged)] border-b-2 border-[var(--editorial-red-press)]'
+                  : 'hover:bg-[var(--paper-editorial-aged)]/70 border-b-2 border-transparent'
+              }`}
+              title="Xem tất cả đề bài"
+            >
+              <span className="block font-headline text-2xl sm:text-3xl text-[var(--ink)] leading-none tabular-nums">
+                {archiveStats.total}
+              </span>
+              <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#51483D] mt-1.5 whitespace-nowrap">
+                Tổng Đề
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setProgressFilter((prev) => (prev === 'draft' ? 'all' : 'draft'))
+              }
+              className={`px-2 py-2 text-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--editorial-red-press)] ${
+                progressFilter === 'draft'
+                  ? 'bg-[var(--paper-editorial-aged)] border-b-2 border-[var(--editorial-red-press)]'
+                  : 'hover:bg-[var(--paper-editorial-aged)]/70 border-b-2 border-transparent'
+              }`}
+              title="Lọc bài đang viết nháp"
+            >
+              <span className="block font-headline text-2xl sm:text-3xl text-[var(--editorial-red-press)] leading-none tabular-nums">
+                {archiveStats.inProgress}
+              </span>
+              <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#51483D] mt-1.5 whitespace-nowrap">
+                Đang Nháp
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setProgressFilter((prev) => (prev === 'completed' ? 'all' : 'completed'))
+              }
+              className={`px-2 py-2 text-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--editorial-red-press)] ${
+                progressFilter === 'completed'
+                  ? 'bg-[var(--paper-editorial-aged)] border-b-2 border-[var(--ink)]'
+                  : 'hover:bg-[var(--paper-editorial-aged)]/70 border-b-2 border-transparent'
+              }`}
+              title="Lọc bài đã hoàn thành"
+            >
+              <span className="block font-headline text-2xl sm:text-3xl text-[#1E4D2B] leading-none tabular-nums">
+                {archiveStats.completed}
+              </span>
+              <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#51483D] mt-1.5 whitespace-nowrap">
+                Hoàn Thành
+              </span>
+            </button>
+          </div>
+
+          {/* Borderless Vintage Typewriter Illustration Directly on Card Paper */}
+          <img
+            src="/images/press-ledger-typewriter.webp"
+            alt="Tranh minh họa máy đánh chữ cổ điển, xấp báo và lọ mực phóng viên"
+            loading="eager"
+            decoding="sync"
+            className="mx-auto my-1 h-[120px] w-auto object-contain mix-blend-multiply pointer-events-none select-none"
+          />
+
+          {/* Bottom Crimson Ink Progress Bar */}
+          <div className="space-y-1.5 pt-2.5 border-t border-[var(--rule)]">
+            <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-[#51483D]">
+              <span>Tiến độ hoàn thành</span>
+              <span className="text-[var(--ink)] font-extrabold tabular-nums">
+                {archiveStats.completed}/{archiveStats.total} bài ({completionPercent}%)
+              </span>
+            </div>
+            <div className="w-full h-2.5 bg-[var(--paper-editorial-aged)] border border-[var(--ink)] rounded-[2px] overflow-hidden">
+              <div
+                className="h-full bg-[var(--editorial-red-press)] transition-all duration-300"
+                style={{ width: `${completionPercent}%` }}
+              />
             </div>
           </div>
         </section>
       </div>
 
       {/* =================================================================
-          3. EDITORIAL TOPIC RIBBON & SHARP PAGINATION BAR (SINGLE HORIZONTAL ROW)
+          3. EDITORIAL TOPIC RIBBON & SHARP PAGINATION BAR (SYNCED WITH KỲ 60)
          ================================================================= */}
-      <section className="newspaper-card border-2 border-[#181614] rounded-none shadow-[3px_3px_0px_#181614] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <section className="rounded-[2px] border-2 border-[var(--ink)] editorial-press-surface shadow-[var(--shadow-hard)] px-3.5 py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
         {/* Left: 6 Compact Topic Filter Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => setSelectedGroup('ALL')}
-            className={`px-2.5 py-1.5 rounded-none border-[1.5px] font-oswald font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`px-2.5 py-1.5 rounded-[2px] border-[1.5px] font-oswald font-bold text-xs uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] ${
               selectedGroup === 'ALL'
-                ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-[2px_2px_0px_#181614]'
-                : 'bg-[#E9DCC2] text-[#181614] border-[#493B2D] hover:bg-[#DCC9A8] hover:border-[#181614]'
+                ? 'bg-[var(--editorial-red-press)] text-[var(--paper-editorial)] border-[var(--ink)] shadow-[var(--shadow-hard-sm)]'
+                : 'bg-[var(--paper-editorial)] text-[var(--ink)] border-[var(--ink)]/70 hover:bg-[var(--paper-editorial-aged)] hover:border-[var(--ink)] hover:-translate-y-0.5 active:translate-y-0'
             }`}
           >
             Tất cả
@@ -1679,10 +1706,10 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 type="button"
                 onClick={() => setSelectedGroup(active ? 'ALL' : groupName)}
                 title={groupName}
-                className={`px-2.5 py-1.5 rounded-none border-[1.5px] font-dm font-bold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1.5 rounded-[2px] border-[1.5px] font-dm font-bold text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] ${
                   active
-                    ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-[2px_2px_0px_#181614]'
-                    : 'bg-[#F1E7D3] text-[#181614] border-[#493B2D] hover:bg-[#DCC9A8] hover:border-[#181614]'
+                    ? 'bg-[var(--editorial-red-press)] text-[var(--paper-editorial)] border-[var(--ink)] shadow-[var(--shadow-hard-sm)]'
+                    : 'bg-[var(--paper-editorial)] text-[var(--ink)] border-[var(--ink)]/70 hover:bg-[var(--paper-editorial-aged)] hover:border-[var(--ink)] hover:-translate-y-0.5 active:translate-y-0'
                 }`}
               >
                 {getShortTopicTabLabel(groupName)}
@@ -1694,7 +1721,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
             <button
               type="button"
               onClick={() => setProgressFilter('all')}
-              className="px-2.5 py-1.5 rounded-none border-[1.5px] border-[#181614] bg-[#181614] text-[#F1E7D3] font-mono text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#C92532] whitespace-nowrap shrink-0"
+              className="px-2.5 py-1.5 rounded-[2px] border-[1.5px] border-[var(--ink)] bg-[var(--ink)] text-[var(--paper-editorial)] font-mono text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[var(--editorial-red-press)] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)]"
             >
               <span>
                 {progressFilter === 'draft'
@@ -1710,8 +1737,8 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
 
         {/* Right: Compact Count & Numbered Broadsheet Pagination */}
         <div className="flex items-center gap-2.5 shrink-0 ml-auto">
-          <span className="font-mono text-xs font-bold text-[#2C2520] tabular-nums whitespace-nowrap">
-            <span className="text-[#C92532]">{filteredStories.length}</span> bài
+          <span className="font-mono text-xs font-bold text-[#51483D] tabular-nums whitespace-nowrap">
+            <span className="text-[var(--editorial-red-press)]">{filteredStories.length}</span> bài
           </span>
 
           {totalPages > 1 && (
@@ -1723,7 +1750,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 type="button"
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="w-7 h-7 rounded-none border-[1.5px] border-[#181614] bg-[#F1E7D3] text-[#181614] hover:bg-[#DCC9A8] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-[2px] border-[1.5px] border-[var(--ink)] bg-[var(--paper-editorial)] text-[var(--ink)] hover:bg-[var(--paper-editorial-aged)] hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)]"
                 aria-label="Trang trước"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
@@ -1736,10 +1763,10 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                     key={pageNum}
                     type="button"
                     onClick={() => setCurrentPage(pageNum)}
-                    className={`min-w-[28px] h-7 px-1.5 rounded-none border-[1.5px] border-[#181614] font-mono text-xs font-extrabold tabular-nums transition-colors cursor-pointer ${
+                    className={`min-w-[28px] h-7 px-1.5 rounded-[2px] border-[1.5px] border-[var(--ink)] font-mono text-xs font-extrabold tabular-nums transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] ${
                       active
-                        ? 'bg-[#C92532] text-[#F1E7D3] shadow-[2px_2px_0px_#181614]'
-                        : 'bg-[#F1E7D3] text-[#181614] hover:bg-[#DCC9A8]'
+                        ? 'bg-[var(--editorial-red-press)] text-[var(--paper-editorial)] shadow-[var(--shadow-hard-sm)]'
+                        : 'bg-[var(--paper-editorial)] text-[var(--ink)] hover:bg-[var(--paper-editorial-aged)] hover:-translate-y-0.5 active:translate-y-0'
                     }`}
                   >
                     {pageNum}
@@ -1751,7 +1778,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 type="button"
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="w-7 h-7 rounded-none border-[1.5px] border-[#181614] bg-[#F1E7D3] text-[#181614] hover:bg-[#DCC9A8] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-[2px] border-[1.5px] border-[var(--ink)] bg-[var(--paper-editorial)] text-[var(--ink)] hover:bg-[var(--paper-editorial-aged)] hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)]"
                 aria-label="Trang sau"
               >
                 <ChevronRight className="w-3.5 h-3.5" />

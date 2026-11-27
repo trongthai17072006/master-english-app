@@ -184,6 +184,8 @@ export const LiveAiTutorModal: React.FC<LiveAiTutorModalProps> = ({
               <img
                 src={VINTAGE_EDITORIAL_ASSETS.editorial.quillCatDesk}
                 alt="Professor Cat Writing with Quill"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover mix-blend-multiply"
               />
             </div>

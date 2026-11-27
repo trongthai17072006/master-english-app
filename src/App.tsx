@@ -1,15 +1,11 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { AnalyticsProvider, useAnalytics } from './context/AnalyticsContext';
 import { FloatingPillNavbar } from './components/FloatingPillNavbar';
 import { CinematicSplashHero } from './components/CinematicSplashHero';
-import { WarmLightWorkspace, WorkspaceMode } from './components/WarmLightWorkspace';
+import type { WorkspaceMode } from './components/WarmLightWorkspace';
 import { FloatingMascotHelper } from './components/FloatingMascotHelper';
-import { EditorialAuthModal } from './components/EditorialAuthModal';
-import { UserProfileDrawer } from './components/UserProfileDrawer';
-import { LiveAiTutorModal } from './components/LiveAiTutorModal';
-import { SessionSummaryModal } from './components/SessionSummaryModal';
-import { DarkSaaSAnalytics } from './components/DarkSaaSAnalytics';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { getSupabaseClient, signOutSupabase } from './services/supabaseClient';
 import {
   subscribeToFirebaseAuth,
@@ -24,6 +20,44 @@ import {
   deriveCleanDisplayName,
   OWNER_EMAIL
 } from './utils/userStorageScope';
+import { lazyWithRetry } from './utils/lazyWithRetry';
+
+const WarmLightWorkspace = lazyWithRetry(() =>
+  import('./components/WarmLightWorkspace').then((m) => ({ default: m.WarmLightWorkspace }))
+);
+const DarkSaaSAnalytics = lazyWithRetry(() =>
+  import('./components/DarkSaaSAnalytics').then((m) => ({ default: m.DarkSaaSAnalytics }))
+);
+const EditorialAuthModal = lazyWithRetry(() =>
+  import('./components/EditorialAuthModal').then((m) => ({ default: m.EditorialAuthModal }))
+);
+const UserProfileDrawer = lazyWithRetry(() =>
+  import('./components/UserProfileDrawer').then((m) => ({ default: m.UserProfileDrawer }))
+);
+const LiveAiTutorModal = lazyWithRetry(() =>
+  import('./components/LiveAiTutorModal').then((m) => ({ default: m.LiveAiTutorModal }))
+);
+const SessionSummaryModal = lazyWithRetry(() =>
+  import('./components/SessionSummaryModal').then((m) => ({ default: m.SessionSummaryModal }))
+);
+
+function EditorialRouteFallback({ label = 'Đang dàn trang tòa soạn...' }: { label?: string }) {
+  return (
+    <div className="w-full min-h-[55vh] flex items-center justify-center p-6">
+      <div className="newspaper-card border-2 border-[#181614] rounded-none shadow-[4px_4px_0px_#181614] p-1.5 w-full max-w-sm">
+        <div className="border border-[#493B2D] bg-[#F9F5EC] px-6 py-5 text-center space-y-2.5">
+          <div className="inline-block px-2.5 py-0.5 bg-[#181614] text-[#F1E7D3] font-mono text-[10px] font-bold uppercase tracking-widest">
+            MASTER ENGLISH PRESS
+          </div>
+          <p className="font-serif font-bold text-base text-[#181614]">{label}</p>
+          <div className="w-full h-1.5 bg-[#DCC9A8] border border-[#493B2D] overflow-hidden">
+            <div className="h-full w-2/5 bg-[#C92532] animate-pulse" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 type AppView = 'home' | 'workspace' | 'analytics';
 
@@ -40,6 +74,53 @@ interface PendingAuthIntent {
   openAiTutor?: boolean;
   openProfile?: boolean;
   label: string;
+}
+
+const PENDING_AUTH_INTENT_STORAGE_KEY = 'master_english_pending_auth_intent_v1';
+
+function detectAuthCallbackInUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.toLowerCase();
+  const search = window.location.search.toLowerCase();
+  const hash = window.location.hash.toLowerCase();
+  return (
+    path.includes('/auth/callback') ||
+    hash.includes('access_token=') ||
+    hash.includes('refresh_token=') ||
+    search.includes('code=') ||
+    search.includes('type=magiclink') ||
+    search.includes('type=recovery') ||
+    search.includes('type=signup')
+  );
+}
+
+function savePendingAuthIntent(intent: PendingAuthIntent | null): void {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    if (intent) {
+      window.sessionStorage.setItem(PENDING_AUTH_INTENT_STORAGE_KEY, JSON.stringify(intent));
+    } else {
+      window.sessionStorage.removeItem(PENDING_AUTH_INTENT_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota / private mode restrictions
+  }
+}
+
+function consumeSavedPendingAuthIntent(): PendingAuthIntent | null {
+  if (typeof window === 'undefined' || !window.sessionStorage) return null;
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_AUTH_INTENT_STORAGE_KEY);
+    if (!raw) return null;
+    window.sessionStorage.removeItem(PENDING_AUTH_INTENT_STORAGE_KEY);
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && parsed.view && parsed.mode) {
+      return parsed as PendingAuthIntent;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 function getWorkspaceModeLabel(mode: WorkspaceMode): string {
@@ -162,6 +243,7 @@ function getPathForState(view: AppView, mode: WorkspaceMode): string {
 
 function AppContent() {
   const initialRouteRef = useRef<ResolvedRoute>(resolveRouteFromPath(window.location.pathname));
+  const isInitialAuthCallbackRef = useRef<boolean>(detectAuthCallbackInUrl());
 
   // Auth states (Supabase Session + Firebase Auth User + Verified Account Registry)
   const [hasSupabaseSession, setHasSupabaseSession] = useState<boolean>(() => {
@@ -184,7 +266,11 @@ function AppContent() {
 
   // Auth Modal & Post-Login Intent Redirect state
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
-  const [pendingIntent, setPendingIntent] = useState<PendingAuthIntent | null>(null);
+  const [pendingIntent, setPendingIntentState] = useState<PendingAuthIntent | null>(null);
+  const setPendingIntent = useCallback((next: PendingAuthIntent | null) => {
+    setPendingIntentState(next);
+    savePendingAuthIntent(next);
+  }, []);
   const hasHandledInitialRouteRef = useRef<boolean>(false);
 
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
@@ -261,6 +347,34 @@ function AppContent() {
     const sb = getSupabaseClient();
     let sbSubscription: { unsubscribe: () => void } | null = null;
 
+    const completeOAuthLanding = (forceRedirectToWorkspace: boolean) => {
+      const savedIntent = consumeSavedPendingAuthIntent();
+      const shouldRedirect =
+        forceRedirectToWorkspace ||
+        isInitialAuthCallbackRef.current ||
+        detectAuthCallbackInUrl() ||
+        Boolean(savedIntent);
+
+      if (!shouldRedirect) return;
+
+      isInitialAuthCallbackRef.current = false;
+      hasHandledInitialRouteRef.current = true;
+      setIsAuthModalOpen(false);
+      setPendingIntent(null);
+
+      const destinationView: AppView =
+        savedIntent && savedIntent.view !== 'home' ? savedIntent.view : 'workspace';
+      const destinationMode: WorkspaceMode = savedIntent?.mode || 'dashboard';
+
+      if (savedIntent?.openAiTutor) setIsAiTutorOpen(true);
+      if (savedIntent?.openProfile) setIsProfileOpen(true);
+
+      setActiveView(destinationView);
+      setWorkspaceMode(destinationMode);
+      const cleanPath = getPathForState(destinationView, destinationMode);
+      window.history.replaceState({ view: destinationView, mode: destinationMode }, '', cleanPath);
+    };
+
     if (sb) {
       sb.auth
         .getSession()
@@ -275,14 +389,7 @@ function AppContent() {
             });
             setHasSupabaseSession(true);
             setSupabaseEmail(u.email || '');
-            if (
-              window.location.pathname.includes('/auth/callback') ||
-              window.location.hash.includes('access_token')
-            ) {
-              setActiveView('workspace');
-              setWorkspaceMode('dashboard');
-              window.history.replaceState({ view: 'workspace', mode: 'dashboard' }, '', '/dashboard');
-            }
+            completeOAuthLanding(false);
           } else {
             const persistedActive = getActiveAuthUser();
             if (persistedActive && (persistedActive.provider === 'supabase' || persistedActive.provider === 'local')) {
@@ -320,17 +427,10 @@ function AppContent() {
           });
           setHasSupabaseSession(true);
           setSupabaseEmail(u.email || '');
-
-          if (
-            window.location.pathname.includes('/auth/callback') ||
-            window.location.hash.includes('access_token')
-          ) {
-            setActiveView('workspace');
-            setWorkspaceMode('dashboard');
-            window.history.replaceState({ view: 'workspace', mode: 'dashboard' }, '', '/dashboard');
-          }
+          completeOAuthLanding(event === 'SIGNED_IN' && window.location.pathname === '/');
         } else if (event === 'SIGNED_OUT') {
           clearActiveAuthUser();
+          savePendingAuthIntent(null);
           setHasSupabaseSession(false);
           setSupabaseEmail('');
           void logoutFirebase();
@@ -772,27 +872,43 @@ function AppContent() {
         )}
 
         {effectiveView === 'workspace' && isAuthenticated && (
-          <WarmLightWorkspace
-            initialMode={workspaceMode}
-            onModeChange={(mode) => {
-              setWorkspaceMode(mode);
-              const targetPath = getPathForState('workspace', mode);
-              if (window.location.pathname !== targetPath) {
-                window.history.pushState({ view: 'workspace', mode }, '', targetPath);
-              }
-            }}
-            onOpenAnalytics={() => navigateApp('analytics')}
-            onOpenProfile={handleProtectedOpenProfile}
-            onOpenTutor={(data) => handleProtectedOpenAiTutor(data)}
-          />
+          <AppErrorBoundary
+            resetKey={`workspace-${workspaceMode}`}
+            fallbackTitle="Không thể tải Không Gian Học Tập"
+            onReset={() => navigateApp('home')}
+          >
+            <Suspense fallback={<EditorialRouteFallback label="Đang mở bàn làm việc tòa soạn..." />}>
+              <WarmLightWorkspace
+                initialMode={workspaceMode}
+                onModeChange={(mode) => {
+                  setWorkspaceMode(mode);
+                  const targetPath = getPathForState('workspace', mode);
+                  if (window.location.pathname !== targetPath) {
+                    window.history.pushState({ view: 'workspace', mode }, '', targetPath);
+                  }
+                }}
+                onOpenAnalytics={() => navigateApp('analytics')}
+                onOpenProfile={handleProtectedOpenProfile}
+                onOpenTutor={(data) => handleProtectedOpenAiTutor(data)}
+              />
+            </Suspense>
+          </AppErrorBoundary>
         )}
 
         {effectiveView === 'analytics' && isAuthenticated && (
-          <DarkSaaSAnalytics
-            onStartPractice={() => {
-              navigateApp('workspace', 'dashboard');
-            }}
-          />
+          <AppErrorBoundary
+            resetKey="analytics"
+            fallbackTitle="Không thể tải Báo Cáo Tòa Soạn"
+            onReset={() => navigateApp('workspace', 'dashboard')}
+          >
+            <Suspense fallback={<EditorialRouteFallback label="Đang tổng hợp số liệu báo cáo..." />}>
+              <DarkSaaSAnalytics
+                onStartPractice={() => {
+                  navigateApp('workspace', 'dashboard');
+                }}
+              />
+            </Suspense>
+          </AppErrorBoundary>
         )}
       </main>
 
@@ -853,55 +969,69 @@ function AppContent() {
         </footer>
       )}
 
-      {/* Editorial Auth Gate Modal (Rendered over blurred Trang Bìa) */}
-      <EditorialAuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        onAuthSuccess={handleAuthSuccess}
-        pendingIntentLabel={pendingIntent?.label || null}
-      />
+      {/* Editorial Auth Gate Modal (Lazy-loaded on demand) */}
+      {isAuthModalOpen && (
+        <Suspense fallback={null}>
+          <EditorialAuthModal
+            isOpen={isAuthModalOpen}
+            onClose={() => setIsAuthModalOpen(false)}
+            onAuthSuccess={handleAuthSuccess}
+            pendingIntentLabel={pendingIntent?.label || null}
+          />
+        </Suspense>
+      )}
 
       {/* User Profile Drawer */}
       {isProfileOpen && (
-        <UserProfileDrawer
-          isOpen={isProfileOpen}
-          onClose={() => setIsProfileOpen(false)}
-          onSignOutSuccess={handleGlobalSignOut}
-        />
+        <AppErrorBoundary resetKey="profile-drawer" onReset={() => setIsProfileOpen(false)}>
+          <Suspense fallback={null}>
+            <UserProfileDrawer
+              isOpen={isProfileOpen}
+              onClose={() => setIsProfileOpen(false)}
+              onSignOutSuccess={handleGlobalSignOut}
+            />
+          </Suspense>
+        </AppErrorBoundary>
       )}
 
       {/* Live AI Tutor Modal */}
       {isAiTutorOpen && (
-        <LiveAiTutorModal
-          isOpen={isAiTutorOpen}
-          onClose={() => {
-            setIsAiTutorOpen(false);
-            setAiTutorData(null);
-          }}
-          data={aiTutorData}
-          activeSection={
-            effectiveView === 'analytics'
-              ? 'bao_cao'
-              : isProfileOpen
-              ? 'the_nha_bao'
-              : workspaceMode
-          }
-          isQuizActive={effectiveView === 'workspace' && workspaceMode === 'speed'}
-        />
+        <AppErrorBoundary resetKey="ai-tutor-modal" onReset={() => setIsAiTutorOpen(false)}>
+          <Suspense fallback={null}>
+            <LiveAiTutorModal
+              isOpen={isAiTutorOpen}
+              onClose={() => {
+                setIsAiTutorOpen(false);
+                setAiTutorData(null);
+              }}
+              data={aiTutorData}
+              activeSection={
+                effectiveView === 'analytics'
+                  ? 'bao_cao'
+                  : isProfileOpen
+                  ? 'the_nha_bao'
+                  : workspaceMode
+              }
+              isQuizActive={effectiveView === 'workspace' && workspaceMode === 'speed'}
+            />
+          </Suspense>
+        </AppErrorBoundary>
       )}
 
       {/* Post-Session Evaluation Modal */}
       {isSummaryModalOpen && (
-        <SessionSummaryModal
-          isOpen={isSummaryModalOpen}
-          onClose={closeSummaryModal}
-          session={lastCompletedSession}
-          targetWordsPerSession={userProfile.wordsPerSessionGoal || 15}
-          onViewAnalytics={() => {
-            closeSummaryModal();
-            navigateApp('analytics');
-          }}
-        />
+        <Suspense fallback={null}>
+          <SessionSummaryModal
+            isOpen={isSummaryModalOpen}
+            onClose={closeSummaryModal}
+            session={lastCompletedSession}
+            targetWordsPerSession={userProfile.wordsPerSessionGoal || 15}
+            onViewAnalytics={() => {
+              closeSummaryModal();
+              navigateApp('analytics');
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Floating Mascot Helper */}

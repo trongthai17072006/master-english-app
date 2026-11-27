@@ -265,6 +265,15 @@ export function getSupabaseClient(): SupabaseClient | null {
   return supabaseClientInstance;
 }
 
+/**
+ * Luôn lấy động origin hiện tại (window.location.origin) cho các luồng OAuth / OTP / Email Redirect
+ * để tránh hardcode URL cũ gây điều hướng nhầm về bản triển khai cũ.
+ */
+export function getDynamicAuthRedirectUrl(): string | undefined {
+  if (typeof window === 'undefined' || !window.location?.origin) return undefined;
+  return window.location.origin;
+}
+
 export interface AuthActionResult {
   success: boolean;
   user: User | null;
@@ -425,7 +434,7 @@ export async function signUpWithEmailPassword(
 ): Promise<AuthActionResult> {
   const cleanEmail = email.trim().toLowerCase();
   const cleanName = deriveCleanDisplayName(cleanEmail, fullName);
-  const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+  const redirectTo = getDynamicAuthRedirectUrl();
 
   if (supabaseClientInstance) {
     try {
@@ -555,7 +564,7 @@ export async function resendConfirmationEmail(email: string): Promise<{
     };
   }
 
-  const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+  const redirectTo = getDynamicAuthRedirectUrl();
 
   if (supabaseClientInstance) {
     try {
@@ -586,8 +595,7 @@ export async function resendConfirmationEmail(email: string): Promise<{
 
 /**
  * Đăng nhập qua Google OAuth (Supabase Auth)
- * Sử dụng window.location.origin để tự động đọc chính xác tên miền hiện tại (https://mastere.click)
- * và trả người dùng về trang chủ sau khi đăng nhập.
+ * Luôn sử dụng động window.location.origin để trả người dùng về đúng domain hiện tại sau khi đăng nhập.
  */
 export async function signInWithGoogleOAuth(): Promise<{
   data?: any;
@@ -603,10 +611,11 @@ export async function signInWithGoogleOAuth(): Promise<{
   }
 
   try {
+    const redirectTo = getDynamicAuthRedirectUrl();
     const { data, error } = await supabaseClientInstance.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: window.location.origin
+        redirectTo
       }
     });
 
@@ -695,7 +704,7 @@ export async function sendPasswordResetEmail(email: string): Promise<{
   }
 
   try {
-    const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+    const redirectTo = getDynamicAuthRedirectUrl();
     const { error } = await supabaseClientInstance.auth.resetPasswordForEmail(cleanEmail, {
       redirectTo
     });

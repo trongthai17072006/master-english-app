@@ -306,58 +306,72 @@ export function installUserStorageIsolationPatch(): void {
   isStoragePatched = true;
 
   Storage.prototype.getItem = function (key: string): string | null {
-    if (this !== window.localStorage) {
-      return raw.getItem.call(this, key);
-    }
-    const scopedKey = getScopedStorageKey(key);
-    const val = raw.getItem(scopedKey);
-    if (val !== null) {
-      return val;
-    }
-
-    // One-time migration ONLY for the owner account (trongthai17072006@gmail.com)
-    // New or different accounts NEVER read from legacy unscoped keys!
-    const activeUser = getActiveAuthUser();
-    if (activeUser && activeUser.email === OWNER_EMAIL && scopedKey !== key) {
-      const legacyVal = raw.getItem(key);
-      if (legacyVal !== null) {
-        try {
-          raw.setItem(scopedKey, legacyVal);
-        } catch {}
-        return legacyVal;
+    try {
+      if (this !== window.localStorage) {
+        return raw.getItem.call(this, key);
       }
-    }
+      const scopedKey = getScopedStorageKey(key);
+      const val = raw.getItem(scopedKey);
+      if (val !== null) {
+        return val;
+      }
 
-    return null;
+      // One-time migration ONLY for the owner account (trongthai17072006@gmail.com)
+      // New or different accounts NEVER read from legacy unscoped keys!
+      const activeUser = getActiveAuthUser();
+      if (activeUser && activeUser.email === OWNER_EMAIL && scopedKey !== key) {
+        const legacyVal = raw.getItem(key);
+        if (legacyVal !== null) {
+          try {
+            raw.setItem(scopedKey, legacyVal);
+          } catch {}
+          return legacyVal;
+        }
+      }
+
+      return null;
+    } catch {
+      return null;
+    }
   };
 
   Storage.prototype.setItem = function (key: string, value: string): void {
-    if (this !== window.localStorage) {
-      return raw.setItem.call(this, key, value);
-    }
-    const scopedKey = getScopedStorageKey(key);
-    raw.setItem(scopedKey, value);
+    try {
+      if (this !== window.localStorage) {
+        raw.setItem.call(this, key, value);
+        return;
+      }
+      const scopedKey = getScopedStorageKey(key);
+      raw.setItem(scopedKey, value);
 
-    // Maintain explicit canonical aliases requested for inspection:
-    // `master_english_${user.id}_progress` and `master_english_${user.id}_vocab`
-    const userId = getActiveAuthUserId();
-    if (key === 'master_english_milestone_store_v1' || key === 'ielts_60_day_challenge_state_v1') {
-      try {
-        raw.setItem(`master_english_${userId}_progress`, value);
-      } catch {}
-    } else if (key === 'master_english_word_progress_v2' || key === 'leximaster_mastered_words_v1') {
-      try {
-        raw.setItem(`master_english_${userId}_vocab`, value);
-      } catch {}
+      // Maintain explicit canonical aliases requested for inspection:
+      // `master_english_${user.id}_progress` and `master_english_${user.id}_vocab`
+      const userId = getActiveAuthUserId();
+      if (key === 'master_english_milestone_store_v1' || key === 'ielts_60_day_challenge_state_v1') {
+        try {
+          raw.setItem(`master_english_${userId}_progress`, value);
+        } catch {}
+      } else if (key === 'master_english_word_progress_v2' || key === 'leximaster_mastered_words_v1') {
+        try {
+          raw.setItem(`master_english_${userId}_vocab`, value);
+        } catch {}
+      }
+    } catch (err) {
+      console.error('[UserStorageScope] localStorage.setItem failed (quota/privacy):', err);
     }
   };
 
   Storage.prototype.removeItem = function (key: string): void {
-    if (this !== window.localStorage) {
-      return raw.removeItem.call(this, key);
+    try {
+      if (this !== window.localStorage) {
+        raw.removeItem.call(this, key);
+        return;
+      }
+      const scopedKey = getScopedStorageKey(key);
+      raw.removeItem(scopedKey);
+    } catch {
+      // Ignore storage access errors in restricted browser contexts
     }
-    const scopedKey = getScopedStorageKey(key);
-    raw.removeItem(scopedKey);
   };
 }
 

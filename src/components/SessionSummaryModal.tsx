@@ -111,6 +111,8 @@ export const SessionSummaryModal: React.FC<SessionSummaryModalProps> = ({
                     <img
                       src={VINTAGE_EDITORIAL_ASSETS.mascot.graduationCap}
                       alt="Linh vật MASTER English"
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover scale-[1.12] mix-blend-multiply select-none"
                     />
                   </div>
