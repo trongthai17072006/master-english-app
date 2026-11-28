@@ -175,7 +175,19 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
   if (!isOpen) return null;
 
   const handleSave = () => {
-    updateUserProfile(formData);
+    const computedBadges = [
+      `Lv.${userLevel}`,
+      ...(realStreak >= 3 ? [`Chuỗi ${realStreak} ngày`] : []),
+      ...(totalUniqueMasteredWords >= 50 ? [`${totalUniqueMasteredWords}+ từ`] : []),
+      ...(formData.targetBand ? [formData.targetBand] : [])
+    ];
+    const enrichedProfile: UserProfileData = {
+      ...formData,
+      pressTitle: formData.pressTitle?.trim() || getPressRoleByLevel(userLevel),
+      bio: formData.bio?.trim() || '',
+      badges: computedBadges
+    };
+    updateUserProfile(enrichedProfile);
     setIsEditing(false);
     setLocalSummary(getLocalDataSummary());
   };
@@ -487,8 +499,11 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                   </button>
 
                   {/* Brass Level Ribbon Badge (Top-Left) */}
-                  <span className="absolute -top-2.5 -left-2.5 px-2.5 py-0.5 rounded bg-gradient-to-r from-[#A67C37] to-[#8C6426] text-[#FAF4E6] border border-[#F5E7C8] shadow-sm text-[11px] font-bold tracking-wider">
-                    Lv.{levelNum}
+                  <span
+                    translate="no"
+                    className="notranslate absolute -top-2.5 -left-2.5 px-2.5 py-0.5 rounded bg-gradient-to-r from-[#A67C37] to-[#8C6426] text-[#FAF4E6] border border-[#F5E7C8] shadow-sm text-[11px] font-bold tracking-wider tabular-nums whitespace-nowrap"
+                  >
+                    {`Lv.${levelNum}`}
                   </span>
 
                   {/* Tactile Crimson Wax Seal ("M") on Bottom-Right Corner */}
@@ -502,7 +517,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                   {/* Role & Band Badges */}
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                     <span className="px-2.5 py-0.5 rounded bg-[#9E2422]/10 border border-[#9E2422]/30 text-[#9E2422] text-[10px] font-bold uppercase tracking-wider">
-                      {pressRole}
+                      {formData.pressTitle?.trim() || pressRole}
                     </span>
                     <span className="px-2.5 py-0.5 rounded bg-[#EFE3CC] border border-[#C9B89A] text-[#5C4B38] text-[10px] font-bold uppercase tracking-wider">
                       {formData.targetBand || 'BAND 8.0+'}
@@ -515,7 +530,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                       {displayName}
                     </h2>
                     <p className="font-serif italic text-xs text-[#6B5B47] mt-0.5">
-                      — Better Me. Everyday. —
+                      {formData.bio?.trim() || '— Better Me. Everyday. —'}
                     </p>
                   </div>
 
@@ -714,6 +729,30 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                         placeholder="Tỉnh / Thành phố"
                         value={formData.location}
                         onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#FBF6EB] border border-[#C9B89A] text-xs text-[#1C1917] focus:outline-none focus:border-[#9E2422]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Press Card Title & Bio */}
+                  <div className="pt-2 border-t border-[#E2D4BA] grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-[#5E4E3B]">Chức danh Thẻ Báo Chí</label>
+                      <input
+                        type="text"
+                        placeholder={pressRole}
+                        value={formData.pressTitle || ''}
+                        onChange={(e) => setFormData({ ...formData, pressTitle: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#FBF6EB] border border-[#C9B89A] text-xs text-[#1C1917] focus:outline-none focus:border-[#9E2422]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-[#5E4E3B]">Châm ngôn / Tiểu sử ngắn</label>
+                      <input
+                        type="text"
+                        placeholder="Better Me. Everyday."
+                        value={formData.bio || ''}
+                        onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                         className="w-full px-3 py-2 rounded-lg bg-[#FBF6EB] border border-[#C9B89A] text-xs text-[#1C1917] focus:outline-none focus:border-[#9E2422]"
                       />
                     </div>

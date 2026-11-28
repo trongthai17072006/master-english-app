@@ -48,6 +48,8 @@ import { speakWord } from '../../utils/soundAndSpeech';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from '../VintageNewspaperIllustrations';
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../../constants/engravings';
 import { triggerMiniBurst, triggerCompletionFireworks } from '../../utils/celebration';
+import { dataRepository } from '../../services/dataRepository';
+import { logStudyActivity } from '../../services/cloudSyncModules';
 
 interface IeltsChallengePageProps {
   onBackToMain?: () => void;
@@ -81,6 +83,7 @@ function loadReadingListeningState(): ReadingListeningState {
 function saveReadingListeningState(state: ReadingListeningState): void {
   try {
     localStorage.setItem(READING_LISTENING_STORAGE_KEY, JSON.stringify(state));
+    void dataRepository.syncChallengeAuxiliaryState();
   } catch {}
 }
 
@@ -196,6 +199,13 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
     const nowFullyDone = Boolean(activeDaySt?.vocab && activeDaySt?.writing);
     if (nowFullyDone && !prevDayFullyDoneRef.current) {
       triggerCompletionFireworks();
+      void logStudyActivity({
+        module: 'issue_60',
+        action: 'issue_day_completed',
+        referenceId: `issue_day_${activeDayNumber}`,
+        durationSeconds: 300,
+        metadata: { day: activeDayNumber }
+      });
     }
     prevDayFullyDoneRef.current = nowFullyDone;
 
@@ -235,6 +245,13 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
     if (!exists) {
       triggerMiniBurst(origin);
       completeTask(day, CORE_TASK_IDS.CHALLENGE_60);
+      void logStudyActivity({
+        module: 'issue_60',
+        action: 'listening_completed',
+        referenceId: `issue_day_${day}_listening`,
+        durationSeconds: 180,
+        metadata: { day, skill: 'listening' }
+      });
     }
   };
 
@@ -250,8 +267,27 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
     if (!exists) {
       triggerMiniBurst(origin);
       completeTask(day, CORE_TASK_IDS.CHALLENGE_60);
+      void logStudyActivity({
+        module: 'issue_60',
+        action: 'reading_completed',
+        referenceId: `issue_day_${day}_reading`,
+        durationSeconds: 180,
+        metadata: { day, skill: 'reading' }
+      });
     }
   };
+
+  // Reload 60-day challenge & reading/listening state when two-way cloud sync finishes
+  useEffect(() => {
+    const onCloudSynced = () => {
+      const data = loadChallengeData();
+      setSummary(getChallengeOverallSummary());
+      setDayStatuses(data.dayStatuses || {});
+      setRlState(loadReadingListeningState());
+    };
+    window.addEventListener('master-english-cloud-synced', onCloudSynced);
+    return () => window.removeEventListener('master-english-cloud-synced', onCloudSynced);
+  }, []);
 
   const currentDayData: ChallengeDay =
     allChallengeDays.find(d => d.day === activeDayNumber) || allChallengeDays[0];

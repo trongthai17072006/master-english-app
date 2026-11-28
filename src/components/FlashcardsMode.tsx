@@ -23,6 +23,7 @@ import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engraving
 import { shuffleArray } from '../utils/shuffle';
 import { useAnalytics } from '../context/AnalyticsContext';
 import { loadCustomContentStore, CUSTOM_CONTENT_EVENT } from '../services/customContentStore';
+import { syncArchiveRecordCard, logStudyActivity } from '../services/cloudSyncModules';
 
 interface FlashcardsModeProps {
   onMasteryChange?: () => void;
@@ -123,10 +124,12 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
     const refreshCustom = () => setCustomVocab(loadCustomContentStore().customVocab);
     window.addEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
     window.addEventListener('master-english-word-progress-changed', refreshMastered);
+    window.addEventListener('master-english-cloud-synced', refreshMastered);
     window.addEventListener('storage', refreshMastered);
     return () => {
       window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
       window.removeEventListener('master-english-word-progress-changed', refreshMastered);
+      window.removeEventListener('master-english-cloud-synced', refreshMastered);
       window.removeEventListener('storage', refreshMastered);
     };
   }, [refreshMastered]);
@@ -182,6 +185,15 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
       playTier3PageFlip();
       if (!isFlipped && currentItem) {
         recordFlashcardFlip(currentItem.id, currentItem.word);
+        void syncArchiveRecordCard({
+          cardKey: `flashcard:${currentItem.id}`,
+          frontText: currentItem.word,
+          backText: `${currentItem.ipa || ''} — ${currentItem.meaning || ''}`.trim(),
+          sourceModule: 'archive_cards',
+          tags: [currentItem.level || 'B2', currentItem.tags?.[0] || 'academic'].filter(Boolean),
+          quality: 'good',
+          metadata: { wordId: currentItem.id, pos: currentItem.pos || '' }
+        });
       }
       setIsFlipped(prev => !prev);
     },
@@ -235,6 +247,13 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
 
     if (nowMastered) {
       triggerMiniBurst((e?.currentTarget as HTMLElement) || null);
+      void logStudyActivity({
+        module: 'archive_cards',
+        action: 'card_mastered',
+        referenceId: currentItem.id,
+        durationSeconds: 15,
+        metadata: { word: currentItem.word, level: currentItem.level }
+      });
     }
   }, [currentItem, refreshMastered, refreshStorageState, onMasteryChange, recordLearningWord]);
 

@@ -20,6 +20,7 @@ import {
   sanitizeNote,
   isBlank
 } from '../data/academicLexiconEnrichment';
+import { syncWorkshopSubmission, logStudyActivity } from '../services/cloudSyncModules';
 import { filterQuizPool, isCustomVocabItem } from '../data/vocabSanitize';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
 import { triggerMiniBurst } from '../utils/celebration';
@@ -298,11 +299,36 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
       } else {
         completeTask(currentDayNumber, CORE_TASK_IDS.MISTAKES);
       }
+      const totalQ = Math.max(1, questions.length);
+      const pctScore = Math.round((score / totalQ) * 100);
+      const itemId = `word_glossary_${Date.now()}`;
+      void syncWorkshopSubmission({
+        workshop_type: 'word_glossary',
+        item_id: itemId,
+        title: `Kho Chữ & Thuật Ngữ (${score}/${totalQ})`,
+        user_content: `Đạt ${score}/${totalQ} câu (${pctScore}%)`,
+        payload: {
+          score,
+          total: totalQ,
+          accuracyPercent: pctScore,
+          timeLimit
+        },
+        score: pctScore,
+        status: 'completed'
+      });
+      void logStudyActivity({
+        module: 'specialized_workshop',
+        action: 'word_glossary_completed',
+        referenceId: itemId,
+        durationSeconds: Math.max(30, totalQ * 8),
+        metadata: { workshopType: 'word_glossary', score, total: totalQ }
+      });
       onMasteryChange?.();
     }
   }, [
     currentIndex,
     questions.length,
+    score,
     timeLimit,
     onMasteryChange,
     roadmapDays,

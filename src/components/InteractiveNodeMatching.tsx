@@ -16,6 +16,7 @@ import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engraving
 import { useAnalytics } from '../context/AnalyticsContext';
 import { loadCustomContentStore, CUSTOM_CONTENT_EVENT } from '../services/customContentStore';
 import { shuffleArray } from '../utils/shuffle';
+import { syncWorkshopSubmission, logStudyActivity } from '../services/cloudSyncModules';
 
 interface NodeItem {
   id: string;
@@ -211,8 +212,47 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
       if (item) speakWord(item.word);
 
       if (updated.length === leftNodes.length) {
+        const finalScore = score + 20;
+        const roundConnections = leftNodes.map((ln) => {
+          const rn = rightNodes.find((r) => r.id === ln.id);
+          return {
+            leftId: ln.id,
+            leftLabel: ln.text,
+            rightId: rn?.id || ln.id,
+            rightLabel: rn?.text || '',
+            vocabId: ln.full.vocabId,
+            matched: updated.includes(ln.id)
+          };
+        });
+        const roundItemId = `joint_party_diagram_round_${round}`;
+        void syncWorkshopSubmission({
+          workshop_type: 'joint_party_diagram',
+          item_id: roundItemId,
+          title: `Sơ Đồ Liên Đới — Vòng ${round}/6`,
+          user_content: `Nối thành công ${roundConnections.length} cặp khái niệm (${finalScore} điểm)`,
+          payload: {
+            round,
+            totalRounds: 6,
+            score: finalScore,
+            connections: roundConnections
+          },
+          score: finalScore,
+          status: round >= 6 ? 'completed' : 'in_progress'
+        });
+
         if (round >= 6) {
           triggerCompletionFireworks();
+          void logStudyActivity({
+            module: 'specialized_workshop',
+            action: 'joint_party_diagram_completed',
+            referenceId: `joint_party_diagram_${Date.now()}`,
+            durationSeconds: 180,
+            metadata: {
+              workshopType: 'joint_party_diagram',
+              roundsCompleted: 6,
+              score: finalScore
+            }
+          });
         } else {
           triggerMiniBurst(rightRefs.current[rId] || leftRefs.current[lId]);
         }
@@ -222,7 +262,7 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
             initRound(round + 1);
           } else {
             setIsGameOver(true);
-            onComplete?.(score + 20);
+            onComplete?.(finalScore);
           }
         }, 1200);
       } else {

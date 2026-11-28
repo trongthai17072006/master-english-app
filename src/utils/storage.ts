@@ -1,6 +1,12 @@
 import { deepNormalizeText, normalizeVietnameseText } from './textNormalization';
-import { dataRepository } from '../services/dataRepository';
 import { sanitizeMistakeText } from '../services/dataSanitizationService';
+import {
+  CorrectionStatus,
+  getPendingCorrectionItemsCount,
+  syncCorrectionItemRecord,
+  updateCorrectionItemStatus,
+  resolveAllCorrectionItemsCloud
+} from '../services/cloudSyncModules';
 
 export interface MistakeRecord {
   id: string;
@@ -11,6 +17,8 @@ export interface MistakeRecord {
   explanation: string;
   sourceMode: string;
   timestamp: number;
+  status?: CorrectionStatus;
+  errorType?: string;
 }
 
 export interface UserStats {
@@ -89,7 +97,6 @@ export function saveMasteredWordIds(ids: string[]): void {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('master-english-word-progress-changed'));
     }
-    void dataRepository.syncMasteredWordsArray(uniqueIds);
   } catch {}
 }
 
@@ -113,16 +120,25 @@ export function getMistakes(): MistakeRecord[] {
     const raw = localStorage.getItem(STORAGE_KEYS.MISTAKES);
     const parsed = raw ? JSON.parse(raw) : [];
     const list: MistakeRecord[] = Array.isArray(parsed) ? deepNormalizeText(parsed) : [];
-    return list.map((m) => ({
-      ...m,
-      question: sanitizeMistakeText(m.question || ''),
-      userAnswer: sanitizeMistakeText(m.userAnswer || ''),
-      correctAnswer: sanitizeMistakeText(m.correctAnswer || ''),
-      explanation: sanitizeMistakeText(m.explanation || ''),
-    }));
+    return list
+      .filter((m) => m && m.status !== 'resolved')
+      .map((m) => ({
+        ...m,
+        status: m.status || 'pending',
+        question: sanitizeMistakeText(m.question || ''),
+        userAnswer: sanitizeMistakeText(m.userAnswer || ''),
+        correctAnswer: sanitizeMistakeText(m.correctAnswer || ''),
+        explanation: sanitizeMistakeText(m.explanation || ''),
+      }));
   } catch {
     return [];
   }
+}
+
+export function getPendingMistakesCount(): number {
+  const fromCorrections = getPendingCorrectionItemsCount();
+  if (fromCorrections > 0) return fromCorrections;
+  return getMistakes().filter((m) => m.status !== 'resolved').length;
 }
 
 export function saveMistake(record: Omit<MistakeRecord, 'id' | 'timestamp'>): void {
@@ -134,12 +150,34 @@ export function saveMistake(record: Omit<MistakeRecord, 'id' | 'timestamp'>): vo
     if (!exists) {
       const newRecord: MistakeRecord = {
         ...normalizedRecord,
+        status: normalizedRecord.status || 'pending',
         id: 'mistake_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
         timestamp: Date.now(),
       };
       localStorage.setItem(STORAGE_KEYS.MISTAKES, JSON.stringify([newRecord, ...current].slice(0, 100)));
-      void dataRepository.syncMistakeRecord(newRecord);
+      void syncCorrectionItemRecord({
+        sourceRefId: newRecord.id,
+        sourceModule: newRecord.sourceMode || 'Quiz',
+        errorType: newRecord.errorType || 'vocabulary_usage',
+        originalText: newRecord.userAnswer || newRecord.question || '',
+        correctedText: newRecord.correctAnswer || '',
+        explanation: newRecord.explanation || '',
+        status: newRecord.status || 'pending',
+        metadata: { question: newRecord.question || '', wordId: newRecord.wordId || null }
+      });
     }
+  } catch {}
+}
+
+export function updateMistakeStatus(id: string, status: CorrectionStatus): void {
+  try {
+    const current = getMistakes();
+    const updated =
+      status === 'resolved'
+        ? current.filter((m) => m.id !== id)
+        : current.map((m) => (m.id === id ? { ...m, status } : m));
+    localStorage.setItem(STORAGE_KEYS.MISTAKES, JSON.stringify(updated));
+    void updateCorrectionItemStatus(id, status);
   } catch {}
 }
 
@@ -148,14 +186,14 @@ export function removeMistake(id: string): void {
     const current = getMistakes();
     const updated = current.filter(m => m.id !== id);
     localStorage.setItem(STORAGE_KEYS.MISTAKES, JSON.stringify(updated));
-    void dataRepository.deleteMistakeFromCloud(id);
+    void updateCorrectionItemStatus(id, 'resolved');
   } catch {}
 }
 
 export function clearAllMistakes(): void {
   try {
     localStorage.removeItem(STORAGE_KEYS.MISTAKES);
-    void dataRepository.clearAllMistakesFromCloud();
+    void resolveAllCorrectionItemsCloud();
   } catch {}
 }
 
@@ -180,8 +218,6 @@ export function getUserStats(): UserStats {
   }
 }
 
-export const getStats = getUserStats;
-
 export function recordQuizAnswer(isCorrect: boolean): UserStats {
   const stats = getUserStats();
   stats.totalQuestionsAnswered += 1;
@@ -196,7 +232,6 @@ export function recordQuizAnswer(isCorrect: boolean): UserStats {
   }
   try {
     localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(stats));
-    void dataRepository.syncUserStatsRecord(stats);
   } catch {}
   return stats;
 }
@@ -206,6 +241,5 @@ export function incrementQuizCount(): void {
   stats.quizzesTaken += 1;
   try {
     localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(stats));
-    void dataRepository.syncUserStatsRecord(stats);
   } catch {}
 }

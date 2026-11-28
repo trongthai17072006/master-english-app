@@ -34,6 +34,8 @@ import {
   VINTAGE_EDITORIAL_ASSETS,
   VintageEngravingFrame
 } from '../VintageNewspaperIllustrations';
+import { dataRepository } from '../../services/dataRepository';
+import { syncUserDocumentRecord, logStudyActivity } from '../../services/cloudSyncModules';
 
 export const VSTEP_PDF_PROGRESS_STORAGE_KEY = 'master_english_vstep_pdf_bank_progress_v1';
 
@@ -98,7 +100,19 @@ export const VstepPdfUnlimitedBankTab: React.FC<VstepPdfUnlimitedBankTabProps> =
 
   useEffect(() => {
     savePdfBankProgress(progress);
+    const timer = window.setTimeout(() => {
+      void dataRepository.syncChallengeAuxiliaryState();
+    }, 600);
+    return () => window.clearTimeout(timer);
   }, [progress]);
+
+  useEffect(() => {
+    const handleCloudSynced = () => {
+      setProgress(loadPdfBankProgress());
+    };
+    window.addEventListener('master-english-cloud-synced', handleCloudSynced);
+    return () => window.removeEventListener('master-english-cloud-synced', handleCloudSynced);
+  }, []);
 
   const setItemStatus = (id: string, status: ItemLearningStatus) => {
     setProgress(prev => ({
@@ -108,11 +122,41 @@ export const VstepPdfUnlimitedBankTab: React.FC<VstepPdfUnlimitedBankTabProps> =
         [id]: status
       }
     }));
+    void syncUserDocumentRecord({
+      doc_key: `vstep_bank:${id}`,
+      title: id,
+      category: `vstep_bank_${activeSubTab}`,
+      content: '',
+      notes: '',
+      is_bookmarked: progress.favorites.includes(id),
+      is_read: status === 'completed',
+      metadata: { itemStatus: status, subTab: activeSubTab }
+    });
+    if (status === 'completed') {
+      void logStudyActivity({
+        module: 'issue_60',
+        action: 'vstep_bank_item_completed',
+        referenceId: id,
+        durationSeconds: 45,
+        metadata: { subTab: activeSubTab }
+      });
+    }
   };
 
   const toggleFavorite = (id: string) => {
     setProgress(prev => {
       const exists = prev.favorites.includes(id);
+      const nextFav = !exists;
+      void syncUserDocumentRecord({
+        doc_key: `vstep_bank:${id}`,
+        title: id,
+        category: `vstep_bank_${activeSubTab}`,
+        content: '',
+        notes: '',
+        is_bookmarked: nextFav,
+        is_read: prev.itemStatus[id] === 'completed',
+        metadata: { itemStatus: prev.itemStatus[id] || 'unlearned', subTab: activeSubTab }
+      });
       return {
         ...prev,
         favorites: exists ? prev.favorites.filter(f => f !== id) : [...prev.favorites, id]

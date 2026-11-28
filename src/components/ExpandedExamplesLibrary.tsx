@@ -18,6 +18,11 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import {
+  syncUserDocumentRecord,
+  syncWorkshopSubmission,
+  logStudyActivity
+} from '../services/cloudSyncModules';
+import {
   EXPANDED_PDF_KNOWLEDGE_LIBRARY,
   CATEGORY_METADATA,
   PDF_SOURCE_METADATA,
@@ -249,10 +254,24 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
 
   const toggleSaved = React.useCallback((id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    setSavedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  }, []);
+    const targetItem = allStructures.find((s) => s.id === id);
+    setSavedIds((prev) => {
+      const nextBookmarked = !prev.includes(id);
+      if (targetItem) {
+        void syncUserDocumentRecord({
+          doc_key: `pdf_structure:${id}`,
+          title: targetItem.structureName,
+          category: 'administrative_regulations',
+          content: `${targetItem.formula}\n${targetItem.originalPdfExample}`,
+          notes: targetItem.meaningVi,
+          is_bookmarked: nextBookmarked,
+          is_read: learnedIds.includes(id),
+          metadata: { pdfItemNumber: targetItem.pdfItemNumber, difficulty: targetItem.difficulty }
+        });
+      }
+      return nextBookmarked ? [...prev, id] : prev.filter((item) => item !== id);
+    });
+  }, [allStructures, learnedIds]);
 
   const filteredStructures = useMemo(() => {
     return allStructures.filter((item) => {
@@ -354,6 +373,29 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
         });
       }
     }
+
+    if (targetItem) {
+      const nextLearned = !isCurrentlyLearned;
+      void syncUserDocumentRecord({
+        doc_key: `pdf_structure:${id}`,
+        title: targetItem.structureName,
+        category: 'administrative_regulations',
+        content: `${targetItem.formula}\n${targetItem.originalPdfExample}`,
+        notes: targetItem.meaningVi,
+        is_bookmarked: savedIds.includes(id),
+        is_read: nextLearned,
+        metadata: { pdfItemNumber: targetItem.pdfItemNumber, difficulty: targetItem.difficulty }
+      });
+      if (nextLearned) {
+        void logStudyActivity({
+          module: 'specialized_workshop',
+          action: 'administrative_regulation_mastered',
+          referenceId: id,
+          durationSeconds: 45,
+          metadata: { workshopType: 'administrative_regulations', title: targetItem.structureName }
+        });
+      }
+    }
   };
 
   const handleUndoToast = () => {
@@ -386,6 +428,26 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
     };
     setUserNotes((prev) => [newNote, ...prev]);
     setCustomSentenceInput('');
+    const targetItem = allStructures.find((s) => s.id === structureId);
+    void syncUserDocumentRecord({
+      doc_key: `pdf_note:${newNote.id}`,
+      title: targetItem ? `Ghi chú: ${targetItem.structureName}` : `Ghi chú ${structureId}`,
+      category: 'administrative_regulations_note',
+      content: trimmed,
+      notes: trimmed,
+      is_bookmarked: true,
+      is_read: true,
+      metadata: { structureId, noteId: newNote.id }
+    });
+    void syncWorkshopSubmission({
+      workshop_type: 'administrative_regulations',
+      item_id: `${structureId}_note_${newNote.id}`,
+      title: targetItem ? targetItem.structureName : structureId,
+      user_content: trimmed,
+      payload: { structureId, formula: targetItem?.formula || '', noteId: newNote.id },
+      is_bookmarked: true,
+      status: 'completed'
+    });
   };
 
   const handleDeleteNote = (noteId: string) => {
@@ -421,7 +483,7 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
       });
       const result = await resp.json();
       const approved = Boolean(result?.approved);
-      setDraftEvalResult({
+      const evalPayload = {
         approved,
         score: Number(result?.score) || (approved ? 7.5 : 5.0),
         feedbackVi:
@@ -430,6 +492,36 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
             ? 'Bản thảo đạt chuẩn học thuật! Tòa Soạn đã đóng dấu ĐÃ THUỘC (+25 XP).'
             : 'Câu chưa áp dụng đúng công thức yêu cầu. Hãy điều chỉnh lại theo gợi ý.'),
         improvedSuggestionEn: result?.improvedSuggestionEn || trimmed,
+      };
+      setDraftEvalResult(evalPayload);
+
+      void syncWorkshopSubmission({
+        workshop_type: 'administrative_regulations',
+        item_id: structure.id,
+        title: structure.structureName,
+        user_content: trimmed,
+        payload: {
+          pdfItemNumber: structure.pdfItemNumber,
+          formula: structure.formula,
+          approved
+        },
+        ai_feedback: evalPayload,
+        score: evalPayload.score,
+        is_bookmarked: savedIds.includes(structure.id),
+        status: approved ? 'reviewed' : 'in_progress'
+      });
+
+      void logStudyActivity({
+        module: 'specialized_workshop',
+        action: 'administrative_regulation_evaluated',
+        referenceId: structure.id,
+        durationSeconds: 60,
+        metadata: {
+          workshopType: 'administrative_regulations',
+          title: structure.structureName,
+          score: evalPayload.score,
+          approved
+        }
       });
 
       if (approved) {
@@ -442,6 +534,16 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
           createdAt: new Date().toLocaleDateString('vi-VN'),
         };
         setUserNotes((prev) => [newNote, ...prev]);
+        void syncUserDocumentRecord({
+          doc_key: `pdf_structure:${structure.id}`,
+          title: structure.structureName,
+          category: 'administrative_regulations',
+          content: `${structure.formula}\n${structure.originalPdfExample}`,
+          notes: trimmed,
+          is_bookmarked: savedIds.includes(structure.id),
+          is_read: true,
+          metadata: { pdfItemNumber: structure.pdfItemNumber, approved: true }
+        });
         triggerMiniBurst();
         setToast({
           id: structure.id,

@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import confetti from 'canvas-confetti';
-import { Award, CheckCircle2, Flame, Sparkles, ArrowRight, X } from 'lucide-react';
+import { MilestoneDispatchModal } from '../components/MilestoneDispatchModal';
 import {
   SessionRecord,
   ActiveSessionState,
@@ -28,7 +27,8 @@ import {
   applyDailyStreakUpdate,
   evaluateDayMilestoneLevelUp,
   calculateVerifiedLevel,
-  createDefaultRoadmapDay
+  createDefaultRoadmapDay,
+  advanceRoadmapToNextDay
 } from '../services/milestoneEngine';
 import {
   triggerPostSessionAutoEmail,
@@ -36,7 +36,7 @@ import {
 } from '../services/gmailService';
 import { VOCAB_DATABASE } from '../data/vocabularyData';
 import { getOxford30AsVocabItems } from '../data/academicLexiconEnrichment';
-import { getMistakes } from '../utils/storage';
+import { getMistakes, getPendingMistakesCount } from '../utils/storage';
 import {
   getChallengeOverallSummary,
   ChallengeOverallSummary,
@@ -68,6 +68,9 @@ export interface UserProfileData {
   avatarPose: string;
   customAvatarUrl?: string;
   membership: string;
+  pressTitle?: string;
+  bio?: string;
+  badges?: string[];
 }
 
 export interface LevelUpCelebrationData {
@@ -86,6 +89,7 @@ interface AnalyticsContextType {
   roadmapDays: Record<number, RoadmapDay>;
   currentDayNumber: number;
   setCurrentDayNumber: (dayNumber: number) => void;
+  advanceToNextDay: (fromDay?: number) => void;
   session: {
     isRunning: boolean;
     startTime: number | null;
@@ -280,6 +284,10 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [milestoneStore, setMilestoneStore] = useState<PersistedMilestoneStore>(() =>
     loadMilestoneStore(userProfile.name)
   );
+  const milestoneStoreRef = useRef<PersistedMilestoneStore>(milestoneStore);
+  useEffect(() => {
+    milestoneStoreRef.current = milestoneStore;
+  }, [milestoneStore]);
   const [levelUpModalData, setLevelUpModalData] = useState<LevelUpCelebrationData | null>(null);
 
   // 3. Real Stored Data States
@@ -289,7 +297,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [wordProgressMap, setWordProgressMap] = useState<Record<string, WordProgressRecord>>(() =>
     getWordProgressMap()
   );
-  const [mistakesCount, setMistakesCount] = useState<number>(() => getMistakes().length);
+  const [mistakesCount, setMistakesCount] = useState<number>(() => getPendingMistakesCount());
   const [challengeSummary, setChallengeSummary] = useState<ChallengeOverallSummary>(() =>
     getChallengeOverallSummary()
   );
@@ -361,15 +369,8 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     (dayNumber: number, newLevel: number) => {
       setLevelUpModalData({ dayNumber, newLevel });
       showToast(
-        `🎉 Chúc mừng! Bạn đã hoàn thành 4/4 nhiệm vụ Ngày ${dayNumber} và đạt Level ${newLevel}!`
+        `Hoàn thành 4/4 nhiệm vụ Ngày ${dayNumber} — Lên cấp Level ${newLevel}.`
       );
-      try {
-        confetti({
-          particleCount: 70,
-          spread: 70,
-          origin: { y: 0.6 }
-        });
-      } catch {}
     },
     [showToast]
   );
@@ -377,43 +378,50 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Milestone Store Actions (Idempotent Level Engine + Calendar Streak Engine)
   const setCurrentDayNumber = useCallback((dayNumber: number) => {
     const clamped = Math.max(1, Math.min(60, dayNumber));
+    const prev = milestoneStoreRef.current;
+    const next: PersistedMilestoneStore = {
+      ...prev,
+      currentDayNumber: clamped,
+      roadmapDays: {
+        ...prev.roadmapDays,
+        [clamped]: prev.roadmapDays[clamped] || createDefaultRoadmapDay(clamped)
+      }
+    };
+    milestoneStoreRef.current = next;
+    setMilestoneStore(next);
+    saveMilestoneStore(next);
     setActiveChallengeDay(clamped);
     setChallengeSummary(getChallengeOverallSummary());
-    setMilestoneStore(prev => {
-      const next: PersistedMilestoneStore = {
-        ...prev,
-        currentDayNumber: clamped,
-        roadmapDays: {
-          ...prev.roadmapDays,
-          [clamped]: prev.roadmapDays[clamped] || createDefaultRoadmapDay(clamped)
-        }
-      };
-      saveMilestoneStore(next);
-      return next;
-    });
   }, []);
+
+  const advanceToNextDay = useCallback(
+    (fromDay?: number) => {
+      const prev = milestoneStoreRef.current;
+      const { updatedStore, nextDay } = advanceRoadmapToNextDay(prev, fromDay);
+      milestoneStoreRef.current = updatedStore;
+      setMilestoneStore(updatedStore);
+      saveMilestoneStore(updatedStore);
+      setActiveChallengeDay(nextDay);
+      setChallengeSummary(getChallengeOverallSummary());
+      setLevelUpModalData(null);
+      showToast(`Đã chuyển sang Kỳ #${String(nextDay).padStart(2, '0')} / 60.`);
+    },
+    [showToast]
+  );
 
   const checkAndAwardLevel = useCallback(
     (dayNumber: number): boolean => {
-      let didLevelUp = false;
-      let awardedLevel = 1;
       const clampedDay = Math.max(1, Math.min(60, dayNumber));
-
-      setMilestoneStore(prev => {
-        const result = evaluateDayMilestoneLevelUp(prev, clampedDay);
-        if (result.leveledUp) {
-          didLevelUp = true;
-          awardedLevel = result.newLevel;
-          saveMilestoneStore(result.updatedStore);
-          return result.updatedStore;
-        }
-        return prev;
-      });
-
-      if (didLevelUp) {
-        triggerLevelUpCelebration(clampedDay, awardedLevel);
+      const prev = milestoneStoreRef.current;
+      const result = evaluateDayMilestoneLevelUp(prev, clampedDay);
+      if (result.leveledUp) {
+        milestoneStoreRef.current = result.updatedStore;
+        setMilestoneStore(result.updatedStore);
+        saveMilestoneStore(result.updatedStore);
+        triggerLevelUpCelebration(clampedDay, result.newLevel);
+        return true;
       }
-      return didLevelUp;
+      return false;
     },
     [triggerLevelUpCelebration]
   );
@@ -421,59 +429,53 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const completeTask = useCallback(
     (dayNumber: number, taskId: string) => {
       const clampedDay = Math.max(1, Math.min(60, dayNumber));
-      let didLevelUp = false;
-      let awardedLevel = 1;
-      let newlyCompletedTitle: string | null = null;
+      const prev = milestoneStoreRef.current;
+      const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
+      const existingTask = dayObj.tasks.find(t => t.id === taskId);
 
-      setMilestoneStore(prev => {
-        const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
-        const existingTask = dayObj.tasks.find(t => t.id === taskId);
-        if (existingTask && existingTask.completed) {
-          // Already completed; still ensure level check is evaluated idempotently
-          const evalRes = evaluateDayMilestoneLevelUp(prev, clampedDay);
-          if (evalRes.leveledUp) {
-            didLevelUp = true;
-            awardedLevel = evalRes.newLevel;
-            saveMilestoneStore(evalRes.updatedStore);
-            return evalRes.updatedStore;
-          }
-          return prev;
-        }
-
-        const updatedTasks = dayObj.tasks.map(t => {
-          if (t.id === taskId) {
-            newlyCompletedTitle = t.title;
-            return { ...t, completed: true, status: 'done' as const };
-          }
-          return t;
-        });
-
-        const { updatedUser } = applyDailyStreakUpdate(prev.user);
-
-        const intermediateStore: PersistedMilestoneStore = {
-          ...prev,
-          user: updatedUser,
-          roadmapDays: {
-            ...prev.roadmapDays,
-            [clampedDay]: {
-              ...dayObj,
-              tasks: updatedTasks
-            }
-          }
-        };
-
-        const evalRes = evaluateDayMilestoneLevelUp(intermediateStore, clampedDay);
+      if (existingTask && existingTask.completed) {
+        const evalRes = evaluateDayMilestoneLevelUp(prev, clampedDay);
         if (evalRes.leveledUp) {
-          didLevelUp = true;
-          awardedLevel = evalRes.newLevel;
+          milestoneStoreRef.current = evalRes.updatedStore;
+          setMilestoneStore(evalRes.updatedStore);
+          saveMilestoneStore(evalRes.updatedStore);
+          playTier4Stamp();
+          triggerLevelUpCelebration(clampedDay, evalRes.newLevel);
         }
-        saveMilestoneStore(evalRes.updatedStore);
-        return evalRes.updatedStore;
+        return;
+      }
+
+      let newlyCompletedTitle: string | null = null;
+      const updatedTasks = dayObj.tasks.map(t => {
+        if (t.id === taskId) {
+          newlyCompletedTitle = t.title;
+          return { ...t, completed: true, status: 'done' as const };
+        }
+        return t;
       });
 
-      if (didLevelUp) {
+      const { updatedUser } = applyDailyStreakUpdate(prev.user);
+
+      const intermediateStore: PersistedMilestoneStore = {
+        ...prev,
+        user: updatedUser,
+        roadmapDays: {
+          ...prev.roadmapDays,
+          [clampedDay]: {
+            ...dayObj,
+            tasks: updatedTasks
+          }
+        }
+      };
+
+      const evalRes = evaluateDayMilestoneLevelUp(intermediateStore, clampedDay);
+      milestoneStoreRef.current = evalRes.updatedStore;
+      setMilestoneStore(evalRes.updatedStore);
+      saveMilestoneStore(evalRes.updatedStore);
+
+      if (evalRes.leveledUp) {
         playTier4Stamp();
-        triggerLevelUpCelebration(clampedDay, awardedLevel);
+        triggerLevelUpCelebration(clampedDay, evalRes.newLevel);
       } else if (newlyCompletedTitle) {
         playTier4Stamp();
         showToast(`✅ Đã hoàn thành nhiệm vụ: "${newlyCompletedTitle}"`);
@@ -485,53 +487,46 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const toggleTask = useCallback(
     (dayNumber: number, taskId: string) => {
       const clampedDay = Math.max(1, Math.min(60, dayNumber));
-      let didLevelUp = false;
-      let awardedLevel = 1;
+      const prev = milestoneStoreRef.current;
+      const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
+      let becameCompleted = false;
 
-      setMilestoneStore(prev => {
-        const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
-        let becameCompleted = false;
-
-        const updatedTasks = dayObj.tasks.map(t => {
-          if (t.id !== taskId) return t;
-          const nextCompleted = !t.completed;
-          if (nextCompleted) becameCompleted = true;
-          return {
-            ...t,
-            completed: nextCompleted,
-            status: (nextCompleted ? 'done' : 'todo') as 'done' | 'todo'
-          };
-        });
-
-        const nextUser = becameCompleted
-          ? applyDailyStreakUpdate(prev.user).updatedUser
-          : prev.user;
-
-        const intermediateStore: PersistedMilestoneStore = {
-          ...prev,
-          user: nextUser,
-          roadmapDays: {
-            ...prev.roadmapDays,
-            [clampedDay]: {
-              ...dayObj,
-              tasks: updatedTasks
-              // Note: rewardClaimed is NEVER reset to false when unchecking (strict idempotency!)
-            }
-          }
+      const updatedTasks = dayObj.tasks.map(t => {
+        if (t.id !== taskId) return t;
+        const nextCompleted = !t.completed;
+        if (nextCompleted) becameCompleted = true;
+        return {
+          ...t,
+          completed: nextCompleted,
+          status: (nextCompleted ? 'done' : 'todo') as 'done' | 'todo'
         };
-
-        const evalRes = evaluateDayMilestoneLevelUp(intermediateStore, clampedDay);
-        if (evalRes.leveledUp) {
-          didLevelUp = true;
-          awardedLevel = evalRes.newLevel;
-        }
-        saveMilestoneStore(evalRes.updatedStore);
-        return evalRes.updatedStore;
       });
 
-      if (didLevelUp) {
+      const nextUser = becameCompleted
+        ? applyDailyStreakUpdate(prev.user).updatedUser
+        : prev.user;
+
+      const intermediateStore: PersistedMilestoneStore = {
+        ...prev,
+        user: nextUser,
+        roadmapDays: {
+          ...prev.roadmapDays,
+          [clampedDay]: {
+            ...dayObj,
+            tasks: updatedTasks
+            // Note: rewardClaimed is NEVER reset to false when unchecking (strict idempotency!)
+          }
+        }
+      };
+
+      const evalRes = evaluateDayMilestoneLevelUp(intermediateStore, clampedDay);
+      milestoneStoreRef.current = evalRes.updatedStore;
+      setMilestoneStore(evalRes.updatedStore);
+      saveMilestoneStore(evalRes.updatedStore);
+
+      if (evalRes.leveledUp) {
         playTier4Stamp();
-        triggerLevelUpCelebration(clampedDay, awardedLevel);
+        triggerLevelUpCelebration(clampedDay, evalRes.newLevel);
       } else {
         playTier4Stamp();
         showToast('Đã cập nhật trạng thái nhiệm vụ trong ngày!');
@@ -543,54 +538,48 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const cycleTaskStatus = useCallback(
     (dayNumber: number, taskId: string) => {
       const clampedDay = Math.max(1, Math.min(60, dayNumber));
-      let didLevelUp = false;
-      let awardedLevel = 1;
+      const prev = milestoneStoreRef.current;
+      const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
+      let becameCompleted = false;
 
-      setMilestoneStore(prev => {
-        const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
-        let becameCompleted = false;
-
-        const updatedTasks = dayObj.tasks.map(t => {
-          if (t.id !== taskId) return t;
-          const currentSt = t.completed ? 'done' : t.status || 'todo';
-          const nextSt: 'done' | 'in_progress' | 'todo' =
-            currentSt === 'todo' ? 'in_progress' : currentSt === 'in_progress' ? 'done' : 'todo';
-          const nextCompleted = nextSt === 'done';
-          if (nextCompleted) becameCompleted = true;
-          return {
-            ...t,
-            status: nextSt,
-            completed: nextCompleted
-          };
-        });
-
-        const nextUser = becameCompleted
-          ? applyDailyStreakUpdate(prev.user).updatedUser
-          : prev.user;
-
-        const intermediateStore: PersistedMilestoneStore = {
-          ...prev,
-          user: nextUser,
-          roadmapDays: {
-            ...prev.roadmapDays,
-            [clampedDay]: {
-              ...dayObj,
-              tasks: updatedTasks
-            }
-          }
+      const updatedTasks = dayObj.tasks.map(t => {
+        if (t.id !== taskId) return t;
+        const currentSt = t.completed ? 'done' : t.status || 'todo';
+        const nextSt: 'done' | 'in_progress' | 'todo' =
+          currentSt === 'todo' ? 'in_progress' : currentSt === 'in_progress' ? 'done' : 'todo';
+        const nextCompleted = nextSt === 'done';
+        if (nextCompleted) becameCompleted = true;
+        return {
+          ...t,
+          status: nextSt,
+          completed: nextCompleted
         };
-
-        const evalRes = evaluateDayMilestoneLevelUp(intermediateStore, clampedDay);
-        if (evalRes.leveledUp) {
-          didLevelUp = true;
-          awardedLevel = evalRes.newLevel;
-        }
-        saveMilestoneStore(evalRes.updatedStore);
-        return evalRes.updatedStore;
       });
 
-      if (didLevelUp) {
-        triggerLevelUpCelebration(clampedDay, awardedLevel);
+      const nextUser = becameCompleted
+        ? applyDailyStreakUpdate(prev.user).updatedUser
+        : prev.user;
+
+      const intermediateStore: PersistedMilestoneStore = {
+        ...prev,
+        user: nextUser,
+        roadmapDays: {
+          ...prev.roadmapDays,
+          [clampedDay]: {
+            ...dayObj,
+            tasks: updatedTasks
+          }
+        }
+      };
+
+      const evalRes = evaluateDayMilestoneLevelUp(intermediateStore, clampedDay);
+      milestoneStoreRef.current = evalRes.updatedStore;
+      setMilestoneStore(evalRes.updatedStore);
+      saveMilestoneStore(evalRes.updatedStore);
+
+      if (evalRes.leveledUp) {
+        playTier4Stamp();
+        triggerLevelUpCelebration(clampedDay, evalRes.newLevel);
       }
     },
     [triggerLevelUpCelebration]
@@ -601,25 +590,24 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const trimmed = newTitle.trim();
       if (!trimmed) return;
       const clampedDay = Math.max(1, Math.min(60, dayNumber));
-
-      setMilestoneStore(prev => {
-        const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
-        const updatedTasks = dayObj.tasks.map(t =>
-          t.id === taskId ? { ...t, title: trimmed } : t
-        );
-        const nextStore: PersistedMilestoneStore = {
-          ...prev,
-          roadmapDays: {
-            ...prev.roadmapDays,
-            [clampedDay]: {
-              ...dayObj,
-              tasks: updatedTasks
-            }
+      const prev = milestoneStoreRef.current;
+      const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
+      const updatedTasks = dayObj.tasks.map(t =>
+        t.id === taskId ? { ...t, title: trimmed } : t
+      );
+      const nextStore: PersistedMilestoneStore = {
+        ...prev,
+        roadmapDays: {
+          ...prev.roadmapDays,
+          [clampedDay]: {
+            ...dayObj,
+            tasks: updatedTasks
           }
-        };
-        saveMilestoneStore(nextStore);
-        return nextStore;
-      });
+        }
+      };
+      milestoneStoreRef.current = nextStore;
+      setMilestoneStore(nextStore);
+      saveMilestoneStore(nextStore);
       showToast('Đã lưu nội dung nhiệm vụ!');
     },
     [showToast]
@@ -630,29 +618,28 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const trimmed = title.trim();
       if (!trimmed) return;
       const clampedDay = Math.max(1, Math.min(60, dayNumber));
-
-      setMilestoneStore(prev => {
-        const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
-        const newTask: TaskItem = {
-          id: `custom_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
-          title: trimmed,
-          completed: false,
-          status: 'todo',
-          isCore: dayObj.tasks.filter(t => t.isCore).length < 4
-        };
-        const nextStore: PersistedMilestoneStore = {
-          ...prev,
-          roadmapDays: {
-            ...prev.roadmapDays,
-            [clampedDay]: {
-              ...dayObj,
-              tasks: [...dayObj.tasks, newTask]
-            }
+      const prev = milestoneStoreRef.current;
+      const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
+      const newTask: TaskItem = {
+        id: `custom_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
+        title: trimmed,
+        completed: false,
+        status: 'todo',
+        isCore: dayObj.tasks.filter(t => t.isCore).length < 4
+      };
+      const nextStore: PersistedMilestoneStore = {
+        ...prev,
+        roadmapDays: {
+          ...prev.roadmapDays,
+          [clampedDay]: {
+            ...dayObj,
+            tasks: [...dayObj.tasks, newTask]
           }
-        };
-        saveMilestoneStore(nextStore);
-        return nextStore;
-      });
+        }
+      };
+      milestoneStoreRef.current = nextStore;
+      setMilestoneStore(nextStore);
+      saveMilestoneStore(nextStore);
       showToast(`Đã thêm nhiệm vụ: "${trimmed}"`);
     },
     [showToast]
@@ -661,21 +648,21 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const deleteTask = useCallback(
     (dayNumber: number, taskId: string) => {
       const clampedDay = Math.max(1, Math.min(60, dayNumber));
-      setMilestoneStore(prev => {
-        const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
-        const nextStore: PersistedMilestoneStore = {
-          ...prev,
-          roadmapDays: {
-            ...prev.roadmapDays,
-            [clampedDay]: {
-              ...dayObj,
-              tasks: dayObj.tasks.filter(t => t.id !== taskId)
-            }
+      const prev = milestoneStoreRef.current;
+      const dayObj = prev.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
+      const nextStore: PersistedMilestoneStore = {
+        ...prev,
+        roadmapDays: {
+          ...prev.roadmapDays,
+          [clampedDay]: {
+            ...dayObj,
+            tasks: dayObj.tasks.filter(t => t.id !== taskId)
           }
-        };
-        saveMilestoneStore(nextStore);
-        return nextStore;
-      });
+        }
+      };
+      milestoneStoreRef.current = nextStore;
+      setMilestoneStore(nextStore);
+      saveMilestoneStore(nextStore);
       showToast('Đã xóa nhiệm vụ khỏi danh sách!');
     },
     [showToast]
@@ -702,11 +689,13 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setUserProfile(resolvedProfile);
     setCompletedSessions(getCompletedSessions());
     setWordProgressMap(getWordProgressMap());
-    setMistakesCount(getMistakes().length);
+    setMistakesCount(getPendingMistakesCount());
     const updatedChallengeSummary = getChallengeOverallSummary();
     setChallengeSummary(updatedChallengeSummary);
     setIsDarkMode(getSavedThemePreference() === 'dark');
-    setMilestoneStore(loadMilestoneStore(resolvedProfile.name));
+    const loadedMs = loadMilestoneStore(resolvedProfile.name);
+    milestoneStoreRef.current = loadedMs;
+    setMilestoneStore(loadedMs);
 
     const savedActive = getActiveSession();
     if (savedActive) {
@@ -759,7 +748,9 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           timerRef.current = null;
         }
         setUserProfile(deepNormalizeText(defaultProfile));
-        setMilestoneStore(createCleanMilestoneStore(''));
+        const cleanMs = createCleanMilestoneStore('');
+        milestoneStoreRef.current = cleanMs;
+        setMilestoneStore(cleanMs);
         setCompletedSessions([]);
         setWordProgressMap({});
         setMistakesCount(0);
@@ -785,19 +776,19 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const nextDay = customEv.detail?.day;
       setChallengeSummary(getChallengeOverallSummary());
       if (typeof nextDay === 'number' && nextDay >= 1 && nextDay <= 60) {
-        setMilestoneStore(prev => {
-          if (prev.currentDayNumber === nextDay) return prev;
-          const updated: PersistedMilestoneStore = {
-            ...prev,
-            currentDayNumber: nextDay,
-            roadmapDays: {
-              ...prev.roadmapDays,
-              [nextDay]: prev.roadmapDays[nextDay] || createDefaultRoadmapDay(nextDay)
-            }
-          };
-          saveMilestoneStore(updated);
-          return updated;
-        });
+        const prev = milestoneStoreRef.current;
+        if (prev.currentDayNumber === nextDay) return;
+        const updated: PersistedMilestoneStore = {
+          ...prev,
+          currentDayNumber: nextDay,
+          roadmapDays: {
+            ...prev.roadmapDays,
+            [nextDay]: prev.roadmapDays[nextDay] || createDefaultRoadmapDay(nextDay)
+          }
+        };
+        milestoneStoreRef.current = updated;
+        setMilestoneStore(updated);
+        saveMilestoneStore(updated);
       }
     };
     const handleCrossTabStorage = (e: StorageEvent) => {
@@ -1071,62 +1062,57 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setIsSummaryModalOpen(true);
 
       // Update daily tasks & evaluate whether all 4 core tasks are completed to award +1 Level
-      const targetDayNum = milestoneStore.currentDayNumber;
-      let leveledUpInfo: { newLevel: number; dayNumber: number } | null = null;
-
-      setMilestoneStore(prev => {
-        const dayObj = prev.roadmapDays[targetDayNum] || createDefaultRoadmapDay(targetDayNum);
-        const updatedTasks = dayObj.tasks.map(t => {
-          if (
-            t.id === CORE_TASK_IDS.COLLOCATIONS &&
-            completed.quizQuestionsAnswered > 0
-          ) {
-            return { ...t, completed: true, status: 'done' as const };
-          }
-          if (
-            t.id === CORE_TASK_IDS.MISTAKES &&
-            (completed.mistakesResolved > 0 ||
-              completed.topics.includes('Ngân Hàng Lỗi Sai'))
-          ) {
-            return { ...t, completed: true, status: 'done' as const };
-          }
-          if (t.id === CORE_TASK_IDS.VOCAB_15 && completed.wordsMastered.length > 0) {
-            return { ...t, completed: true, status: 'done' as const };
-          }
-          return t;
-        });
-
-        const { updatedUser } = applyDailyStreakUpdate(prev.user);
-
-        const candidateStore: PersistedMilestoneStore = {
-          ...prev,
-          user: {
-            ...updatedUser,
-            level: calculateVerifiedLevel(prev.roadmapDays)
-          },
-          roadmapDays: {
-            ...prev.roadmapDays,
-            [targetDayNum]: {
-              ...dayObj,
-              tasks: updatedTasks
-            }
-          }
-        };
-
-        const evalRes = evaluateDayMilestoneLevelUp(candidateStore, targetDayNum);
-        if (evalRes.leveledUp && evalRes.claimedDayNumber) {
-          leveledUpInfo = {
-            newLevel: evalRes.newLevel,
-            dayNumber: evalRes.claimedDayNumber
-          };
+      const prevMs = milestoneStoreRef.current;
+      const targetDayNum = prevMs.currentDayNumber;
+      const dayObj = prevMs.roadmapDays[targetDayNum] || createDefaultRoadmapDay(targetDayNum);
+      const updatedTasks = dayObj.tasks.map(t => {
+        if (
+          t.id === CORE_TASK_IDS.COLLOCATIONS &&
+          completed.quizQuestionsAnswered > 0
+        ) {
+          return { ...t, completed: true, status: 'done' as const };
         }
-
-        saveMilestoneStore(evalRes.updatedStore);
-        return evalRes.updatedStore;
+        if (
+          t.id === CORE_TASK_IDS.MISTAKES &&
+          (completed.mistakesResolved > 0 ||
+            completed.topics.includes('Ngân Hàng Lỗi Sai'))
+        ) {
+          return { ...t, completed: true, status: 'done' as const };
+        }
+        if (t.id === CORE_TASK_IDS.VOCAB_15 && completed.wordsMastered.length > 0) {
+          return { ...t, completed: true, status: 'done' as const };
+        }
+        return t;
       });
 
-      if (leveledUpInfo) {
-        setLevelUpModalData(leveledUpInfo);
+      const { updatedUser } = applyDailyStreakUpdate(prevMs.user);
+
+      const candidateStore: PersistedMilestoneStore = {
+        ...prevMs,
+        user: {
+          ...updatedUser,
+          level: calculateVerifiedLevel(prevMs.roadmapDays, prevMs.completedDays)
+        },
+        roadmapDays: {
+          ...prevMs.roadmapDays,
+          [targetDayNum]: {
+            ...dayObj,
+            tasks: updatedTasks
+          }
+        }
+      };
+
+      const evalRes = evaluateDayMilestoneLevelUp(candidateStore, targetDayNum);
+      milestoneStoreRef.current = evalRes.updatedStore;
+      setMilestoneStore(evalRes.updatedStore);
+      saveMilestoneStore(evalRes.updatedStore);
+
+      if (evalRes.leveledUp && evalRes.claimedDayNumber) {
+        playTier4Stamp();
+        setLevelUpModalData({
+          newLevel: evalRes.newLevel,
+          dayNumber: evalRes.claimedDayNumber
+        });
       }
 
       showToast('Đã lưu phiên học thành công!');
@@ -1255,7 +1241,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     ) => {
       recordWordInteraction(wordId, word, isCorrect ? 'quiz_correct' : 'quiz_wrong', mode, extra);
       setWordProgressMap(getWordProgressMap());
-      setMistakesCount(getMistakes().length);
+      setMistakesCount(getPendingMistakesCount());
 
       // Update active session if running
       setActiveSession(curr => {
@@ -1320,7 +1306,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const recordMistakeCleared = useCallback(
     (_wordId: string) => {
-      setMistakesCount(getMistakes().length);
+      setMistakesCount(getPendingMistakesCount());
       // Automatically complete "Ôn tập các câu trong Ngân hàng lỗi sai"
       completeTask(milestoneStore.currentDayNumber, CORE_TASK_IDS.MISTAKES);
 
@@ -1367,7 +1353,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Unified Calendar Streak (Section II.2)
   const realStreak = Math.max(milestoneStore.user.streak || 0, sessionStreak);
   const bestStreak = Math.max(realStreak, sessionBestStreak);
-  const userLevel = milestoneStore.user.level;
+  const userLevel = Math.max(1, Math.floor(Number(milestoneStore.user.level) || 1));
 
   const totalValidStudySecondsAllTime = React.useMemo(
     () =>
@@ -1442,6 +1428,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       roadmapDays: milestoneStore.roadmapDays,
       currentDayNumber: milestoneStore.currentDayNumber,
       setCurrentDayNumber,
+      advanceToNextDay,
       session: {
         isRunning: Boolean(activeSession && activeSession.status === 'active'),
         startTime: activeSession ? activeSession.startTime : null,
@@ -1508,6 +1495,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       realStreak,
       userLevel,
       setCurrentDayNumber,
+      advanceToNextDay,
       activeSession,
       activeSessionSeconds,
       completeTask,
@@ -1579,98 +1567,17 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         {children}
       </FocusTimerEngineProvider>
 
-      {/* Milestone Level-Up Celebration Modal */}
-      {levelUpModalData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-200">
-          <div
-            className={`relative w-full max-w-md rounded-3xl p-6 sm:p-7 border shadow-2xl text-center space-y-5 ${
-              isDarkMode
-                ? 'bg-[#171B2A] border-white/15 text-white'
-                : 'bg-[#FFFDF9] border-[#F0DCD5] text-[#1F2937]'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={closeLevelUpModal}
-              className="absolute top-4 right-4 p-1.5 rounded-full text-[#9CA3AF] hover:text-[#C81E1E] cursor-pointer"
-              aria-label="Đóng thông báo"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-[#DC2626] to-[#B91C1C] text-white flex items-center justify-center shadow-lg shadow-red-600/30">
-              <Award className="w-10 h-10" />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#C81E1E]">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>MILESTONE ACHIEVED • NGÀY {levelUpModalData.dayNumber}/60</span>
-              </div>
-              <h2 className="text-2xl font-extrabold tracking-tight">
-                Chúc mừng lên Level {levelUpModalData.newLevel}!
-              </h2>
-              <p className={`text-xs sm:text-sm leading-relaxed ${isDarkMode ? 'text-slate-300' : 'text-[#4B5563]'}`}>
-                Bạn đã hoàn thành trọn vẹn <strong>4/4 nhiệm vụ cốt lõi</strong> của Ngày Lộ Trình{' '}
-                <strong>#{levelUpModalData.dayNumber}</strong>. Mốc thưởng Level này đã được ghi nhận vĩnh viễn vào hồ sơ học tập của bạn!
-              </p>
-            </div>
-
-            <div
-              className={`rounded-2xl p-3.5 border flex items-center justify-around text-left ${
-                isDarkMode
-                  ? 'bg-white/5 border-white/10'
-                  : 'bg-[#FFF8F6] border-[#F3D8CE]'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0" />
-                <div>
-                  <div className="text-[11px] text-[#6B7280] font-semibold">Tiến độ mốc ngày</div>
-                  <div className="text-xs font-extrabold font-mono tabular-nums">4/4 Nhiệm vụ (100%)</div>
-                </div>
-              </div>
-              <div className="h-8 w-px bg-[#E5DDD3] dark:bg-white/10" />
-              <div className="flex items-center gap-2">
-                <Flame className="w-5 h-5 text-[#EA580C] fill-[#F97316] shrink-0" />
-                <div>
-                  <div className="text-[11px] text-[#6B7280] font-semibold">Chuỗi Streak</div>
-                  <div className="text-xs font-extrabold font-mono tabular-nums">{realStreak} ngày</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-              {levelUpModalData.dayNumber < 60 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextDay = Math.min(60, levelUpModalData.dayNumber + 1);
-                    setCurrentDayNumber(nextDay);
-                    closeLevelUpModal();
-                    showToast(`Đã chuyển sang Ngày Lộ Trình #${nextDay}/60!`);
-                  }}
-                  className="flex-1 py-2.5 px-4 rounded-full bg-gradient-to-r from-[#C81E1E] to-[#B91C1C] hover:from-[#B91C1C] hover:to-[#991B1B] text-white text-xs font-bold shadow-md shadow-red-600/20 flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <span>Sang Ngày #{levelUpModalData.dayNumber + 1}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={closeLevelUpModal}
-                className={`py-2.5 px-5 rounded-full border text-xs font-bold cursor-pointer ${
-                  isDarkMode
-                    ? 'bg-white/10 border-white/15 text-white hover:bg-white/15'
-                    : 'bg-white border-[#E5DDD3] text-[#374151] hover:bg-[#FAF7F4]'
-                }`}
-              >
-                Tiếp tục học
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Milestone Daily Dispatch Modal (Newsroom Vintage Editorial) */}
+      <MilestoneDispatchModal
+        isOpen={Boolean(levelUpModalData)}
+        dayNumber={levelUpModalData?.dayNumber ?? 1}
+        newLevel={levelUpModalData?.newLevel ?? userLevel}
+        streak={realStreak}
+        onNextDay={() => {
+          advanceToNextDay(levelUpModalData?.dayNumber);
+        }}
+        onClose={closeLevelUpModal}
+      />
 
       {/* Global Real Toast Notification */}
       {toastMessage && (

@@ -676,6 +676,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
     roadmapDays,
     currentDayNumber,
     setCurrentDayNumber,
+    advanceToNextDay,
     toggleTask,
     cycleTaskStatus,
     updateTaskTitle,
@@ -816,12 +817,8 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const [editingTodoId, setEditingTodoId] = useState<string | null>(null);
   const [editingTodoText, setEditingTodoText] = useState<string>('');
 
-  const handleToggleTodoItem = (taskId: string, origin?: HTMLElement | null) => {
+  const handleToggleTodoItem = (taskId: string) => {
     if (editingTodoId === taskId) return;
-    const target = todos.find((t) => t.id === taskId);
-    if (target && !target.completed) {
-      triggerMiniBurst(origin);
-    }
     toggleTask(syncedActiveDay, taskId);
   };
 
@@ -1169,8 +1166,11 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                   <span className="block text-xs sm:text-sm font-serif font-extrabold text-[#181614]">
                     {userProfile.name || userProfile.email?.split('@')[0] || 'Học viên mới'}
                   </span>
-                  <span className="inline-block mt-0.5 px-2 py-0.2 rounded-[2px] bg-[#C92532] text-[#F1E7D3] font-mono text-[10px] font-bold">
-                    Lv.{userLevel || 1}
+                  <span
+                    translate="no"
+                    className="notranslate inline-block mt-0.5 px-2 py-0.5 rounded-[2px] bg-[#C92532] text-[#F1E7D3] font-mono text-[10px] font-bold leading-none tabular-nums whitespace-nowrap"
+                  >
+                    {`Lv.${Math.max(1, Math.floor(Number(userLevel) || 1))}`}
                   </span>
                 </div>
                 <ChevronDown className="w-3.5 h-3.5 text-[#181614] ml-0.5" />
@@ -1422,8 +1422,11 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                         />
                       </svg>
                       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
-                        <span className="font-serif font-black text-2xl sm:text-3xl text-[#181614] leading-none">
-                          Lv.{userLevel || 1}
+                        <span
+                          translate="no"
+                          className="notranslate font-serif font-black text-2xl sm:text-3xl text-[#181614] leading-none tabular-nums"
+                        >
+                          {`Lv.${Math.max(1, Math.floor(Number(userLevel) || 1))}`}
                         </span>
                         <span className="font-serif font-bold text-xs text-[#51483D] mt-1">
                           {(userLevel || 1) >= 10
@@ -1640,8 +1643,12 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                       </h2>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-serif italic font-bold text-xs sm:text-sm text-[#181614]">
-                        Keep going!
+                      <span
+                        className={`font-serif italic font-bold text-xs sm:text-sm ${
+                          dayProgress.isComplete ? 'text-[#A61C1C]' : 'text-[#181614]'
+                        }`}
+                      >
+                        {dayProgress.isComplete ? 'Hoàn thành!' : 'Keep going!'}
                       </span>
                       <span className="font-mono text-xs font-bold text-[#C92532] px-1.5 py-0.5 bg-[#E9DCC2] border border-[#493B2D]">
                         Kỳ #{String(syncedActiveDay).padStart(2, '0')}
@@ -1670,14 +1677,14 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                       {todos.map((item) => (
                         <div
                           key={item.id}
-                          onClick={(e) => handleToggleTodoItem(item.id, e.currentTarget)}
+                          onClick={() => handleToggleTodoItem(item.id)}
                           className="flex items-center gap-3 p-2.5 rounded-[2px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 cursor-pointer transition-colors"
                         >
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleToggleTodoItem(item.id, e.currentTarget);
+                              handleToggleTodoItem(item.id);
                             }}
                             className={`w-5 h-5 rounded-[2px] flex items-center justify-center shrink-0 border-[1.5px] ${
                               item.completed
@@ -1706,15 +1713,25 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                     <span className="font-mono text-xs font-bold text-[#51483D]">
                       Hoàn tất: {dayProgress.completedCount}/{dayProgress.totalCount} hạng mục
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleSelectMode('speed')}
-                      className="px-5 py-2 rounded-[2px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] font-oswald font-bold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer"
-                      style={{ backgroundImage: 'var(--grain)' }}
-                    >
-                      <span>Tiếp Tục Biên Tập</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+                    {dayProgress.isComplete && syncedActiveDay < 60 ? (
+                      <button
+                        type="button"
+                        onClick={() => advanceToNextDay(syncedActiveDay)}
+                        className="px-5 py-2 rounded-none bg-[#A61C1C] hover:bg-[#8E1717] text-[#F4EFE6] border border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none font-mono font-bold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-all"
+                      >
+                        <span>SANG KỲ #{String(Math.min(60, syncedActiveDay + 1)).padStart(2, '0')} →</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectMode('speed')}
+                        className="px-5 py-2 rounded-[2px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] font-oswald font-bold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer"
+                        style={{ backgroundImage: 'var(--grain)' }}
+                      >
+                        <span>Tiếp Tục Biên Tập</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </section>

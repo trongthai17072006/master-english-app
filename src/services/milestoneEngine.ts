@@ -59,6 +59,8 @@ export interface PersistedMilestoneStore {
   user: LearningUserState;
   roadmapDays: Record<number, RoadmapDay>;
   currentDayNumber: number;
+  completedDays?: number[];
+  updatedAt?: number;
 }
 
 export const MILESTONE_STORAGE_KEY = 'master_english_milestone_store_v1';
@@ -160,17 +162,40 @@ export function getDayTaskProgress(day: RoadmapDay | undefined): {
 }
 
 /**
- * Reconciles user level strictly from idempotent claimed day milestones:
- * Base Level = 1 + number of roadmap days with rewardClaimed === true.
+ * Returns sorted unique list of completed day numbers (1..60) from both
+ * idempotent rewardClaimed flags and completedDays tracking.
  */
-export function calculateVerifiedLevel(roadmapDays: Record<number, RoadmapDay>): number {
-  let claimedCount = 0;
-  for (let d = 1; d <= 60; d++) {
-    if (isRoadmapDayFullyCompleted(roadmapDays[d])) {
-      claimedCount += 1;
+export function getCompletedDaysList(
+  roadmapDays: Record<number, RoadmapDay>,
+  existingCompletedDays?: number[]
+): number[] {
+  const completedSet = new Set<number>();
+  if (Array.isArray(existingCompletedDays)) {
+    for (const d of existingCompletedDays) {
+      const n = Number(d);
+      if (Number.isFinite(n) && n >= 1 && n <= 60) {
+        completedSet.add(Math.floor(n));
+      }
     }
   }
-  return 1 + claimedCount;
+  for (let d = 1; d <= 60; d++) {
+    const dayObj = roadmapDays[d];
+    if (dayObj?.rewardClaimed || isRoadmapDayFullyCompleted(dayObj)) {
+      completedSet.add(d);
+    }
+  }
+  return Array.from(completedSet).sort((a, b) => a - b);
+}
+
+/**
+ * Reconciles user level strictly from idempotent claimed day milestones:
+ * Base Level = 1 + number of completed/rewardClaimed roadmap days.
+ */
+export function calculateVerifiedLevel(
+  roadmapDays: Record<number, RoadmapDay>,
+  existingCompletedDays?: number[]
+): number {
+  return 1 + getCompletedDaysList(roadmapDays, existingCompletedDays).length;
 }
 
 export function createCleanMilestoneStore(userName = ''): PersistedMilestoneStore {
@@ -186,7 +211,9 @@ export function createCleanMilestoneStore(userName = ''): PersistedMilestoneStor
       lastActiveDate: ''
     },
     roadmapDays,
-    currentDayNumber: 1
+    currentDayNumber: 1,
+    completedDays: [],
+    updatedAt: Date.now()
   };
 }
 
@@ -204,6 +231,14 @@ export function loadMilestoneStore(defaultUserName = ''): PersistedMilestoneStor
       const parsed = deepNormalizeText(JSON.parse(raw)) as Partial<PersistedMilestoneStore>;
       const roadmapDays: Record<number, RoadmapDay> = {};
 
+      const parsedCompletedSet = new Set<number>(
+        Array.isArray(parsed.completedDays)
+          ? parsed.completedDays
+              .map(n => Math.floor(Number(n)))
+              .filter(n => Number.isFinite(n) && n >= 1 && n <= 60)
+          : []
+      );
+
       for (let d = 1; d <= 60; d++) {
         const existingDay = parsed.roadmapDays?.[d];
         if (existingDay && Array.isArray(existingDay.tasks) && existingDay.tasks.length > 0) {
@@ -217,18 +252,27 @@ export function loadMilestoneStore(defaultUserName = ''): PersistedMilestoneStor
           const candidateDay: RoadmapDay = {
             dayNumber: d,
             tasks: mappedTasks,
-            rewardClaimed: Boolean(existingDay.rewardClaimed),
+            rewardClaimed: Boolean(existingDay.rewardClaimed) || parsedCompletedSet.has(d),
             completedAt: existingDay.completedAt
           };
           const fullyDone = isRoadmapDayFullyCompleted(candidateDay);
-          candidateDay.rewardClaimed = fullyDone;
+          // Strictly monotonic: once a day is completed/claimed, never drop its rewardClaimed flag
+          candidateDay.rewardClaimed = Boolean(candidateDay.rewardClaimed || fullyDone);
+          if (candidateDay.rewardClaimed) {
+            parsedCompletedSet.add(d);
+          }
           roadmapDays[d] = candidateDay;
         } else {
-          roadmapDays[d] = createDefaultRoadmapDay(d);
+          const freshDay = createDefaultRoadmapDay(d);
+          if (parsedCompletedSet.has(d)) {
+            freshDay.rewardClaimed = true;
+          }
+          roadmapDays[d] = freshDay;
         }
       }
 
-      const verifiedLevel = calculateVerifiedLevel(roadmapDays);
+      const completedDays = getCompletedDaysList(roadmapDays, Array.from(parsedCompletedSet));
+      const verifiedLevel = calculateVerifiedLevel(roadmapDays, completedDays);
 
       // Reconcile calendar streak: if lastActiveDate is older than yesterday, streak resets to 0 until next activity
       let savedStreak = typeof parsed.user?.streak === 'number' ? parsed.user.streak : 0;
@@ -241,7 +285,12 @@ export function loadMilestoneStore(defaultUserName = ''): PersistedMilestoneStor
         Math.max(1, Math.min(60, Number(parsed.currentDayNumber) || 1))
       );
 
-      if (parsed.currentDayNumber !== currentDayNumber || parsed.user?.level !== verifiedLevel) {
+      if (
+        parsed.currentDayNumber !== currentDayNumber ||
+        parsed.user?.level !== verifiedLevel ||
+        !Array.isArray(parsed.completedDays) ||
+        parsed.completedDays.length !== completedDays.length
+      ) {
         try {
           localStorage.setItem(
             MILESTONE_STORAGE_KEY,
@@ -249,7 +298,9 @@ export function loadMilestoneStore(defaultUserName = ''): PersistedMilestoneStor
               ...parsed,
               user: { ...(parsed.user || {}), level: verifiedLevel },
               roadmapDays,
-              currentDayNumber
+              currentDayNumber,
+              completedDays,
+              updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now()
             })
           );
         } catch {}
@@ -268,7 +319,9 @@ export function loadMilestoneStore(defaultUserName = ''): PersistedMilestoneStor
           lastActiveDate: savedLastActive
         },
         roadmapDays,
-        currentDayNumber
+        currentDayNumber,
+        completedDays,
+        updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now()
       };
     }
   } catch (err) {
@@ -379,10 +432,20 @@ export function loadMilestoneStore(defaultUserName = ''): PersistedMilestoneStor
 export function saveMilestoneStore(store: PersistedMilestoneStore): void {
   try {
     const clampedDay = Math.max(1, Math.min(60, Number(store.currentDayNumber) || 1));
+    const completedDays = getCompletedDaysList(store.roadmapDays, store.completedDays);
+    const verifiedLevel = calculateVerifiedLevel(store.roadmapDays, completedDays);
+    const nowTs = Date.now();
     const normalized = deepNormalizeText({
       ...store,
-      currentDayNumber: clampedDay
+      user: {
+        ...store.user,
+        level: verifiedLevel
+      },
+      currentDayNumber: clampedDay,
+      completedDays,
+      updatedAt: nowTs
     });
+
     localStorage.setItem(CANONICAL_ACTIVE_DAY_KEY, String(clampedDay));
     localStorage.setItem(MILESTONE_STORAGE_KEY, JSON.stringify(normalized));
 
@@ -391,8 +454,14 @@ export function saveMilestoneStore(store: PersistedMilestoneStore): void {
     if (rawCh) {
       try {
         const parsedCh = JSON.parse(rawCh);
-        if (parsedCh && parsedCh.activeDay !== clampedDay) {
+        if (parsedCh) {
           parsedCh.activeDay = clampedDay;
+          if (normalized.user.streak > (parsedCh.streak || 0)) {
+            parsedCh.streak = normalized.user.streak;
+          }
+          if (normalized.user.lastActiveDate) {
+            parsedCh.lastActiveDate = normalized.user.lastActiveDate;
+          }
           localStorage.setItem('ielts_60_day_challenge_state_v1', JSON.stringify(parsedCh));
         }
       } catch {}
@@ -413,9 +482,72 @@ export function saveMilestoneStore(store: PersistedMilestoneStore): void {
       localStorage.setItem('master_english_workspace_todos_v1', JSON.stringify(legacyFormat));
       void dataRepository.syncWorkspaceTodosList(legacyFormat);
     }
+
+    // Immediately push milestone progress (currentDay, completedDays, level, streak, activeDayTasks) to Supabase
+    void dataRepository.syncMilestoneState({
+      currentDayNumber: clampedDay,
+      completedDays,
+      level: verifiedLevel,
+      streak: normalized.user.streak || 0,
+      lastActiveDate: normalized.user.lastActiveDate || '',
+      activeDayTasks: currentDay?.tasks || createDefaultTasksForDay(clampedDay),
+      updatedAt: nowTs
+    });
   } catch (err) {
     console.error('Failed to save milestone store', err);
   }
+}
+
+/**
+ * Advances the roadmap from `fromDay` (or currentDayNumber) to `nextDay = Math.min(60, day + 1)`,
+ * resetting the 4 daily checklist items of `nextDay` cleanly to 0/4 unchecked while preserving
+ * all previously completed days (completedDays) and verified Level.
+ */
+export function advanceRoadmapToNextDay(
+  store: PersistedMilestoneStore,
+  fromDay?: number
+): {
+  updatedStore: PersistedMilestoneStore;
+  nextDay: number;
+} {
+  const baseDay = Math.max(1, Math.min(60, Math.floor(Number(fromDay ?? store.currentDayNumber) || 1)));
+  const nextDay = Math.min(60, baseDay + 1);
+  const existingNextDay = store.roadmapDays[nextDay];
+
+  const resetTasks: TaskItem[] = createDefaultTasksForDay(nextDay).map((t) => ({
+    ...t,
+    completed: false,
+    status: 'todo'
+  }));
+
+  const nextDayObj: RoadmapDay = {
+    dayNumber: nextDay,
+    tasks: resetTasks,
+    rewardClaimed: Boolean(existingNextDay?.rewardClaimed),
+    completedAt: existingNextDay?.completedAt
+  };
+
+  const nextRoadmapDays: Record<number, RoadmapDay> = {
+    ...store.roadmapDays,
+    [nextDay]: nextDayObj
+  };
+
+  const completedDays = getCompletedDaysList(nextRoadmapDays, store.completedDays);
+  const verifiedLevel = calculateVerifiedLevel(nextRoadmapDays, completedDays);
+
+  const updatedStore: PersistedMilestoneStore = {
+    ...store,
+    user: {
+      ...store.user,
+      level: verifiedLevel
+    },
+    roadmapDays: nextRoadmapDays,
+    currentDayNumber: nextDay,
+    completedDays,
+    updatedAt: Date.now()
+  };
+
+  return { updatedStore, nextDay };
 }
 
 /**
@@ -483,7 +615,9 @@ export function evaluateDayMilestoneLevelUp(
   const clampedDay = Math.max(1, Math.min(60, dayNumber));
   const targetDay = store.roadmapDays[clampedDay] || createDefaultRoadmapDay(clampedDay);
 
-  if (targetDay.rewardClaimed) {
+  const existingCompleted = getCompletedDaysList(store.roadmapDays, store.completedDays);
+
+  if (targetDay.rewardClaimed || existingCompleted.includes(clampedDay)) {
     // Already claimed — strictly idempotent, never award again
     return {
       updatedStore: store,
@@ -503,7 +637,7 @@ export function evaluateDayMilestoneLevelUp(
     };
   }
 
-  // 4/4 tasks completed AND rewardClaimed === false -> Award +1 Level!
+  // 4/4 tasks completed AND not previously claimed -> Mark completedDays & Award +1 Level!
   const updatedDay: RoadmapDay = {
     ...targetDay,
     rewardClaimed: true,
@@ -515,7 +649,8 @@ export function evaluateDayMilestoneLevelUp(
     [clampedDay]: updatedDay
   };
 
-  const nextLevel = calculateVerifiedLevel(nextRoadmapDays);
+  const nextCompletedDays = getCompletedDaysList(nextRoadmapDays, [...existingCompleted, clampedDay]);
+  const nextLevel = calculateVerifiedLevel(nextRoadmapDays, nextCompletedDays);
 
   const updatedStore: PersistedMilestoneStore = {
     ...store,
@@ -523,7 +658,9 @@ export function evaluateDayMilestoneLevelUp(
       ...store.user,
       level: nextLevel
     },
-    roadmapDays: nextRoadmapDays
+    roadmapDays: nextRoadmapDays,
+    completedDays: nextCompletedDays,
+    updatedAt: Date.now()
   };
 
   return {

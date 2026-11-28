@@ -14,6 +14,7 @@ import { getSmartBatch, POOL_KEYS } from '../utils/questionPool';
 import { useAnalytics } from '../context/AnalyticsContext';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from './VintageNewspaperIllustrations';
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engravings';
+import { syncWorkshopSubmission, logStudyActivity } from '../services/cloudSyncModules';
 
 interface ContextQuizProps {
   onMasteryChange?: () => void;
@@ -85,6 +86,30 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
     } else {
       setIsFinished(true);
       triggerCompletionFireworks();
+      const totalQ = Math.max(1, questions.length);
+      const pctScore = Math.round((score / totalQ) * 100);
+      const itemId = `academic_topics_${Date.now()}`;
+      void syncWorkshopSubmission({
+        workshop_type: 'academic_topics',
+        item_id: itemId,
+        title: `Chuyên Đề Học Thuật (${score}/${totalQ})`,
+        user_content: `Hoàn thành ${score}/${totalQ} câu ngữ cảnh (${pctScore}%)`,
+        payload: {
+          score,
+          total: totalQ,
+          accuracyPercent: pctScore,
+          questionIds: questions.map((q) => q.id)
+        },
+        score: pctScore,
+        status: 'completed'
+      });
+      void logStudyActivity({
+        module: 'specialized_workshop',
+        action: 'academic_topics_completed',
+        referenceId: itemId,
+        durationSeconds: Math.max(45, totalQ * 12),
+        metadata: { workshopType: 'academic_topics', score, total: totalQ }
+      });
     }
   };
 

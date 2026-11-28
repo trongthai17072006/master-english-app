@@ -1,4 +1,3 @@
-import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
 import {
   VOCAB_DATABASE,
   TRICKY_DISTINCTIONS,
@@ -653,7 +652,6 @@ export async function retrieveEditorialContext(
     : userPrompt.trim();
 
   const normalized = actualQuestion.toLowerCase();
-  const client = isSupabaseConfigured() ? getSupabaseClient() : null;
   let retrievedData = '';
 
   // 1. Nhận diện truy vấn cấu trúc ngữ pháp: chứa từ "cấu trúc", "quy chuẩn", "#", "structure", "rule"
@@ -680,27 +678,6 @@ export async function retrieveEditorialContext(
             normalized.includes(s.title.toLowerCase())
         );
 
-    // Optional check on Supabase `structures` table if not in local array
-    if (!targetStructure && client && ruleNumber !== null) {
-      try {
-        const { data } = await client
-          .from('structures')
-          .select('*')
-          .or(`id.eq.${ruleNumber},pdf_item_number.eq.${ruleNumber}`)
-          .limit(1);
-        if (data && data[0]) {
-          const row = data[0];
-          return `DỮ LIỆU TÒA SOẠN (CHỈ DÙNG ĐỂ TRẢ LỜI, KHÔNG IN NGUYÊN VĂN):
-- Tên cấu trúc: Cấu trúc #${ruleNumber}: ${row.title || row.structure_name}
-- Ý nghĩa: ${row.meaning_vi || row.meaning || ''}
-- Công thức: ${row.formula || row.syntax || ''}
-- Ví dụ học thuật: ${row.example || row.original_pdf_example || ''}
-- Bậc band: ${row.difficulty || row.band || '7.0 - 7.5'}`;
-        }
-      } catch {
-        // Fallback to local structuresData
-      }
-    }
 
     if (targetStructure) {
       return `DỮ LIỆU TÒA SOẠN (CHỈ DÙNG ĐỂ TRẢ LỜI, KHÔNG IN NGUYÊN VĂN):
@@ -969,8 +946,6 @@ export async function executeEditorialTool(
   functionName: string,
   args: Record<string, any>
 ): Promise<{ success: boolean; message: string; data?: any }> {
-  const client = isSupabaseConfigured() ? getSupabaseClient() : null;
-
   try {
     switch (functionName) {
       case 'navigateToEditorialSection': {
@@ -1008,26 +983,11 @@ export async function executeEditorialTool(
           const saved = getStoredStructureIds('master_english_pdf_lib_saved_v1');
           const next = Array.from(new Set([title, ...saved]));
           localStorage.setItem('master_english_pdf_lib_saved_v1', JSON.stringify(next));
+          void dataRepository.syncPdfStructuresState();
         } else {
           recordWordInteraction(title.toLowerCase(), title, 'reviewed', 'AI Dossier', {
-            meaning: content
+            meaning: note ? `${content} (${note})` : content
           });
-        }
-
-        if (client) {
-          try {
-            await client.from('user_progress').upsert({
-              item_id: title.toLowerCase(),
-              item_type: itemType,
-              title,
-              content,
-              note,
-              status: 'saved',
-              updated_at: new Date().toISOString()
-            });
-          } catch {
-            // Local storage already persisted
-          }
         }
 
         if (typeof window !== 'undefined') {
@@ -1063,20 +1023,6 @@ export async function executeEditorialTool(
           sourceMode: 'Bàn Biên Tập AI'
         });
 
-        if (client) {
-          try {
-            await client.from('errata_items').insert({
-              word,
-              wrong_meaning: wrongMeaning,
-              correct_meaning: correctMeaning,
-              memory_note: memoryNote,
-              created_at: new Date().toISOString()
-            });
-          } catch {
-            // Handled via local + dataRepository sync
-          }
-        }
-
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('master-english-mistakes-updated'));
           window.dispatchEvent(new CustomEvent('master-english-cloud-synced'));
@@ -1104,21 +1050,12 @@ export async function executeEditorialTool(
           const learned = getStoredStructureIds('master_english_pdf_lib_learned_v2');
           const updated = Array.from(new Set([...learned, structId]));
           localStorage.setItem('master_english_pdf_lib_learned_v2', JSON.stringify(updated));
-          void dataRepository.syncAllDataWithCloud('manual');
         } else {
           const saved = getStoredStructureIds('master_english_pdf_lib_saved_v1');
           const updated = Array.from(new Set([...saved, structId]));
           localStorage.setItem('master_english_pdf_lib_saved_v1', JSON.stringify(updated));
-          void dataRepository.syncAllDataWithCloud('manual');
         }
-
-        if (client) {
-          try {
-            await client.from('structures').update({ status }).eq('id', structId);
-          } catch {
-            // Synced via dataRepository
-          }
-        }
+        void dataRepository.syncPdfStructuresState();
 
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('master-english-cloud-synced'));
@@ -1147,20 +1084,9 @@ export async function executeEditorialTool(
         const currentMastered = getMasteredWordIds();
         if (status === 'mastered' || status.includes('thuộc')) {
           saveMasteredWordIds(Array.from(new Set([...currentMastered, itemId.toLowerCase()])));
+          recordWordInteraction(itemId.toLowerCase(), itemId, 'mastered', category);
         } else {
           recordWordInteraction(itemId.toLowerCase(), itemId, 'reviewed', category);
-        }
-
-        if (client) {
-          try {
-            await client.from('challenge_vocab').upsert({
-              word: itemId,
-              status,
-              updated_at: new Date().toISOString()
-            });
-          } catch {
-            // Local state already updated
-          }
         }
 
         return {
@@ -1221,17 +1147,6 @@ export async function executeEditorialTool(
           removeMistake(targetMistake.id);
         }
 
-        if (client) {
-          try {
-            await client
-              .from('errata_items')
-              .delete()
-              .or(`id.eq.${rawErrataId},word.ilike.%${rawErrataId}%`);
-          } catch {
-            // Local mistake already removed
-          }
-        }
-
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('master-english-mistakes-updated'));
         }
@@ -1277,43 +1192,7 @@ export async function executeEditorialTool(
 export async function executeConfirmedFunctionCall(
   pending: PendingEditorialConfirmation
 ): Promise<{ success: boolean; message: string }> {
-  const res = await executeEditorialTool(pending.functionName, pending.args);
-  await logAiAuditRecord({
-    prompt: `[HUMAN_CONFIRMED] ${pending.functionName}`,
-    routedModel: 'gemini-2.5-flash',
-    activeTab: 'ban_dinh_chinh',
-    guardrailStatus: 'passed',
-    toolCalled: pending.functionName
-  });
-  return res;
-}
-
-// ============================================================================
-// 9. AUDIT LOGGING TO SUPABASE `ai_audit_logs`
-// ============================================================================
-
-async function logAiAuditRecord(entry: {
-  prompt: string;
-  routedModel: ModelTier;
-  activeTab: string;
-  guardrailStatus: string;
-  toolCalled?: string;
-}): Promise<void> {
-  try {
-    const client = isSupabaseConfigured() ? getSupabaseClient() : null;
-    if (client) {
-      await client.from('ai_audit_logs').insert({
-        prompt: entry.prompt.slice(0, 500),
-        routed_model: entry.routedModel,
-        active_tab: entry.activeTab,
-        guardrail_status: entry.guardrailStatus,
-        tool_called: entry.toolCalled || null,
-        created_at: new Date().toISOString()
-      });
-    }
-  } catch {
-    // Non-blocking audit log
-  }
+  return executeEditorialTool(pending.functionName, pending.args);
 }
 
 // ============================================================================
@@ -1354,14 +1233,6 @@ export async function routeAndExecuteQuery(
       guardrailCheck.violationType === 'exam_cheating_lock'
         ? 'blocked_quiz_lock'
         : 'blocked_injection';
-
-    await logAiAuditRecord({
-      prompt: userPrompt,
-      routedModel: 'tier_0_local',
-      activeTab: activeSection,
-      guardrailStatus: status
-    });
-
     return {
       replyText: guardrailCheck.safeReply || 'Yêu cầu không hợp lệ.',
       routedTier: 'tier_0_local',
@@ -1422,15 +1293,6 @@ export async function routeAndExecuteQuery(
           toolOutputMessages.push(execRes.message);
         }
       }
-
-      await logAiAuditRecord({
-        prompt: actualQuestion,
-        routedModel: routedTier,
-        activeTab: activeSection,
-        guardrailStatus: 'passed',
-        toolCalled: functionCalls.map((f) => f.name).join(',') || undefined
-      });
-
       // Clean any accidental system tags from model output just in case
       const cleanModelText = (data.text || '')
         .replace(/📚\s*\*?\*?\[ĐỐI CHIẾU TƯ LIỆU[^\]]*\]\*?\*?:?/gi, '')

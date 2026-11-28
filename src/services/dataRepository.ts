@@ -11,7 +11,6 @@ import {
   WordProgressRecord,
   STORAGE_KEYS as LEARNING_KEYS
 } from './learningStorage';
-import { MistakeRecord, UserStats } from '../utils/storage';
 import {
   ChallengeProgressData,
   DayCompletionStatus,
@@ -19,24 +18,22 @@ import {
 } from '../utils/challengeStorage';
 import { deepNormalizeText } from '../utils/textNormalization';
 import { getActiveAuthUser, setActiveAuthUser } from '../utils/userStorageScope';
+import {
+  EXTENDED_STORAGE_KEYS,
+  syncAllExtendedCloudTables,
+  syncArchiveRecordCard,
+  loadLocalCorrectionItems
+} from './cloudSyncModules';
 
 /**
- * MASTER ENGLISH IELTS — DATA REPOSITORY & 2-WAY CLOUD SYNC SERVICE (PHASE 4)
+ * MASTER ENGLISH IELTS — DATA REPOSITORY & 2-WAY CLOUD SYNC SERVICE
  *
- * Cơ chế hoạt động Giai đoạn 4:
- * 1. Dual-Write (Local-First + Cloud Write-Through):
- *    - Mọi thao tác học tập đều ghi tức thì (0ms) vào các khóa localStorage hiện có.
- *    - Đồng thời đẩy bất đồng bộ lên Supabase Cloud (nếu đã đăng nhập) hoặc xếp vào
- *      hàng đợi ngoại tuyến `master_english_pending_sync_v1`.
- * 2. Two-Way Non-Destructive Merge (`syncAllDataWithCloud`):
- *    - Kéo (Pull) toàn bộ dữ liệu từ 8 bảng Supabase của `auth.uid()`.
- *    - Hợp nhất (Merge) thông minh với dữ liệu trên trình duyệt theo ID ổn định,
- *      timestamp mới nhất và giá trị lũy kế cao nhất (tuyệt đối không làm mất phiên học,
- *      từ vựng SRS, lỗi sai hay bài viết 60 ngày).
- *    - Lưu bản hợp nhất vào localStorage, phát sự kiện `master-english-cloud-synced`
- *      để cập nhật UI tức thì, và đẩy (Push) bản hợp nhất hoàn chỉnh lên Cloud.
- * 3. Tự động đồng bộ khi đăng nhập, khi có mạng trở lại (`online`), và khi chuyển đổi
- *    giữa các thiết bị / tab (`visibilitychange`).
+ * Hợp nhất hoàn toàn về 12 bảng Supabase duy nhất (không trùng lặp):
+ * - 5 bảng lõi quản lý trực tiếp bởi DataRepositoryService:
+ *   press_card_profiles, study_sessions, active_sessions, challenge_60_progress, workspace_todos
+ * - 7 bảng chuyên mục mở rộng quản lý bởi cloudSyncModules.ts:
+ *   translation_progress, user_documents, workshop_submissions, study_activity_logs,
+ *   correction_items, archive_record_cards, editorial_ai_messages
  */
 
 export type RepositoryAuthState = 'local_mode' | 'unauthenticated' | 'authenticated';
@@ -52,12 +49,10 @@ export type RepositorySyncStatus =
 export interface PendingSyncMutation {
   id: string;
   entity:
-    | 'user_profile'
+    | 'press_card_profile'
     | 'study_session'
     | 'active_session'
-    | 'word_progress'
-    | 'mistakes_notebook'
-    | 'user_stats'
+    | 'archive_record_card'
     | 'challenge_60'
     | 'workspace_todos';
   recordId: string;
@@ -92,13 +87,6 @@ export interface RepositorySnapshot {
   lastError: string | null;
 }
 
-export interface CloudConnectionCheckResult {
-  reachable: boolean;
-  authenticated: boolean;
-  tablesReady: boolean;
-  checkedTables: { table: string; ok: boolean; error?: string }[];
-  message: string;
-}
 
 export interface WorkspaceTodoRecord {
   id: number;
@@ -398,109 +386,6 @@ class DataRepositoryService {
       }
     }
   }
-
-  /**
-   * Kiểm tra thực tế kết nối tới Supabase & xác nhận 8 bảng dữ liệu đã được tạo + bật RLS.
-   */
-  public async verifyCloudSchemaAndRLS(): Promise<CloudConnectionCheckResult> {
-    const client = getSupabaseClient();
-    if (!client || !isSupabaseConfigured()) {
-      return {
-        reachable: false,
-        authenticated: false,
-        tablesReady: false,
-        checkedTables: [],
-        message:
-          'Ứng dụng đang ở Local Mode. Vui lòng cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY trước khi kiểm tra kết nối Cloud.'
-      };
-    }
-
-    this.syncStatus = 'checking';
-    this.lastError = null;
-    this.notifyListeners();
-
-    const tablesToCheck = [
-      'user_profiles',
-      'study_sessions',
-      'active_sessions',
-      'word_progress',
-      'mistakes_notebook',
-      'user_stats',
-      'challenge_60_progress',
-      'workspace_todos'
-    ];
-
-    const checkedTables: { table: string; ok: boolean; error?: string }[] = [];
-
-    try {
-      const { data: sessionData, error: sessionError } = await client.auth.getSession();
-      if (sessionError) {
-        this.syncStatus = 'error';
-        this.lastError = sessionError.message;
-        this.notifyListeners();
-        return {
-          reachable: false,
-          authenticated: false,
-          tablesReady: false,
-          checkedTables: [],
-          message: `Không thể kết nối tới Supabase Auth: ${sessionError.message}`
-        };
-      }
-
-      const isAuthenticated = Boolean(sessionData.session?.user);
-
-      for (const table of tablesToCheck) {
-        const { error } = await client.from(table).select('*', { head: true, count: 'exact' }).limit(1);
-        if (error) {
-          checkedTables.push({
-            table,
-            ok: false,
-            error: error.message
-          });
-        } else {
-          checkedTables.push({
-            table,
-            ok: true
-          });
-        }
-      }
-
-      const allReady = checkedTables.every((t) => t.ok);
-      this.syncStatus = allReady ? (this.getPendingQueue().length > 0 ? 'offline_pending' : 'idle') : 'error';
-      if (!allReady) {
-        const failedNames = checkedTables
-          .filter((t) => !t.ok)
-          .map((t) => t.table)
-          .join(', ');
-        this.lastError = `Chưa tìm thấy hoặc chưa cấp quyền RLS cho bảng: ${failedNames}`;
-      }
-      this.notifyListeners();
-
-      return {
-        reachable: true,
-        authenticated: isAuthenticated,
-        tablesReady: allReady,
-        checkedTables,
-        message: allReady
-          ? isAuthenticated
-            ? 'Kết nối Supabase thành công! Tất cả 8 bảng dữ liệu và chính sách bảo mật RLS đều đã sẵn sàng.'
-            : 'Kết nối Supabase thành công! Tất cả 8 bảng đã sẵn sàng. Hãy đăng nhập tài khoản để đồng bộ dữ liệu theo user_id.'
-          : 'Đã kết nối tới Supabase nhưng một số bảng chưa tồn tại. Vui lòng chạy file /supabase/schema.sql trong Supabase SQL Editor.'
-      };
-    } catch (err: any) {
-      this.syncStatus = 'error';
-      this.lastError = err?.message || 'Lỗi mạng khi kiểm tra kết nối Supabase';
-      this.notifyListeners();
-      return {
-        reachable: false,
-        authenticated: false,
-        tablesReady: false,
-        checkedTables,
-        message: `Không thể kết nối tới Supabase: ${err?.message || 'Lỗi mạng'}`
-      };
-    }
-  }
-
   // ==========================================================================
   // THUẬT TOÁN HỢP NHẤT (MERGE) CHỐNG GHI ĐÈ & CHỐNG TRÙNG LẶP
   // ==========================================================================
@@ -533,82 +418,6 @@ class DataRepositoryService {
     return Array.from(map.values()).sort((a, b) => b.startTime - a.startTime);
   }
 
-  public mergeWordProgress(
-    localProgress: Record<string, WordProgressRecord>,
-    cloudProgress: Record<string, WordProgressRecord>
-  ): Record<string, WordProgressRecord> {
-    const merged: Record<string, WordProgressRecord> = { ...cloudProgress };
-    for (const [wordId, localRec] of Object.entries(localProgress)) {
-      if (!localRec || !wordId) continue;
-      const cloudRec = merged[wordId];
-      if (!cloudRec) {
-        merged[wordId] = localRec;
-      } else {
-        const localTime = Number(localRec.lastReviewedAt || 0);
-        const cloudTime = Number(cloudRec.lastReviewedAt || 0);
-        const base = localTime >= cloudTime ? localRec : cloudRec;
-        const other = localTime >= cloudTime ? cloudRec : localRec;
-
-        // Hợp nhất lịch sử tương tác không trùng timestamp
-        const historyMap = new Map<string, any>();
-        for (const h of [...(other.history || []), ...(base.history || [])]) {
-          if (h && h.timestamp) {
-            historyMap.set(`${h.timestamp}_${h.action}`, h);
-          }
-        }
-
-        merged[wordId] = {
-          ...base,
-          ipa: base.ipa || other.ipa,
-          meaning: base.meaning || other.meaning,
-          level: base.level || other.level,
-          timesReviewed: Math.max(localRec.timesReviewed || 0, cloudRec.timesReviewed || 0),
-          firstMasteredAt: base.firstMasteredAt || other.firstMasteredAt || null,
-          history: Array.from(historyMap.values()).sort((a, b) => a.timestamp - b.timestamp)
-        };
-      }
-    }
-    return merged;
-  }
-
-  public mergeMistakes(
-    localMistakes: MistakeRecord[],
-    cloudMistakes: MistakeRecord[]
-  ): MistakeRecord[] {
-    const map = new Map<string, MistakeRecord>();
-    const seenQuestions = new Map<string, string>();
-
-    for (const m of cloudMistakes) {
-      if (!m || !m.id) continue;
-      map.set(m.id, m);
-      if (m.question) seenQuestions.set(m.question, m.id);
-    }
-
-    for (const m of localMistakes) {
-      if (!m || !m.id) continue;
-      const existingIdByQ = m.question ? seenQuestions.get(m.question) : undefined;
-      const targetId = existingIdByQ || m.id;
-      const existing = map.get(targetId);
-      if (!existing || (m.timestamp || 0) >= (existing.timestamp || 0)) {
-        map.set(targetId, { ...m, id: targetId });
-        if (m.question) seenQuestions.set(m.question, targetId);
-      }
-    }
-    return Array.from(map.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-  }
-
-  public mergeUserStats(localStats: UserStats, cloudStats: UserStats): UserStats {
-    return {
-      quizzesTaken: Math.max(localStats.quizzesTaken || 0, cloudStats.quizzesTaken || 0),
-      totalQuestionsAnswered: Math.max(
-        localStats.totalQuestionsAnswered || 0,
-        cloudStats.totalQuestionsAnswered || 0
-      ),
-      correctAnswers: Math.max(localStats.correctAnswers || 0, cloudStats.correctAnswers || 0),
-      bestStreak: Math.max(localStats.bestStreak || 0, cloudStats.bestStreak || 0),
-      currentStreak: Math.max(localStats.currentStreak || 0, cloudStats.currentStreak || 0)
-    };
-  }
 
   public mergeChallengeProgress(
     localData: ChallengeProgressData,
@@ -763,100 +572,6 @@ class DataRepositoryService {
     return Array.from(map.values()).sort((a, b) => a.id - b.id);
   }
 
-  public mergeSavedWords(
-    localSaved: Array<{ wordId: string; word: string; savedAt: number }>,
-    cloudSaved: Array<{ wordId: string; word: string; savedAt: number }>
-  ): Array<{ wordId: string; word: string; savedAt: number }> {
-    const map = new Map<string, { wordId: string; word: string; savedAt: number }>();
-    for (const item of cloudSaved || []) {
-      if (item && item.wordId) {
-        map.set(item.wordId, item);
-      }
-    }
-    for (const item of localSaved || []) {
-      if (!item || !item.wordId) continue;
-      const existing = map.get(item.wordId);
-      if (!existing || Number(item.savedAt || 0) >= Number(existing.savedAt || 0)) {
-        map.set(item.wordId, {
-          wordId: item.wordId,
-          word: item.word || existing?.word || item.wordId,
-          savedAt: Math.max(Number(item.savedAt || 0), Number(existing?.savedAt || 0))
-        });
-      }
-    }
-    return Array.from(map.values()).sort((a, b) => b.savedAt - a.savedAt);
-  }
-
-  public mergeCustomContentStore(
-    localStore: {
-      customVocab?: any[];
-      customStructures?: any[];
-      customChallengeDays?: Record<string, any>;
-      customCollocations?: any[];
-      lastUpdated?: number;
-    },
-    cloudStore: {
-      customVocab?: any[];
-      customStructures?: any[];
-      customChallengeDays?: Record<string, any>;
-      customCollocations?: any[];
-      lastUpdated?: number;
-    }
-  ) {
-    const vocabMap = new Map<string, any>();
-    for (const v of [...(cloudStore?.customVocab || []), ...(localStore?.customVocab || [])]) {
-      if (v && (v.id || v.word)) {
-        vocabMap.set(String(v.id || v.word), v);
-      }
-    }
-
-    const structMap = new Map<string, any>();
-    for (const s of [
-      ...(cloudStore?.customStructures || []),
-      ...(localStore?.customStructures || [])
-    ]) {
-      if (s && (s.id || s.structureName)) {
-        structMap.set(String(s.id || s.structureName), s);
-      }
-    }
-
-    const mergedDays: Record<number, any> = {};
-    for (const [k, val] of Object.entries(cloudStore?.customChallengeDays || {})) {
-      const d = Number(k);
-      if (Number.isFinite(d) && val) mergedDays[d] = val;
-    }
-    for (const [k, val] of Object.entries(localStore?.customChallengeDays || {})) {
-      const d = Number(k);
-      if (!Number.isFinite(d) || !val) continue;
-      const existing = mergedDays[d];
-      if (!existing || Number(val.updatedAt || 0) >= Number(existing.updatedAt || 0)) {
-        mergedDays[d] = val;
-      }
-    }
-
-    const collocMap = new Map<string, any>();
-    for (const c of [
-      ...(cloudStore?.customCollocations || []),
-      ...(localStore?.customCollocations || [])
-    ]) {
-      if (c && (c.id || c.sentence)) {
-        collocMap.set(String(c.id || c.sentence), c);
-      }
-    }
-
-    return {
-      version: 1,
-      customVocab: Array.from(vocabMap.values()),
-      customStructures: Array.from(structMap.values()),
-      customChallengeDays: mergedDays,
-      customCollocations: Array.from(collocMap.values()),
-      lastUpdated: Math.max(
-        Number(localStore?.lastUpdated || 0),
-        Number(cloudStore?.lastUpdated || 0),
-        Date.now()
-      )
-    };
-  }
 
   // ==========================================================================
   // ĐỒNG BỘ 2 CHIỀU TOÀN DIỆN (PULL + MERGE + PUSH) — PHASE 4 CORE
@@ -905,24 +620,19 @@ class DataRepositoryService {
 
     try {
       // ----------------------------------------------------------------------
-      // BƯỚC 1: KÉO (PULL) DỮ LIỆU HIỆN CÓ TỪ 8 BẢNG SUPABASE CỦA USER
+      // BƯỚC 1: KÉO (PULL) DỮ LIỆU TỪ 5 BẢNG LÕI SUPABASE CỦA USER
+      // (press_card_profiles, study_sessions, active_sessions, challenge_60_progress, workspace_todos)
       // ----------------------------------------------------------------------
       const [
         profileRes,
         sessionsRes,
         activeSessionRes,
-        wordProgressRes,
-        mistakesRes,
-        statsRes,
         challengeRes,
         todosRes
       ] = await Promise.all([
-        client.from('user_profiles').select('*').eq('user_id', userId).maybeSingle(),
+        client.from('press_card_profiles').select('*').eq('user_id', userId).maybeSingle(),
         client.from('study_sessions').select('*').eq('user_id', userId),
         client.from('active_sessions').select('*').eq('user_id', userId).maybeSingle(),
-        client.from('word_progress').select('*').eq('user_id', userId),
-        client.from('mistakes_notebook').select('*').eq('user_id', userId),
-        client.from('user_stats').select('*').eq('user_id', userId).maybeSingle(),
         client.from('challenge_60_progress').select('*').eq('user_id', userId).maybeSingle(),
         client.from('workspace_todos').select('*').eq('user_id', userId)
       ]);
@@ -931,9 +641,6 @@ class DataRepositoryService {
         profileRes.error ||
         sessionsRes.error ||
         activeSessionRes.error ||
-        wordProgressRes.error ||
-        mistakesRes.error ||
-        statsRes.error ||
         challengeRes.error ||
         todosRes.error;
 
@@ -988,78 +695,6 @@ class DataRepositoryService {
         localStorage.setItem(LEARNING_KEYS.ACTIVE_SESSION, JSON.stringify(mergedActive));
       }
 
-      // 2.3. Word Progress (`master_english_word_progress_v2` & `leximaster_mastered_words_v1`)
-      const localWordMap = safeReadJson<Record<string, WordProgressRecord>>(
-        LEARNING_KEYS.WORD_PROGRESS,
-        {}
-      );
-      const cloudWordMap: Record<string, WordProgressRecord> = {};
-      for (const row of wordProgressRes.data || []) {
-        if (!row || !row.word_id) continue;
-        cloudWordMap[row.word_id] = {
-          wordId: row.word_id,
-          word: row.word || row.word_id,
-          ipa: row.ipa || undefined,
-          meaning: row.meaning || undefined,
-          level: row.level || undefined,
-          status: (row.status as WordProgressRecord['status']) || 'learning',
-          timesReviewed: Number(row.times_reviewed || 0),
-          firstMasteredAt: row.first_mastered_at ? Number(row.first_mastered_at) : null,
-          lastReviewedAt: Number(row.last_reviewed_at || 0),
-          history: Array.isArray(row.history) ? row.history : []
-        };
-      }
-      const mergedWordMap = this.mergeWordProgress(localWordMap, cloudWordMap);
-      localStorage.setItem(LEARNING_KEYS.WORD_PROGRESS, JSON.stringify(mergedWordMap));
-
-      const localMasteredIds = safeReadJson<string[]>('leximaster_mastered_words_v1', []);
-      const cloudMasteredIds = Array.isArray(profileRes.data?.mastered_words_v1)
-        ? (profileRes.data.mastered_words_v1 as string[])
-        : [];
-      const srsMasteredIds = Object.keys(mergedWordMap).filter(
-        (id) => mergedWordMap[id]?.status === 'mastered'
-      );
-      const mergedMasteredIds = Array.from(
-        new Set([...localMasteredIds, ...cloudMasteredIds, ...srsMasteredIds])
-      );
-      localStorage.setItem('leximaster_mastered_words_v1', JSON.stringify(mergedMasteredIds));
-
-      // 2.4. Mistakes Notebook (`leximaster_mistakes_v1`)
-      const localMistakes = safeReadJson<MistakeRecord[]>('leximaster_mistakes_v1', []);
-      const cloudMistakes: MistakeRecord[] = (mistakesRes.data || []).map((row: any) => ({
-        id: row.id,
-        wordId: row.raw_payload?.wordId,
-        question: row.question || '',
-        userAnswer: row.user_answer || '',
-        correctAnswer: row.correct_answer || '',
-        explanation: row.explanation || '',
-        sourceMode: row.category || row.raw_payload?.sourceMode || 'Quiz',
-        timestamp: Number(row.timestamp || 0)
-      }));
-      const mergedMistakes = this.mergeMistakes(localMistakes, cloudMistakes);
-      localStorage.setItem('leximaster_mistakes_v1', JSON.stringify(mergedMistakes));
-
-      // 2.5. User Stats (`leximaster_stats_v1`)
-      const defaultStats: UserStats = {
-        quizzesTaken: 0,
-        totalQuestionsAnswered: 0,
-        correctAnswers: 0,
-        bestStreak: 0,
-        currentStreak: 0
-      };
-      const localStats = safeReadJson<UserStats>('leximaster_stats_v1', defaultStats);
-      const cloudStats: UserStats = statsRes.data
-        ? {
-            quizzesTaken: Number(statsRes.data.quizzes_taken || 0),
-            totalQuestionsAnswered: Number(statsRes.data.total_questions_answered || 0),
-            correctAnswers: Number(statsRes.data.correct_answers || 0),
-            bestStreak: Number(statsRes.data.best_streak || 0),
-            currentStreak: Number(statsRes.data.current_streak || 0)
-          }
-        : defaultStats;
-      const mergedStats = this.mergeUserStats(localStats, cloudStats);
-      localStorage.setItem('leximaster_stats_v1', JSON.stringify(mergedStats));
-
       // 2.6. 60-Day Challenge (`ielts_60_day_challenge_state_v1`)
       const emptyChallenge: ChallengeProgressData = {
         activeDay: 1,
@@ -1076,8 +711,12 @@ class DataRepositoryService {
       );
       const rawCloudWritingDrafts = (challengeRes.data?.writing_drafts || {}) as Record<string, any>;
       const rawCloudWritingHistory = (challengeRes.data?.writing_history || {}) as Record<string, any>;
-      const { __speakingDrafts: embeddedSpeakingDrafts, ...cleanCloudWritingDrafts } =
-        rawCloudWritingDrafts;
+      const {
+        __speakingDrafts: embeddedSpeakingDrafts,
+        __readingListening60: cloudReadingListening60,
+        __vstepPdfBank: cloudVstepPdfBank,
+        ...cleanCloudWritingDrafts
+      } = rawCloudWritingDrafts;
       const { __speakingHistory: embeddedSpeakingHistory, ...cleanCloudWritingHistory } =
         rawCloudWritingHistory;
 
@@ -1101,6 +740,70 @@ class DataRepositoryService {
       const mergedChallenge = this.mergeChallengeProgress(localChallenge, cloudChallenge);
       localStorage.setItem('ielts_60_day_challenge_state_v1', JSON.stringify(mergedChallenge));
 
+      // 2.6b. Merge Reading & Listening 60-day completions (`ielts_challenge_60_reading_listening_v1`)
+      const localRL = safeReadJson<{ listeningDoneDays?: number[]; readingDoneDays?: number[] }>(
+        EXTENDED_STORAGE_KEYS.READING_LISTENING_60,
+        { listeningDoneDays: [], readingDoneDays: [] }
+      );
+      const mergedReadingListening60 = {
+        listeningDoneDays: Array.from(
+          new Set<number>([
+            ...(Array.isArray(localRL.listeningDoneDays) ? localRL.listeningDoneDays : []),
+            ...(Array.isArray(cloudReadingListening60?.listeningDoneDays)
+              ? cloudReadingListening60.listeningDoneDays
+              : [])
+          ])
+        ).sort((a, b) => a - b),
+        readingDoneDays: Array.from(
+          new Set<number>([
+            ...(Array.isArray(localRL.readingDoneDays) ? localRL.readingDoneDays : []),
+            ...(Array.isArray(cloudReadingListening60?.readingDoneDays)
+              ? cloudReadingListening60.readingDoneDays
+              : [])
+          ])
+        ).sort((a, b) => a - b)
+      };
+      localStorage.setItem(
+        EXTENDED_STORAGE_KEYS.READING_LISTENING_60,
+        JSON.stringify(mergedReadingListening60)
+      );
+
+      // 2.6c. Merge VSTEP PDF Unlimited Bank Progress (`master_english_vstep_pdf_bank_progress_v1`)
+      const localVstepBank = safeReadJson<{
+        itemStatus?: Record<string, string>;
+        favorites?: string[];
+        quizAnswers?: Record<string, string>;
+        updatedAt?: number;
+      }>(EXTENDED_STORAGE_KEYS.VSTEP_PDF_BANK, {
+        itemStatus: {},
+        favorites: [],
+        quizAnswers: {},
+        updatedAt: 0
+      });
+      const localBankTs = Number(localVstepBank.updatedAt || 0);
+      const cloudBankTs = Number(cloudVstepPdfBank?.updatedAt || 0);
+      const mergedVstepPdfBank = {
+        itemStatus:
+          cloudBankTs > localBankTs
+            ? { ...(localVstepBank.itemStatus || {}), ...(cloudVstepPdfBank?.itemStatus || {}) }
+            : { ...(cloudVstepPdfBank?.itemStatus || {}), ...(localVstepBank.itemStatus || {}) },
+        favorites: Array.from(
+          new Set<string>([
+            ...(Array.isArray(localVstepBank.favorites) ? localVstepBank.favorites : []),
+            ...(Array.isArray(cloudVstepPdfBank?.favorites) ? cloudVstepPdfBank.favorites : [])
+          ])
+        ),
+        quizAnswers:
+          cloudBankTs > localBankTs
+            ? { ...(localVstepBank.quizAnswers || {}), ...(cloudVstepPdfBank?.quizAnswers || {}) }
+            : { ...(cloudVstepPdfBank?.quizAnswers || {}), ...(localVstepBank.quizAnswers || {}) },
+        updatedAt: Math.max(localBankTs, cloudBankTs, Date.now())
+      };
+      localStorage.setItem(
+        EXTENDED_STORAGE_KEYS.VSTEP_PDF_BANK,
+        JSON.stringify(mergedVstepPdfBank)
+      );
+
       // 2.7. Workspace Todos (`master_english_workspace_todos_v1`)
       const localTodos = safeReadJson<WorkspaceTodoRecord[]>(
         'master_english_workspace_todos_v1',
@@ -1117,33 +820,45 @@ class DataRepositoryService {
         localStorage.setItem('master_english_workspace_todos_v1', JSON.stringify(mergedTodos));
       }
 
-      // 2.8. User Profile & Preferences (`master_english_user_profile_v2`, theme, card_status, report_recipient)
+      // 2.8. Unified Profile & Press Card (`press_card_profiles` -> `master_english_user_profile_v2`, theme, card_status, report_recipient)
       const localProfile = safeReadJson<Record<string, any>>(LEARNING_KEYS.USER_PROFILE, {});
       const localProfileUpdatedAt = Number(localStorage.getItem(PROFILE_UPDATED_AT_KEY) || 0);
       const cloudProfileRow = profileRes.data;
-      const cloudProfileUpdatedAt = Number(cloudProfileRow?.client_updated_at || 0);
+      const cloudCustomData =
+        cloudProfileRow?.custom_data && typeof cloudProfileRow.custom_data === 'object'
+          ? cloudProfileRow.custom_data
+          : {};
+      const cloudProfileUpdatedAt = Math.max(
+        Number(cloudCustomData.clientUpdatedAt || 0),
+        cloudProfileRow?.updated_at ? Date.parse(cloudProfileRow.updated_at) || 0 : 0
+      );
 
       let mergedProfile = { ...localProfile };
       if (cloudProfileRow) {
         const cloudProfileObj = {
-          ...(cloudProfileRow.profile_payload || {}),
-          name: cloudProfileRow.name || localProfile.name,
-          email: cloudProfileRow.email || localProfile.email || this.currentUser.email,
-          gender: cloudProfileRow.gender || localProfile.gender,
-          dob: cloudProfileRow.dob || localProfile.dob,
-          location: cloudProfileRow.location || localProfile.location,
-          studentCategory: cloudProfileRow.student_category || localProfile.studentCategory,
-          currentLevel: cloudProfileRow.current_level || localProfile.currentLevel,
-          examTarget: cloudProfileRow.exam_target || localProfile.examTarget,
+          ...(cloudCustomData.profilePayload || {}),
+          name: cloudProfileRow.display_name || localProfile.name,
+          pressTitle: cloudProfileRow.press_title || localProfile.pressTitle,
+          bio: cloudProfileRow.bio ?? localProfile.bio ?? '',
+          customAvatarUrl: cloudProfileRow.avatar_url ?? localProfile.customAvatarUrl ?? '',
           targetBand: cloudProfileRow.target_band || localProfile.targetBand,
+          badges: Array.isArray(cloudProfileRow.badges)
+            ? cloudProfileRow.badges
+            : localProfile.badges || [],
+          email: cloudCustomData.email || localProfile.email || this.currentUser.email,
+          gender: cloudCustomData.gender || localProfile.gender,
+          dob: cloudCustomData.dob || localProfile.dob,
+          location: cloudCustomData.location || localProfile.location,
+          studentCategory: cloudCustomData.studentCategory || localProfile.studentCategory,
+          currentLevel: cloudCustomData.currentLevel || localProfile.currentLevel,
+          examTarget: cloudCustomData.examTarget || localProfile.examTarget,
           wordsPerSessionGoal: Number(
-            cloudProfileRow.words_per_session_goal || localProfile.wordsPerSessionGoal || 15
+            cloudCustomData.wordsPerSessionGoal || localProfile.wordsPerSessionGoal || 15
           ),
           dailyStudyMinutesGoal: Number(
-            cloudProfileRow.daily_study_minutes_goal || localProfile.dailyStudyMinutesGoal || 45
+            cloudCustomData.dailyStudyMinutesGoal || localProfile.dailyStudyMinutesGoal || 45
           ),
-          avatarPose: cloudProfileRow.avatar_pose || localProfile.avatarPose || 'welcome-heart',
-          customAvatarUrl: cloudProfileRow.custom_avatar_url ?? localProfile.customAvatarUrl ?? ''
+          avatarPose: cloudCustomData.avatarPose || localProfile.avatarPose || 'welcome-heart'
         };
 
         mergedProfile =
@@ -1156,15 +871,15 @@ class DataRepositoryService {
 
       const localTheme =
         localStorage.getItem(LEARNING_KEYS.THEME) ||
-        cloudProfileRow?.theme_preference ||
+        cloudCustomData.themePreference ||
         'light';
       localStorage.setItem(LEARNING_KEYS.THEME, localTheme);
       localStorage.setItem(LEARNING_KEYS.THEME_LEGACY, localTheme);
 
       const localCardStatus = safeReadJson<Record<string, any>>('leximaster_card_status_v1', {});
       const cloudCardStatus =
-        cloudProfileRow?.card_status_v1 && typeof cloudProfileRow.card_status_v1 === 'object'
-          ? cloudProfileRow.card_status_v1
+        cloudCustomData.cardStatusV1 && typeof cloudCustomData.cardStatusV1 === 'object'
+          ? cloudCustomData.cardStatusV1
           : {};
 
       // 2.9. 77 Grammar Structures State (Learned, Saved, Active Position, Custom Sentence Notes)
@@ -1175,7 +890,7 @@ class DataRepositoryService {
       const localPdfNotes = safeReadJson<any[]>('master_english_pdf_lib_notes_v1', []);
 
       const cloudPdfState =
-        cloudProfileRow?.profile_payload?.pdfStructuresState ||
+        cloudCustomData.pdfStructuresState ||
         cloudCardStatus?.__pdfStructuresState ||
         {};
 
@@ -1220,59 +935,205 @@ class DataRepositoryService {
         updatedAt: Date.now()
       };
 
+      // 2.9b. Milestone Roadmap Progress (`master_english_milestone_store_v1` + `CANONICAL_ACTIVE_DAY_KEY`)
+      const localMilestone = safeReadJson<Record<string, any>>(
+        'master_english_milestone_store_v1',
+        {}
+      );
+      const cloudMilestone =
+        cloudCustomData.milestoneState ||
+        cloudCardStatus?.__milestoneState ||
+        null;
+
+      const localCompletedSet = new Set<number>(
+        Array.isArray(localMilestone?.completedDays)
+          ? localMilestone.completedDays.map((n: any) => Math.floor(Number(n))).filter((n: number) => n >= 1 && n <= 60)
+          : []
+      );
+      if (localMilestone?.roadmapDays && typeof localMilestone.roadmapDays === 'object') {
+        Object.entries(localMilestone.roadmapDays).forEach(([dayKey, dayVal]: [string, any]) => {
+          const d = Number(dayKey);
+          if (d >= 1 && d <= 60 && dayVal?.rewardClaimed) {
+            localCompletedSet.add(d);
+          }
+        });
+      }
+      const cloudCompletedSet = new Set<number>(
+        Array.isArray(cloudMilestone?.completedDays)
+          ? cloudMilestone.completedDays.map((n: any) => Math.floor(Number(n))).filter((n: number) => n >= 1 && n <= 60)
+          : []
+      );
+      const mergedCompletedDays = Array.from(
+        new Set<number>([...Array.from(localCompletedSet), ...Array.from(cloudCompletedSet)])
+      ).sort((a, b) => a - b);
+
+      const localMilestoneUpdatedAt = Number(localMilestone?.updatedAt || 0);
+      const cloudMilestoneUpdatedAt = Number(cloudMilestone?.updatedAt || 0);
+      const localDayNum = Number(localMilestone?.currentDayNumber || 0);
+      const cloudDayNum = Number(cloudMilestone?.currentDayNumber || 0);
+
+      let resolvedCurrentDay = Math.max(
+        1,
+        Math.min(60, mergedChallenge.activeDay || 1)
+      );
+      if (cloudMilestoneUpdatedAt > localMilestoneUpdatedAt && cloudDayNum >= 1 && cloudDayNum <= 60) {
+        resolvedCurrentDay = Math.max(cloudDayNum, mergedChallenge.activeDay || 1);
+      } else if (localDayNum >= 1 && localDayNum <= 60) {
+        resolvedCurrentDay = Math.max(localDayNum, cloudDayNum || 1, mergedChallenge.activeDay || 1);
+      } else if (cloudDayNum >= 1 && cloudDayNum <= 60) {
+        resolvedCurrentDay = Math.max(cloudDayNum, mergedChallenge.activeDay || 1);
+      }
+
+      const mergedMilestoneLevel = Math.max(
+        1 + mergedCompletedDays.length,
+        Number(localMilestone?.user?.level || 1),
+        Number(cloudMilestone?.level || 1)
+      );
+      const mergedMilestoneStreak = Math.max(
+        Number(localMilestone?.user?.streak || 0),
+        Number(cloudMilestone?.streak || 0),
+        Number(mergedChallenge.streak || 0)
+      );
+      const localLastActive = String(localMilestone?.user?.lastActiveDate || '');
+      const cloudLastActive = String(cloudMilestone?.lastActiveDate || '');
+      const mergedLastActive =
+        localLastActive >= cloudLastActive ? localLastActive : cloudLastActive;
+
+      const nextRoadmapDays: Record<number, any> = {
+        ...(localMilestone?.roadmapDays || {})
+      };
+      for (const completedDay of mergedCompletedDays) {
+        const existingDay = nextRoadmapDays[completedDay];
+        if (existingDay) {
+          nextRoadmapDays[completedDay] = {
+            ...existingDay,
+            rewardClaimed: true
+          };
+        }
+      }
+      if (
+        cloudMilestoneUpdatedAt > localMilestoneUpdatedAt &&
+        Array.isArray(cloudMilestone?.activeDayTasks) &&
+        cloudMilestone.activeDayTasks.length > 0
+      ) {
+        nextRoadmapDays[resolvedCurrentDay] = {
+          ...(nextRoadmapDays[resolvedCurrentDay] || { dayNumber: resolvedCurrentDay }),
+          dayNumber: resolvedCurrentDay,
+          tasks: cloudMilestone.activeDayTasks,
+          rewardClaimed:
+            Boolean(nextRoadmapDays[resolvedCurrentDay]?.rewardClaimed) ||
+            mergedCompletedDays.includes(resolvedCurrentDay)
+        };
+      }
+
+      const mergedMilestoneStore = {
+        ...(localMilestone || {}),
+        user: {
+          ...(localMilestone?.user || {}),
+          name: mergedProfile.name || localMilestone?.user?.name || '',
+          level: mergedMilestoneLevel,
+          streak: mergedMilestoneStreak,
+          lastActiveDate: mergedLastActive
+        },
+        roadmapDays: nextRoadmapDays,
+        currentDayNumber: resolvedCurrentDay,
+        completedDays: mergedCompletedDays,
+        updatedAt: Math.max(localMilestoneUpdatedAt, cloudMilestoneUpdatedAt, Date.now())
+      };
+
+      localStorage.setItem('master_english_active_challenge_day_v1', String(resolvedCurrentDay));
+      localStorage.setItem(
+        'master_english_milestone_store_v1',
+        JSON.stringify(mergedMilestoneStore)
+      );
+
+      // Keep mergedChallenge activeDay & streak aligned with resolvedCurrentDay
+      mergedChallenge.activeDay = resolvedCurrentDay;
+      mergedChallenge.streak = Math.max(mergedChallenge.streak || 0, mergedMilestoneStreak);
+      if (mergedLastActive && mergedLastActive >= (mergedChallenge.lastActiveDate || '')) {
+        mergedChallenge.lastActiveDate = mergedLastActive;
+      }
+      localStorage.setItem('ielts_60_day_challenge_state_v1', JSON.stringify(mergedChallenge));
+
+      const mergedMilestonePayload = {
+        currentDayNumber: resolvedCurrentDay,
+        completedDays: mergedCompletedDays,
+        level: mergedMilestoneLevel,
+        streak: mergedMilestoneStreak,
+        lastActiveDate: mergedLastActive,
+        activeDayTasks: nextRoadmapDays[resolvedCurrentDay]?.tasks || [],
+        updatedAt: mergedMilestoneStore.updatedAt
+      };
+
       const mergedCardStatus = {
         ...cloudCardStatus,
         ...localCardStatus,
-        __pdfStructuresState: mergedPdfStructuresState
+        __pdfStructuresState: mergedPdfStructuresState,
+        __milestoneState: mergedMilestonePayload
       };
       localStorage.setItem('leximaster_card_status_v1', JSON.stringify(mergedCardStatus));
 
       mergedProfile = {
         ...mergedProfile,
-        pdfStructuresState: mergedPdfStructuresState
+        pdfStructuresState: mergedPdfStructuresState,
+        milestoneState: mergedMilestonePayload
       };
       localStorage.setItem(LEARNING_KEYS.USER_PROFILE, JSON.stringify(mergedProfile));
 
       const localRecipient = localStorage.getItem('master_english_report_recipient_v1');
-      if (!localRecipient && cloudProfileRow?.report_recipient?.email) {
+      if (!localRecipient && cloudCustomData.reportRecipient) {
         localStorage.setItem(
           'master_english_report_recipient_v1',
-          cloudProfileRow.report_recipient.email
+          String(cloudCustomData.reportRecipient)
         );
       }
 
       // ----------------------------------------------------------------------
-      // BƯỚC 3: ĐẨY (PUSH) BẢN HỢP NHẤT HOÀN CHỈNH LÊN 8 BẢNG SUPABASE CLOUD
+      // BƯỚC 3: ĐẨY (PUSH) BẢN HỢP NHẤT HOÀN CHỈNH LÊN 5 BẢNG LÕI + 7 BẢNG MỞ RỘNG
       // ----------------------------------------------------------------------
 
-      // 3.1. Upsert user_profiles
+      // 3.1. Upsert press_card_profiles (Single unified profile + press card table)
       const reportRecipientEmail =
         localStorage.getItem('master_english_report_recipient_v1') ||
         mergedProfile.email ||
         this.currentUser.email ||
         '';
-      await client.from('user_profiles').upsert(
-        {
-          user_id: userId,
-          name: mergedProfile.name || 'Học Viên IELTS',
+      const nowIso = new Date().toISOString();
+      const unifiedPressCardRow = {
+        display_name: mergedProfile.name || 'Học Viên IELTS',
+        press_title: mergedProfile.pressTitle || 'Phóng viên Tập sự',
+        bio: mergedProfile.bio || '',
+        avatar_url: mergedProfile.customAvatarUrl || '',
+        target_band: mergedProfile.targetBand || 'BAND 7.0+',
+        badges: Array.isArray(mergedProfile.badges) ? mergedProfile.badges : [],
+        custom_data: {
           email: mergedProfile.email || this.currentUser.email || '',
           gender: mergedProfile.gender || 'Nam',
           dob: mergedProfile.dob || '',
           location: mergedProfile.location || 'Việt Nam',
-          student_category: mergedProfile.studentCategory || 'Sinh viên Đại học',
-          current_level: mergedProfile.currentLevel || 'Upper-Intermediate (Band 7.0)',
-          exam_target: mergedProfile.examTarget || 'IELTS Academic',
-          target_band: mergedProfile.targetBand || 'BAND 7.0+',
-          words_per_session_goal: Number(mergedProfile.wordsPerSessionGoal || 15),
-          daily_study_minutes_goal: Number(mergedProfile.dailyStudyMinutesGoal || 45),
-          avatar_pose: mergedProfile.avatarPose || 'welcome-heart',
-          custom_avatar_url: mergedProfile.customAvatarUrl || '',
-          theme_preference: localTheme,
-          report_recipient: { email: reportRecipientEmail },
-          mastered_words_v1: mergedMasteredIds,
-          card_status_v1: mergedCardStatus,
-          profile_payload: mergedProfile,
-          client_updated_at: Math.max(localProfileUpdatedAt, cloudProfileUpdatedAt, Date.now())
+          studentCategory: mergedProfile.studentCategory || 'Sinh viên Đại học',
+          currentLevel: mergedProfile.currentLevel || 'Upper-Intermediate (Band 7.0)',
+          examTarget: mergedProfile.examTarget || 'IELTS Academic',
+          wordsPerSessionGoal: Number(mergedProfile.wordsPerSessionGoal || 15),
+          dailyStudyMinutesGoal: Number(mergedProfile.dailyStudyMinutesGoal || 45),
+          avatarPose: mergedProfile.avatarPose || 'welcome-heart',
+          themePreference: localTheme,
+          reportRecipient: reportRecipientEmail,
+          cardStatusV1: mergedCardStatus,
+          pdfStructuresState: mergedPdfStructuresState,
+          milestoneState: mergedMilestonePayload,
+          clientUpdatedAt: Math.max(localProfileUpdatedAt, cloudProfileUpdatedAt, Date.now())
+        },
+        updated_at: nowIso
+      };
+      localStorage.setItem(
+        EXTENDED_STORAGE_KEYS.PRESS_CARD_PROFILE,
+        JSON.stringify(unifiedPressCardRow)
+      );
+      await client.from('press_card_profiles').upsert(
+        {
+          user_id: userId,
+          ...unifiedPressCardRow
         },
         { onConflict: 'user_id' }
       );
@@ -1312,57 +1173,7 @@ class DataRepositoryService {
         { onConflict: 'user_id' }
       );
 
-      // 3.4. Upsert word_progress
-      const wordEntries = Object.values(mergedWordMap);
-      if (wordEntries.length > 0) {
-        const wordRows = wordEntries.map((w) => ({
-          user_id: userId,
-          word_id: w.wordId,
-          word: w.word,
-          ipa: w.ipa || '',
-          meaning: w.meaning || '',
-          level: w.level || '',
-          status: w.status || 'learning',
-          times_reviewed: w.timesReviewed || 0,
-          first_mastered_at: w.firstMasteredAt || null,
-          last_reviewed_at: w.lastReviewedAt || Date.now(),
-          history: w.history || [],
-          raw_payload: w
-        }));
-        await client.from('word_progress').upsert(wordRows, { onConflict: 'user_id,word_id' });
-      }
-
-      // 3.5. Upsert mistakes_notebook
-      if (mergedMistakes.length > 0) {
-        const mistakeRows = mergedMistakes.map((m) => ({
-          user_id: userId,
-          id: m.id,
-          question: m.question || '',
-          user_answer: m.userAnswer || '',
-          correct_answer: m.correctAnswer || '',
-          explanation: m.explanation || '',
-          category: m.sourceMode || 'Quiz',
-          timestamp: m.timestamp || Date.now(),
-          raw_payload: m
-        }));
-        await client.from('mistakes_notebook').upsert(mistakeRows, { onConflict: 'user_id,id' });
-      }
-
-      // 3.6. Upsert user_stats
-      await client.from('user_stats').upsert(
-        {
-          user_id: userId,
-          quizzes_taken: mergedStats.quizzesTaken || 0,
-          total_questions_answered: mergedStats.totalQuestionsAnswered || 0,
-          correct_answers: mergedStats.correctAnswers || 0,
-          best_streak: mergedStats.bestStreak || 0,
-          current_streak: mergedStats.currentStreak || 0,
-          client_updated_at: Date.now()
-        },
-        { onConflict: 'user_id' }
-      );
-
-      // 3.7. Upsert challenge_60_progress (preserve __speakingDrafts & __speakingHistory)
+      // 3.4. Upsert challenge_60_progress (single source of truth for 60-day challenge & writing logs)
       await client.from('challenge_60_progress').upsert(
         {
           user_id: userId,
@@ -1372,7 +1183,9 @@ class DataRepositoryService {
           day_statuses: mergedChallenge.dayStatuses || {},
           writing_drafts: {
             ...(mergedChallenge.writingDrafts || {}),
-            __speakingDrafts: mergedChallenge.speakingDrafts || {}
+            __speakingDrafts: mergedChallenge.speakingDrafts || {},
+            __readingListening60: mergedReadingListening60,
+            __vstepPdfBank: mergedVstepPdfBank
           },
           writing_history: {
             ...(mergedChallenge.writingHistory || {}),
@@ -1384,7 +1197,7 @@ class DataRepositoryService {
         { onConflict: 'user_id' }
       );
 
-      // 3.8. Upsert workspace_todos
+      // 3.5. Upsert workspace_todos
       if (mergedTodos.length > 0) {
         const todoRows = mergedTodos.map((t) => ({
           user_id: userId,
@@ -1395,6 +1208,11 @@ class DataRepositoryService {
         }));
         await client.from('workspace_todos').upsert(todoRows, { onConflict: 'user_id,todo_id' });
       }
+
+      // 3.6. Two-way Pull + Merge + Local-to-Cloud Migration for the 7 Extended Tables
+      //      (translation_progress, user_documents, workshop_submissions, study_activity_logs,
+      //       correction_items, archive_record_cards, editorial_ai_messages)
+      const extendedSummary = await syncAllExtendedCloudTables(client, userId);
 
       // ----------------------------------------------------------------------
       // BƯỚC 4: XÓA HÀNG ĐỢI OFFLINE, LƯU BÁO CÁO & CẬP NHẬT UI TỨC THÌ
@@ -1407,12 +1225,25 @@ class DataRepositoryService {
         (st: any) => st && st.vocab && st.writing
       ).length;
 
+      const finalWordMap = safeReadJson<Record<string, WordProgressRecord>>(
+        LEARNING_KEYS.WORD_PROGRESS,
+        {}
+      );
+      const finalMasteredIds = safeReadJson<string[]>('leximaster_mastered_words_v1', []);
+      const activeCorrectionsCount = loadLocalCorrectionItems().filter(
+        (c) => c.status !== 'resolved'
+      ).length;
+
       const report: CloudSyncSummaryReport = {
         syncedAt: isoNow,
         syncedAtLocal: localNow,
         sessionsSynced: mergedSessions.length,
-        wordsSynced: Math.max(wordEntries.length, mergedMasteredIds.length),
-        mistakesSynced: mergedMistakes.length,
+        wordsSynced: Math.max(
+          Object.keys(finalWordMap).length,
+          finalMasteredIds.length,
+          extendedSummary.archiveCardsSynced
+        ),
+        mistakesSynced: activeCorrectionsCount,
         challengeDaysSynced: completedChallengeDays,
         todosSynced: mergedTodos.length,
         structuresSynced: mergedPdfLearned.length,
@@ -1430,7 +1261,7 @@ class DataRepositoryService {
       return {
         success: true,
         report,
-        message: `Đồng bộ 2 chiều hoàn tất lúc ${localNow}! Đã đồng bộ ${report.sessionsSynced} phiên học, ${report.wordsSynced} từ SRS, ${mergedPdfLearned.length}/77 cấu trúc ngữ pháp, ${report.challengeDaysSynced}/60 ngày thử thách và ${report.mistakesSynced} lỗi sai.`
+        message: `Đồng bộ 2 chiều hoàn tất lúc ${localNow}! Đã đồng bộ ${report.sessionsSynced} phiên học, ${report.wordsSynced} thẻ SRS, ${mergedPdfLearned.length}/77 cấu trúc ngữ pháp, ${report.challengeDaysSynced}/60 ngày thử thách và ${report.mistakesSynced} mục đính chính.`
       };
     } catch (err: any) {
       this.isSyncingNow = false;
@@ -1524,202 +1355,47 @@ class DataRepositoryService {
     }
   }
 
-  public async syncWordProgressRecord(
-    record: WordProgressRecord,
-    masteredWordIds?: string[]
-  ): Promise<boolean> {
-    const client = getSupabaseClient();
-    if (!client || !this.currentUser) {
-      this.enqueueMutation({
-        entity: 'word_progress',
-        recordId: record.wordId,
-        updatedAt: record.lastReviewedAt || Date.now(),
-        payload: record
-      });
-      return false;
-    }
+  public async syncWordProgressRecord(record: WordProgressRecord): Promise<boolean> {
+    const isMastered = record.status === 'mastered';
+    const quality = isMastered
+      ? 'mastered'
+      : record.status === 'reviewing' || record.status === 'unlearned'
+        ? 'hard'
+        : 'good';
 
-    try {
-      const userId = this.currentUser.id;
-      const { error } = await client.from('word_progress').upsert(
-        {
-          user_id: userId,
-          word_id: record.wordId,
-          word: record.word,
-          ipa: record.ipa || '',
-          meaning: record.meaning || '',
-          level: record.level || '',
-          status: record.status || 'learning',
-          times_reviewed: record.timesReviewed || 0,
-          first_mastered_at: record.firstMasteredAt || null,
-          last_reviewed_at: record.lastReviewedAt || Date.now(),
-          history: record.history || [],
-          raw_payload: record
-        },
-        { onConflict: 'user_id,word_id' }
-      );
-
-      if (error) throw error;
-
-      if (masteredWordIds) {
-        await client
-          .from('user_profiles')
-          .update({
-            mastered_words_v1: masteredWordIds,
-            client_updated_at: Date.now()
-          })
-          .eq('user_id', userId);
+    const ok = await syncArchiveRecordCard({
+      cardKey: `flashcard:${record.wordId}`,
+      frontText: record.word || record.wordId,
+      backText: `${record.ipa || ''} — ${record.meaning || ''}`.trim(),
+      sourceModule: 'archive_cards',
+      tags: record.level ? [record.level] : [],
+      quality,
+      isArchived: isMastered,
+      metadata: {
+        wordId: record.wordId,
+        ipa: record.ipa || '',
+        meaning: record.meaning || '',
+        level: record.level || '',
+        status: record.status || 'learning',
+        firstMasteredAt: record.firstMasteredAt || null,
+        lastReviewedAt: record.lastReviewedAt || Date.now(),
+        history: Array.isArray(record.history) ? record.history.slice(-40) : []
       }
+    });
 
-      this.syncStatus = 'synced';
-      this.notifyListeners();
-      return true;
-    } catch {
+    if (!ok) {
       this.enqueueMutation({
-        entity: 'word_progress',
+        entity: 'archive_record_card',
         recordId: record.wordId,
         updatedAt: record.lastReviewedAt || Date.now(),
         payload: record
       });
       return false;
     }
-  }
 
-  public async syncMasteredWordsArray(ids: string[]): Promise<boolean> {
-    const client = getSupabaseClient();
-    if (!client || !this.currentUser) {
-      this.enqueueMutation({
-        entity: 'user_profile',
-        recordId: 'mastered_words_v1',
-        updatedAt: Date.now(),
-        payload: ids
-      });
-      return false;
-    }
-
-    try {
-      const { error } = await client
-        .from('user_profiles')
-        .update({
-          mastered_words_v1: ids,
-          client_updated_at: Date.now()
-        })
-        .eq('user_id', this.currentUser.id);
-      return !error;
-    } catch {
-      return false;
-    }
-  }
-
-  public async syncMistakeRecord(record: MistakeRecord): Promise<boolean> {
-    const client = getSupabaseClient();
-    if (!client || !this.currentUser) {
-      this.enqueueMutation({
-        entity: 'mistakes_notebook',
-        recordId: record.id,
-        updatedAt: record.timestamp || Date.now(),
-        payload: record
-      });
-      return false;
-    }
-
-    try {
-      const { error } = await client.from('mistakes_notebook').upsert(
-        {
-          user_id: this.currentUser.id,
-          id: record.id,
-          question: record.question || '',
-          user_answer: record.userAnswer || '',
-          correct_answer: record.correctAnswer || '',
-          explanation: record.explanation || '',
-          category: record.sourceMode || 'Quiz',
-          timestamp: record.timestamp || Date.now(),
-          raw_payload: record
-        },
-        { onConflict: 'user_id,id' }
-      );
-      if (error) throw error;
-      this.syncStatus = 'synced';
-      this.notifyListeners();
-      return true;
-    } catch {
-      this.enqueueMutation({
-        entity: 'mistakes_notebook',
-        recordId: record.id,
-        updatedAt: record.timestamp || Date.now(),
-        payload: record
-      });
-      return false;
-    }
-  }
-
-  public async deleteMistakeFromCloud(mistakeId: string): Promise<boolean> {
-    const client = getSupabaseClient();
-    if (!client || !this.currentUser) return false;
-    try {
-      const { error } = await client
-        .from('mistakes_notebook')
-        .delete()
-        .eq('user_id', this.currentUser.id)
-        .eq('id', mistakeId);
-      return !error;
-    } catch {
-      return false;
-    }
-  }
-
-  public async clearAllMistakesFromCloud(): Promise<boolean> {
-    const client = getSupabaseClient();
-    if (!client || !this.currentUser) return false;
-    try {
-      const { error } = await client
-        .from('mistakes_notebook')
-        .delete()
-        .eq('user_id', this.currentUser.id);
-      return !error;
-    } catch {
-      return false;
-    }
-  }
-
-  public async syncUserStatsRecord(stats: UserStats): Promise<boolean> {
-    const client = getSupabaseClient();
-    if (!client || !this.currentUser) {
-      this.enqueueMutation({
-        entity: 'user_stats',
-        recordId: 'stats',
-        updatedAt: Date.now(),
-        payload: stats
-      });
-      return false;
-    }
-
-    try {
-      const { error } = await client.from('user_stats').upsert(
-        {
-          user_id: this.currentUser.id,
-          quizzes_taken: stats.quizzesTaken || 0,
-          total_questions_answered: stats.totalQuestionsAnswered || 0,
-          correct_answers: stats.correctAnswers || 0,
-          best_streak: stats.bestStreak || 0,
-          current_streak: stats.currentStreak || 0,
-          client_updated_at: Date.now()
-        },
-        { onConflict: 'user_id' }
-      );
-      if (error) throw error;
-      this.syncStatus = 'synced';
-      this.notifyListeners();
-      return true;
-    } catch {
-      this.enqueueMutation({
-        entity: 'user_stats',
-        recordId: 'stats',
-        updatedAt: Date.now(),
-        payload: stats
-      });
-      return false;
-    }
+    this.syncStatus = 'synced';
+    this.notifyListeners();
+    return true;
   }
 
   public async syncChallenge60State(data: ChallengeProgressData): Promise<boolean> {
@@ -1735,6 +1411,15 @@ class DataRepositoryService {
     }
 
     try {
+      const localRL = safeReadJson<Record<string, any>>(
+        EXTENDED_STORAGE_KEYS.READING_LISTENING_60,
+        { listeningDoneDays: [], readingDoneDays: [] }
+      );
+      const localVstepBank = safeReadJson<Record<string, any>>(
+        EXTENDED_STORAGE_KEYS.VSTEP_PDF_BANK,
+        { itemStatus: {}, favorites: [], quizAnswers: {}, updatedAt: 0 }
+      );
+
       const payloadRow = {
         user_id: this.currentUser.id,
         active_day: data.activeDay || 1,
@@ -1743,7 +1428,9 @@ class DataRepositoryService {
         day_statuses: data.dayStatuses || {},
         writing_drafts: {
           ...(data.writingDrafts || {}),
-          __speakingDrafts: data.speakingDrafts || {}
+          __speakingDrafts: data.speakingDrafts || {},
+          __readingListening60: localRL,
+          __vstepPdfBank: localVstepBank
         },
         writing_history: {
           ...(data.writingHistory || {}),
@@ -1756,11 +1443,6 @@ class DataRepositoryService {
       const { error } = await client
         .from('challenge_60_progress')
         .upsert(payloadRow, { onConflict: 'user_id' });
-
-      // Đồng bộ song song lên bảng user_challenge_progress (nếu đã tạo trên Supabase)
-      void Promise.resolve(
-        client.from('user_challenge_progress').upsert(payloadRow, { onConflict: 'user_id' })
-      ).catch(() => {});
 
       if (error) throw error;
       this.syncStatus = 'synced';
@@ -1777,39 +1459,18 @@ class DataRepositoryService {
     }
   }
 
-  public async syncUserWritingLog(record: WritingSubmissionRecord): Promise<boolean> {
-    const client = getSupabaseClient();
-    if (!client || !this.currentUser) {
-      this.enqueueMutation({
-        entity: 'challenge_60',
-        recordId: `writing_log_${record.id}`,
-        updatedAt: record.submittedAt || Date.now(),
-        payload: record
-      });
-      return false;
-    }
-
-    try {
-      const { error } = await client.from('user_writing_logs').upsert(
-        {
-          id: record.id,
-          user_id: this.currentUser.id,
-          day: record.day,
-          task_type: record.taskType || 'writing_task2',
-          exam_type: record.examType || 'IELTS & VSTEP',
-          prompt: record.prompt || '',
-          content: record.text,
-          word_count: record.wordCount || 0,
-          used_target_vocab: record.usedTargetVocab || [],
-          feedback: record.feedback || null,
-          submitted_at: record.submittedAt || Date.now()
-        },
-        { onConflict: 'user_id,id' }
-      );
-      return !error;
-    } catch {
-      return false;
-    }
+  public async syncChallengeAuxiliaryState(): Promise<boolean> {
+    if (typeof window === 'undefined') return false;
+    const chData = safeReadJson<ChallengeProgressData>('ielts_60_day_challenge_state_v1', {
+      activeDay: 1,
+      dayStatuses: {},
+      writingDrafts: {},
+      writingHistory: {},
+      masteredVocabIds: [],
+      streak: 0,
+      lastActiveDate: ''
+    });
+    return this.syncChallenge60State(chData);
   }
 
   public async syncWorkspaceTodosList(todos: WorkspaceTodoRecord[]): Promise<boolean> {
@@ -1857,69 +1518,89 @@ class DataRepositoryService {
     profile: Record<string, any>,
     themePreference?: 'light' | 'dark'
   ): Promise<boolean> {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const currentTheme =
+      themePreference ||
+      (typeof window !== 'undefined'
+        ? (localStorage.getItem(LEARNING_KEYS.THEME) as 'light' | 'dark') || 'light'
+        : 'light');
+    const cardStatus = safeReadJson<Record<string, any>>('leximaster_card_status_v1', {});
+    const reportRecipient =
+      (typeof window !== 'undefined'
+        ? localStorage.getItem('master_english_report_recipient_v1')
+        : '') ||
+      profile.email ||
+      '';
+
+    const pressCardPayload = {
+      display_name: profile.name || 'Học Viên IELTS',
+      press_title: profile.pressTitle || 'Phóng viên Tập sự',
+      bio: profile.bio || '',
+      avatar_url: profile.customAvatarUrl || '',
+      target_band: profile.targetBand || 'BAND 7.0+',
+      badges: Array.isArray(profile.badges) ? profile.badges : [],
+      custom_data: {
+        email: profile.email || this.currentUser?.email || '',
+        gender: profile.gender || 'Nam',
+        dob: profile.dob || '',
+        location: profile.location || 'Việt Nam',
+        studentCategory: profile.studentCategory || 'Sinh viên Đại học',
+        currentLevel: profile.currentLevel || 'Upper-Intermediate (Band 7.0)',
+        examTarget: profile.examTarget || 'IELTS Academic',
+        wordsPerSessionGoal: Number(profile.wordsPerSessionGoal || 15),
+        dailyStudyMinutesGoal: Number(profile.dailyStudyMinutesGoal || 45),
+        avatarPose: profile.avatarPose || 'welcome-heart',
+        themePreference: currentTheme,
+        reportRecipient,
+        cardStatusV1: cardStatus,
+        pdfStructuresState: profile.pdfStructuresState || cardStatus.__pdfStructuresState || undefined,
+        milestoneState: profile.milestoneState || cardStatus.__milestoneState || undefined,
+        clientUpdatedAt: nowMs
+      },
+      updated_at: nowIso
+    };
+
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem(PROFILE_UPDATED_AT_KEY, String(Date.now()));
+        localStorage.setItem(PROFILE_UPDATED_AT_KEY, String(nowMs));
+        localStorage.setItem(
+          EXTENDED_STORAGE_KEYS.PRESS_CARD_PROFILE,
+          JSON.stringify(pressCardPayload)
+        );
       } catch {}
     }
 
     const client = getSupabaseClient();
     if (!client || !this.currentUser) {
       this.enqueueMutation({
-        entity: 'user_profile',
+        entity: 'press_card_profile',
         recordId: 'profile',
-        updatedAt: Date.now(),
+        updatedAt: nowMs,
         payload: { profile, themePreference }
       });
       return false;
     }
 
     try {
-      const userId = this.currentUser.id;
-      const currentTheme =
-        themePreference ||
-        (localStorage.getItem(LEARNING_KEYS.THEME) as 'light' | 'dark') ||
-        'light';
-      const masteredIds = safeReadJson<string[]>('leximaster_mastered_words_v1', []);
-      const cardStatus = safeReadJson<Record<string, any>>('leximaster_card_status_v1', {});
-      const reportRecipient =
-        localStorage.getItem('master_english_report_recipient_v1') || profile.email || '';
-
-      const { error } = await client.from('user_profiles').upsert(
+      const { error } = await client.from('press_card_profiles').upsert(
         {
-          user_id: userId,
-          name: profile.name || 'Học Viên IELTS',
-          email: profile.email || this.currentUser.email || '',
-          gender: profile.gender || 'Nam',
-          dob: profile.dob || '',
-          location: profile.location || 'Việt Nam',
-          student_category: profile.studentCategory || 'Sinh viên Đại học',
-          current_level: profile.currentLevel || 'Upper-Intermediate (Band 7.0)',
-          exam_target: profile.examTarget || 'IELTS Academic',
-          target_band: profile.targetBand || 'BAND 7.0+',
-          words_per_session_goal: Number(profile.wordsPerSessionGoal || 15),
-          daily_study_minutes_goal: Number(profile.dailyStudyMinutesGoal || 45),
-          avatar_pose: profile.avatarPose || 'welcome-heart',
-          custom_avatar_url: profile.customAvatarUrl || '',
-          theme_preference: currentTheme,
-          report_recipient: { email: reportRecipient },
-          mastered_words_v1: masteredIds,
-          card_status_v1: cardStatus,
-          profile_payload: profile,
-          client_updated_at: Date.now()
+          user_id: this.currentUser.id,
+          ...pressCardPayload
         },
         { onConflict: 'user_id' }
       );
 
       if (error) throw error;
+
       this.syncStatus = 'synced';
       this.notifyListeners();
       return true;
     } catch {
       this.enqueueMutation({
-        entity: 'user_profile',
+        entity: 'press_card_profile',
         recordId: 'profile',
-        updatedAt: Date.now(),
+        updatedAt: nowMs,
         payload: { profile, themePreference }
       });
       return false;
@@ -1952,6 +1633,51 @@ class DataRepositoryService {
       localStorage.setItem(LEARNING_KEYS.USER_PROFILE, JSON.stringify(profile));
 
       return await this.syncUserProfileData(profile);
+    } catch {
+      return false;
+    }
+  }
+
+  public async syncMilestoneState(milestoneState: {
+    currentDayNumber: number;
+    completedDays: number[];
+    level: number;
+    streak: number;
+    lastActiveDate: string;
+    activeDayTasks: any[];
+    updatedAt: number;
+  }): Promise<boolean> {
+    if (typeof window === 'undefined') return false;
+    try {
+      const cardStatus = safeReadJson<Record<string, any>>('leximaster_card_status_v1', {});
+      cardStatus.__milestoneState = milestoneState;
+      localStorage.setItem('leximaster_card_status_v1', JSON.stringify(cardStatus));
+
+      const profile = safeReadJson<Record<string, any>>(LEARNING_KEYS.USER_PROFILE, {});
+      profile.milestoneState = milestoneState;
+      localStorage.setItem(LEARNING_KEYS.USER_PROFILE, JSON.stringify(profile));
+
+      // Push both user_profiles (carries milestoneState) and challenge_60_progress (carries active_day & streak)
+      const chData = safeReadJson<ChallengeProgressData>('ielts_60_day_challenge_state_v1', {
+        activeDay: milestoneState.currentDayNumber,
+        dayStatuses: {},
+        writingDrafts: {},
+        writingHistory: {},
+        masteredVocabIds: [],
+        streak: milestoneState.streak,
+        lastActiveDate: milestoneState.lastActiveDate
+      });
+      chData.activeDay = milestoneState.currentDayNumber;
+      chData.streak = Math.max(chData.streak || 0, milestoneState.streak || 0);
+      if (milestoneState.lastActiveDate) {
+        chData.lastActiveDate = milestoneState.lastActiveDate;
+      }
+
+      const [profileOk] = await Promise.all([
+        this.syncUserProfileData(profile),
+        this.syncChallenge60State(chData)
+      ]);
+      return profileOk;
     } catch {
       return false;
     }

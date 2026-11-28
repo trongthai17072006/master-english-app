@@ -19,6 +19,7 @@ import { useAnalytics } from '../context/AnalyticsContext';
 import { loadCustomContentStore, CUSTOM_CONTENT_EVENT } from '../services/customContentStore';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from './VintageNewspaperIllustrations';
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engravings';
+import { syncWorkshopSubmission, logStudyActivity } from '../services/cloudSyncModules';
 
 interface DistinctionsQuizProps {
   onMasteryChange?: () => void;
@@ -210,6 +211,30 @@ export const DistinctionsQuiz: React.FC<DistinctionsQuizProps> = ({
       setIsAnswered(false);
     } else {
       setCompleted(true);
+      const totalQ = Math.max(1, activeQuestions.length);
+      const pctScore = Math.round((score / totalQ) * 100);
+      const itemId = `semantic_appraisal_${Date.now()}`;
+      void syncWorkshopSubmission({
+        workshop_type: 'semantic_appraisal',
+        item_id: itemId,
+        title: `Thẩm Định Ngữ Nghĩa (${score}/${totalQ})`,
+        user_content: `Phân biệt sắc thái đạt ${score}/${totalQ} (${pctScore}%)`,
+        payload: {
+          score,
+          total: totalQ,
+          accuracyPercent: pctScore,
+          historyCount: history.length
+        },
+        score: pctScore,
+        status: 'completed'
+      });
+      void logStudyActivity({
+        module: 'specialized_workshop',
+        action: 'semantic_appraisal_completed',
+        referenceId: itemId,
+        durationSeconds: Math.max(45, totalQ * 12),
+        metadata: { workshopType: 'semantic_appraisal', score, total: totalQ }
+      });
     }
   };
 

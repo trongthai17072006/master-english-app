@@ -3,7 +3,6 @@ import { PdfKnowledgeRecord, StructureCategory, DifficultyBand } from '../data/e
 import { ChallengeDay, ChallengeVocabWord } from '../data/curriculum/types';
 import { deepNormalizeText } from '../utils/textNormalization';
 import { assertAdminWriteAccess } from '../utils/adminAuth';
-import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
 
 export const CUSTOM_CONTENT_STORAGE_KEY = 'master_english_custom_content_v1';
 export const CUSTOM_USER_VOCAB_KEY = 'custom_user_vocab';
@@ -25,33 +24,6 @@ export const WAREHOUSE_TOPIC_LABELS: Record<string, string> = {
   'modern-lexicon': 'Modern Lexicon (Từ điển Hiện đại)'
 };
 
-export async function syncVocabItemsToSupabase(items: VocabItem[]): Promise<void> {
-  if (!items || items.length === 0 || !isSupabaseConfigured()) return;
-  const client = getSupabaseClient();
-  if (!client) return;
-  try {
-    const rows = items.map(item => ({
-      id: item.id,
-      word: item.word,
-      ipa: item.ipa || '',
-      pos: item.pos || 'noun',
-      level: item.level || 'C1',
-      meaning: item.meaning,
-      example_en: item.exampleEn || '',
-      example_vi: item.exampleVi || '',
-      collocations: item.collocations || [],
-      synonyms: item.synonyms || [],
-      antonyms: item.antonyms || [],
-      topic: item.tags?.[0] || 'technology',
-      tags: item.tags || ['custom'],
-      detailed_note: item.detailedNote || '',
-      updated_at: new Date().toISOString()
-    }));
-    await client.from('vocabulary').upsert(rows, { onConflict: 'word' });
-  } catch (err) {
-    console.warn('[CustomContentStore] Supabase vocabulary sync skipped or failed:', err);
-  }
-}
 
 export interface CustomChallengeDayOverride {
   day: number;
@@ -273,7 +245,6 @@ export function addCustomVocabItem(input: {
   }
 
   saveCustomContentStore(store);
-  void syncVocabItemsToSupabase([newVocab]);
   return { vocabItem: newVocab, addedToDay };
 }
 

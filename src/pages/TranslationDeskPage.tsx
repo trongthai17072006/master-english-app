@@ -23,6 +23,11 @@ import {
 } from 'lucide-react';
 import { PencilPaper, PencilPaperHandle } from '../components/PencilPaper';
 import { triggerCompletionFireworks } from '../utils/celebration';
+import {
+  syncTranslationProgressRecord,
+  logStudyActivity,
+  isCloudUserAuthenticated
+} from '../services/cloudSyncModules';
 
 export interface TranslationPhrase {
   en: string;
@@ -66,9 +71,27 @@ interface AiEditorialReview {
 
 interface StoryDraftRecord {
   text: string;
-  updatedAt: string;
+  updatedAt: string | number;
   completed: boolean;
+  completedAt?: string | null;
+  savedChunks?: { en: string; vi: string }[];
+  score?: number | null;
+  category?: string;
+  level?: string;
   aiReview?: AiEditorialReview | null;
+}
+
+function estimateNumericScoreFromLevel(levelStr?: string): number | null {
+  if (!levelStr) return null;
+  const upper = levelStr.toUpperCase();
+  if (upper.includes('C2')) return 9.0;
+  if (upper.includes('C1+')) return 8.5;
+  if (upper.includes('C1')) return 8.0;
+  if (upper.includes('B2+')) return 7.5;
+  if (upper.includes('B2')) return 7.0;
+  if (upper.includes('B1+')) return 6.5;
+  if (upper.includes('B1')) return 6.0;
+  return 6.5;
 }
 
 type DraftStoreMap = Record<string, StoryDraftRecord>;
@@ -350,14 +373,34 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
 
   const toggleBookmark = useCallback((storyId: number) => {
     setBookmarkedIds((prev) => {
-      const next = prev.includes(storyId)
-        ? prev.filter((id) => id !== storyId)
-        : [...prev, storyId];
+      const isNowBookmarked = !prev.includes(storyId);
+      const next = isNowBookmarked
+        ? [...prev, storyId]
+        : prev.filter((id) => id !== storyId);
       try {
         localStorage.setItem('master_english_translation_bookmarks_v1', JSON.stringify(next));
       } catch {
         // Ignore storage quota errors
       }
+      const existing = loadDraftStore()[String(storyId)];
+      const storyMeta = cachedTranslationDataset?.paragraphs?.find((s) => s.id === storyId);
+      const status: 'not_started' | 'in_progress' | 'completed' = existing?.completed
+        ? 'completed'
+        : existing?.text?.trim()
+          ? 'in_progress'
+          : 'not_started';
+      void syncTranslationProgressRecord({
+        articleId: storyId,
+        category: storyMeta?.group || existing?.category || 'general',
+        level: storyMeta?.level || existing?.level || 'B2',
+        status,
+        isBookmarked: isNowBookmarked,
+        userDraft: existing?.text || '',
+        aiFeedback: existing?.aiReview ?? null,
+        savedChunks: existing?.savedChunks || [],
+        score: existing?.score ?? null,
+        completedAt: existing?.completedAt ?? null
+      });
       return next;
     });
   }, []);
@@ -366,8 +409,39 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
   const [activeStoryId, setActiveStoryId] = useState<number | null>(null);
   const [currentDraftText, setCurrentDraftText] = useState<string>('');
   const [currentWordCount, setCurrentWordCount] = useState<number>(0);
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved');
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'synced'>('saved');
   const [isMuted, setIsMuted] = useState<boolean>(() => loadMutedPreference());
+
+  // Listen for two-way cloud sync events to reload drafts & bookmarks cleanly
+  useEffect(() => {
+    const handleCloudSynced = () => {
+      const reloadedStore = loadDraftStore();
+      setDraftStore(reloadedStore);
+      try {
+        const rawBm = localStorage.getItem('master_english_translation_bookmarks_v1');
+        if (rawBm) {
+          const parsed = JSON.parse(rawBm);
+          if (Array.isArray(parsed)) {
+            setBookmarkedIds(parsed.filter((id) => typeof id === 'number'));
+          }
+        }
+      } catch {
+        // Ignore
+      }
+      const openId = latestDraftRef.current.storyId;
+      if (openId !== null && reloadedStore[String(openId)]) {
+        const syncedText = reloadedStore[String(openId)].text || '';
+        if (syncedText && !latestDraftRef.current.text.trim()) {
+          setCurrentDraftText(syncedText);
+          setCurrentWordCount(countWords(syncedText));
+          latestDraftRef.current = { storyId: openId, text: syncedText };
+          paperRef.current?.setText(syncedText);
+        }
+      }
+    };
+    window.addEventListener('master-english-cloud-synced', handleCloudSynced);
+    return () => window.removeEventListener('master-english-cloud-synced', handleCloudSynced);
+  }, []);
 
   // View B optional helpers
   const [isHintModeOn, setIsHintModeOn] = useState<boolean>(false);
@@ -523,25 +597,89 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     return filteredStories.slice(startIdx, startIdx + ITEMS_PER_PAGE);
   }, [filteredStories, currentPage]);
 
-  // Commit draft immediately helper
+  // Commit draft immediately helper (Local-First + Cloud Sync to translation_progress)
   const persistStoryDraft = useCallback(
     (storyId: number, text: string, patch?: Partial<StoryDraftRecord>) => {
+      const storyMeta = stories.find((s) => s.id === storyId);
+      const isBookmarked = bookmarkedIds.includes(storyId);
+      let computedRecord: StoryDraftRecord | null = null;
+
       setDraftStore((prev) => {
         const key = String(storyId);
         const current = prev[key];
+        const nextCompleted =
+          patch?.completed !== undefined ? patch.completed : (current?.completed ?? false);
+        const nextAiReview =
+          patch?.aiReview !== undefined ? patch.aiReview : (current?.aiReview ?? null);
+        const nextSavedChunks =
+          patch?.savedChunks !== undefined ? patch.savedChunks : (current?.savedChunks ?? []);
+        const nextScore =
+          patch?.score !== undefined
+            ? patch.score
+            : nextAiReview?.estimatedLevel
+              ? estimateNumericScoreFromLevel(nextAiReview.estimatedLevel)
+              : (current?.score ?? null);
+        const nowIso = new Date().toISOString();
         const nextRecord: StoryDraftRecord = {
           text,
-          updatedAt: new Date().toISOString(),
-          completed: patch?.completed !== undefined ? patch.completed : (current?.completed ?? false),
-          aiReview: patch?.aiReview !== undefined ? patch.aiReview : (current?.aiReview ?? null)
+          updatedAt: Date.now(),
+          completed: nextCompleted,
+          completedAt: nextCompleted ? (patch?.completedAt || current?.completedAt || nowIso) : null,
+          savedChunks: nextSavedChunks,
+          score: nextScore,
+          category: storyMeta?.group || current?.category || 'general',
+          level: storyMeta?.level || current?.level || 'B2',
+          aiReview: nextAiReview
         };
+        computedRecord = nextRecord;
         const nextStore = { ...prev, [key]: nextRecord };
         saveDraftStore(nextStore);
         return nextStore;
       });
-      setSaveStatus('saved');
+
+      const rec = computedRecord as StoryDraftRecord | null;
+      const status: 'not_started' | 'in_progress' | 'completed' = rec?.completed
+        ? 'completed'
+        : text.trim().length > 0
+          ? 'in_progress'
+          : 'not_started';
+
+      void (async () => {
+        const isAuthed = await isCloudUserAuthenticated();
+        if (!isAuthed) {
+          setSaveStatus('saved');
+          return;
+        }
+        const ok = await syncTranslationProgressRecord({
+          articleId: storyId,
+          category: rec?.category || storyMeta?.group || 'general',
+          level: rec?.level || storyMeta?.level || 'B2',
+          status,
+          isBookmarked,
+          userDraft: text,
+          aiFeedback: rec?.aiReview ?? null,
+          savedChunks: rec?.savedChunks || [],
+          score: rec?.score ?? null,
+          completedAt: rec?.completedAt ?? null
+        });
+        setSaveStatus(ok ? 'synced' : 'saved');
+      })();
     },
-    []
+    [stories, bookmarkedIds]
+  );
+
+  // Toggle a saved chunk inside the active story
+  const handleToggleSavedChunk = useCallback(
+    (phrase: TranslationPhrase) => {
+      if (activeStoryId === null) return;
+      const currentChunks = activeRecord?.savedChunks || [];
+      const exists = currentChunks.some((c) => c.en === phrase.en);
+      const nextChunks = exists
+        ? currentChunks.filter((c) => c.en !== phrase.en)
+        : [...currentChunks, { en: phrase.en, vi: phrase.vi }];
+      persistStoryDraft(activeStoryId, currentDraftText, { savedChunks: nextChunks });
+    },
+    [activeStoryId, activeRecord?.savedChunks, currentDraftText, persistStoryDraft]
   );
 
   // Open story into View B
@@ -552,7 +690,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     setCurrentDraftText(savedText);
     setCurrentWordCount(countWords(savedText));
     latestDraftRef.current = { storyId: story.id, text: savedText };
-    setSaveStatus('saved');
+    setSaveStatus('synced');
     setIsHintModeOn(false);
     setActiveHintTooltipKey(null);
     setIsNotebookOpen(false);
@@ -579,7 +717,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Handle typing from PencilPaper
+  // Handle typing from PencilPaper (1.5s debounce auto-save + cloud sync)
   const handlePaperChange = useCallback(
     (text: string, wordCount: number) => {
       setCurrentDraftText(text);
@@ -591,7 +729,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       const targetId = activeStoryId;
       saveTimerRef.current = setTimeout(() => {
         persistStoryDraft(targetId, text);
-      }, 350);
+      }, 1500);
     },
     [activeStoryId, persistStoryDraft]
   );
@@ -614,9 +752,23 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
   const handleToggleCompleted = () => {
     if (activeStoryId === null) return;
     const nextCompleted = !(activeRecord?.completed ?? false);
-    persistStoryDraft(activeStoryId, currentDraftText, { completed: nextCompleted });
+    persistStoryDraft(activeStoryId, currentDraftText, {
+      completed: nextCompleted,
+      completedAt: nextCompleted ? new Date().toISOString() : null
+    });
     if (nextCompleted) {
       triggerCompletionFireworks();
+      void logStudyActivity({
+        module: 'translation_desk',
+        action: 'article_completed',
+        referenceId: `article_${activeStoryId}`,
+        durationSeconds: Math.max(60, currentWordCount * 3),
+        metadata: {
+          title: activeStory?.title_vi || `Bài #${activeStoryId}`,
+          level: activeStory?.level || 'B2',
+          wordCount: currentWordCount
+        }
+      });
     }
   };
 
@@ -738,7 +890,22 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
       }
 
       const parsedReview = parseAiReviewResponse(rawText);
-      persistStoryDraft(activeStory.id, currentDraftText, { aiReview: parsedReview });
+      const numericScore = estimateNumericScoreFromLevel(parsedReview.estimatedLevel);
+      persistStoryDraft(activeStory.id, currentDraftText, {
+        aiReview: parsedReview,
+        score: numericScore
+      });
+      void logStudyActivity({
+        module: 'translation_desk',
+        action: 'ai_review_received',
+        referenceId: `article_${activeStory.id}`,
+        durationSeconds: Math.max(45, currentWordCount * 2),
+        metadata: {
+          title: activeStory.title_vi,
+          estimatedLevel: parsedReview.estimatedLevel,
+          score: numericScore
+        }
+      });
     } catch (err) {
       setAiError(
         err instanceof Error
@@ -875,14 +1042,18 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 </span>
               </div>
 
-              {/* Auto-save indicator */}
-              <span className="hidden md:inline-flex items-center gap-1 font-mono text-[11px] text-[#6d604e] px-1.5">
+              {/* Auto-save & Cloud sync indicator */}
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#6d604e] px-1.5">
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
                     saveStatus === 'saving' ? 'bg-[#A67C37] animate-pulse' : 'bg-[#3f6a46]'
                   }`}
                 />
-                {saveStatus === 'saving' ? 'Đang lưu...' : 'Đã lưu nháp'}
+                {saveStatus === 'saving'
+                  ? 'Đang lưu...'
+                  : saveStatus === 'synced'
+                    ? 'Đã đồng bộ'
+                    : 'Đã lưu nháp'}
               </span>
 
               {/* Pencil Sound Toggle */}
@@ -1048,6 +1219,9 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                   <div className="grid grid-cols-1 gap-1.5">
                     {activeStory.phrases.map((phrase, idx) => {
                       const used = matchedPhrases.has(phrase.en);
+                      const isChunkSaved = (activeRecord?.savedChunks || []).some(
+                        (c) => c.en === phrase.en
+                      );
                       return (
                         <div
                           key={`${phrase.en}-${idx}`}
@@ -1063,12 +1237,27 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                             </span>
                             <span className="font-dm text-[#5e5140] block">{phrase.vi}</span>
                           </div>
-                          {used && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-[#2c5e3b] text-[#F4EFE6] font-mono text-[10px] font-bold shrink-0">
-                              <Check className="w-3 h-3" />
-                              Đã dùng
-                            </span>
-                          )}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {used && (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-[#2c5e3b] text-[#F4EFE6] font-mono text-[10px] font-bold">
+                                <Check className="w-3 h-3" />
+                                Đã dùng
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSavedChunk(phrase)}
+                              title={isChunkSaved ? 'Bỏ lưu cụm từ' : 'Lưu cụm từ vào hồ sơ'}
+                              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 border font-mono text-[10px] font-bold cursor-pointer transition-colors ${
+                                isChunkSaved
+                                  ? 'bg-[#A67C37] text-[#F4EFE6] border-[#2b2418]'
+                                  : 'bg-[#F4EFE6] text-[#5e5140] border-[#2b2418]/30 hover:border-[#A67C37]'
+                              }`}
+                            >
+                              <Bookmark className="w-2.5 h-2.5" />
+                              {isChunkSaved ? 'Đã lưu' : 'Lưu'}
+                            </button>
+                          </div>
                         </div>
                       );
                     })}

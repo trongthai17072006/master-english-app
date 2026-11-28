@@ -19,6 +19,7 @@ import { CORE_TASK_IDS } from '../services/milestoneEngine';
 import { loadCustomContentStore, CUSTOM_CONTENT_EVENT } from '../services/customContentStore';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from './VintageNewspaperIllustrations';
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engravings';
+import { syncWorkshopSubmission, logStudyActivity } from '../services/cloudSyncModules';
 
 interface CollocationsQuizProps {
   onMasteryChange?: () => void;
@@ -293,8 +294,31 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
       setIsFinished(true);
       triggerCompletionFireworks();
       completeTask(currentDayNumber, CORE_TASK_IDS.COLLOCATIONS);
+      const totalQ = Math.max(1, questions.length);
+      const pctScore = Math.round((score / totalQ) * 100);
+      const itemId = `language_mixing_${Date.now()}`;
+      void syncWorkshopSubmission({
+        workshop_type: 'language_mixing_writing',
+        item_id: itemId,
+        title: `Phối Ngữ & Mạch Văn (${score}/${totalQ})`,
+        user_content: `Đạt ${score}/${totalQ} câu collocation (${pctScore}%)`,
+        payload: {
+          score,
+          total: totalQ,
+          accuracyPercent: pctScore
+        },
+        score: pctScore,
+        status: 'completed'
+      });
+      void logStudyActivity({
+        module: 'specialized_workshop',
+        action: 'language_mixing_completed',
+        referenceId: itemId,
+        durationSeconds: Math.max(40, totalQ * 10),
+        metadata: { workshopType: 'language_mixing_writing', score, total: totalQ }
+      });
     }
-  }, [currentIndex, questions.length, completeTask, currentDayNumber]);
+  }, [currentIndex, questions.length, score, completeTask, currentDayNumber]);
 
   const handleRestart = useCallback(() => {
     setQuestions(loadFreshQuestions());

@@ -5,11 +5,12 @@ import {
   XCircle, ArrowLeft, ArrowRight, AlertTriangle, Volume2
 } from 'lucide-react';
 import { triggerMiniBurst, triggerCompletionFireworks } from '../utils/celebration';
-import { MistakeRecord, getMistakes, removeMistake, clearAllMistakes, recordQuizAnswer } from '../utils/storage';
+import { MistakeRecord, getMistakes, removeMistake, clearAllMistakes, recordQuizAnswer, updateMistakeStatus } from '../utils/storage';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
 import { useAnalytics } from '../context/AnalyticsContext';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from './VintageNewspaperIllustrations';
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engravings';
+import { logStudyActivity } from '../services/cloudSyncModules';
 
 interface MistakeBankProps {
   onMistakeChange?: () => void;
@@ -55,15 +56,40 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
     onMistakeChange?.();
   }, [refreshStorageState, onMistakeChange]);
 
+  React.useEffect(() => {
+    const onCloudSynced = () => {
+      setMistakes(getMistakes());
+    };
+    window.addEventListener('master-english-cloud-synced', onCloudSynced);
+    return () => window.removeEventListener('master-english-cloud-synced', onCloudSynced);
+  }, []);
+
   const handleRemove = React.useCallback((id: string) => {
     removeMistake(id);
+    void logStudyActivity({
+      module: 'correction',
+      action: 'correction_resolved',
+      referenceId: id,
+      durationSeconds: 20,
+      metadata: { via: 'manual_resolve' }
+    });
     refreshList();
   }, [refreshList]);
 
   const handleClearAll = React.useCallback(() => {
+    const countBefore = mistakes.length;
     clearAllMistakes();
+    if (countBefore > 0) {
+      void logStudyActivity({
+        module: 'correction',
+        action: 'corrections_cleared_all',
+        referenceId: `clear_all_${Date.now()}`,
+        durationSeconds: Math.min(300, countBefore * 10),
+        metadata: { resolvedCount: countBefore }
+      });
+    }
     refreshList();
-  }, [refreshList]);
+  }, [mistakes.length, refreshList]);
 
   const startRetest = React.useCallback(() => {
     if (mistakes.length === 0) return;
@@ -119,10 +145,18 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
       setRetestScore(s => s + 1);
       removeMistake(currentMistake.id);
       recordMistakeCleared(currentMistake.id);
+      void logStudyActivity({
+        module: 'correction',
+        action: 'correction_retest_resolved',
+        referenceId: currentMistake.id,
+        durationSeconds: 25,
+        metadata: { sourceMode: currentMistake.sourceMode }
+      });
       refreshStorageState();
       triggerMiniBurst(origin);
     } else {
       sounds.playWrong();
+      updateMistakeStatus(currentMistake.id, 'reviewed');
     }
   };
 

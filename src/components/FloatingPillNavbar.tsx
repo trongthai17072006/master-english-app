@@ -362,8 +362,11 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
                 <span className="text-xs font-dm font-bold max-w-[110px] truncate">
                   {userProfile.name || 'Thái Nguyễn'}
                 </span>
-                <span className="px-1.5 py-0.2 rounded-[2px] bg-[#C92532] text-[#F1E7D3] font-mono text-[9.5px] font-bold">
-                  Lv.{userLevel || 1}
+                <span
+                  translate="no"
+                  className="notranslate px-1.5 py-0.5 rounded-[2px] bg-[#C92532] text-[#F1E7D3] font-mono text-[9.5px] font-bold leading-none tabular-nums whitespace-nowrap"
+                >
+                  {`Lv.${Math.max(1, Math.floor(Number(userLevel) || 1))}`}
                 </span>
               </button>
 

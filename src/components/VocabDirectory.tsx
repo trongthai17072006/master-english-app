@@ -33,6 +33,7 @@ import { TutorExplanationData } from './LiveAiTutorModal';
 import { loadCustomContentStore, CUSTOM_CONTENT_EVENT, CUSTOM_USER_VOCAB_EVENT } from '../services/customContentStore';
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engravings';
 import { shuffleArray } from '../utils/shuffle';
+import { syncUserDocumentRecord } from '../services/cloudSyncModules';
 
 interface VocabDirectoryProps {
   onBack?: () => void;
@@ -164,11 +165,13 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     window.addEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
     window.addEventListener(CUSTOM_USER_VOCAB_EVENT, refreshCustom);
     window.addEventListener('master-english-word-progress-changed', refreshMasterySync);
+    window.addEventListener('master-english-cloud-synced', refreshMasterySync);
     window.addEventListener('storage', refreshMasterySync);
     return () => {
       window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
       window.removeEventListener(CUSTOM_USER_VOCAB_EVENT, refreshCustom);
       window.removeEventListener('master-english-word-progress-changed', refreshMasterySync);
+      window.removeEventListener('master-english-cloud-synced', refreshMasterySync);
       window.removeEventListener('storage', refreshMasterySync);
     };
   }, []);
@@ -228,13 +231,28 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     onMasteryChange?.();
 
     if (targetWord) {
+      const nextMastered = !isCurrentlyMastered;
       recordLearningWord(
         id,
         targetWord.word,
-        isCurrentlyMastered ? 'unmastered' : 'mastered',
+        nextMastered ? 'mastered' : 'unmastered',
         'Kho từ',
         { ipa: targetWord.ipa, meaning: targetWord.meaning, level: targetWord.level }
       );
+      void syncUserDocumentRecord({
+        doc_key: `vocab_doc:${id}`,
+        title: targetWord.word,
+        category: targetWord.tags?.[0] || 'vocabulary',
+        content: targetWord.exampleEn || targetWord.meaning || '',
+        notes: `${targetWord.ipa || ''} — ${targetWord.meaning || ''}`.trim(),
+        is_bookmarked: nextMastered,
+        is_read: nextMastered,
+        metadata: {
+          wordId: id,
+          level: targetWord.level || '',
+          pos: targetWord.pos || ''
+        }
+      });
     }
 
     if (!isCurrentlyMastered) {
@@ -256,11 +274,21 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
 
   const handleUndoToast = useCallback(() => {
     if (!toast) return;
-    toggleMasteredWord(toast.id);
+    const nowMastered = toggleMasteredWord(toast.id);
+    const targetWord = vocabByIdMap.get(toast.id);
+    if (targetWord) {
+      recordLearningWord(
+        toast.id,
+        targetWord.word,
+        nowMastered ? 'mastered' : 'unmastered',
+        'Kho từ',
+        { ipa: targetWord.ipa, meaning: targetWord.meaning, level: targetWord.level }
+      );
+    }
     setMasteredIds(getMasteredWordIds());
     onMasteryChange?.();
     setToast(null);
-  }, [toast, onMasteryChange]);
+  }, [toast, vocabByIdMap, onMasteryChange, recordLearningWord]);
 
   const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
 

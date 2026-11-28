@@ -306,7 +306,7 @@ export function recordWordInteraction(
     window.dispatchEvent(new CustomEvent('master-english-word-progress-changed'));
   }
 
-  void dataRepository.syncWordProgressRecord(map[normalizedWordId], masteredIds);
+  void dataRepository.syncWordProgressRecord(map[normalizedWordId]);
 
   return {
     isNewlyMastered,

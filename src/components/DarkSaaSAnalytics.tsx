@@ -1,6 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  getLocalStudyActivityLogs,
+  StudyActivityLogRecord
+} from '../services/cloudSyncModules';
+import {
   ResponsiveContainer,
   BarChart,
   Bar,
@@ -400,6 +404,46 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
   const [isGmailModalOpen, setIsGmailModalOpen] = useState<boolean>(false);
   const [backupToastText, setBackupToastText] = useState<string | null>(null);
   const [isArchiveLogOpen, setIsArchiveLogOpen] = useState<boolean>(false);
+  const [activityLogs, setActivityLogs] = useState<StudyActivityLogRecord[]>(() =>
+    getLocalStudyActivityLogs()
+  );
+
+  useEffect(() => {
+    const refreshActivityLogs = () => {
+      setActivityLogs(getLocalStudyActivityLogs());
+    };
+    window.addEventListener('master-english-cloud-synced', refreshActivityLogs);
+    window.addEventListener('master-english-activity-logged', refreshActivityLogs);
+    window.addEventListener('storage', refreshActivityLogs);
+    return () => {
+      window.removeEventListener('master-english-cloud-synced', refreshActivityLogs);
+      window.removeEventListener('master-english-activity-logged', refreshActivityLogs);
+      window.removeEventListener('storage', refreshActivityLogs);
+    };
+  }, []);
+
+  const activityLogBreakdown = useMemo(() => {
+    let issueCount = 0;
+    let translationCount = 0;
+    let workshopCount = 0;
+    let correctionCount = 0;
+    let totalDurationSec = 0;
+    for (const log of activityLogs) {
+      totalDurationSec += Math.max(0, Number(log.duration_seconds || 0));
+      if (log.module === 'issue_60') issueCount += 1;
+      else if (log.module === 'translation_desk') translationCount += 1;
+      else if (log.module === 'specialized_workshop') workshopCount += 1;
+      else if (log.module === 'correction') correctionCount += 1;
+    }
+    return {
+      totalCount: activityLogs.length,
+      issueCount,
+      translationCount,
+      workshopCount,
+      correctionCount,
+      totalDurationSec
+    };
+  }, [activityLogs]);
 
   const handleQuickExportBackup = () => {
     try {
@@ -1093,6 +1137,14 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
       dateMap.set(s.dateString, existing);
     });
 
+    activityLogs.forEach(log => {
+      if (!log.activity_date) return;
+      const existing = dateMap.get(log.activity_date) || { minutes: 0, count: 0 };
+      existing.minutes += Math.max(1, Math.round((log.duration_seconds || 60) / 60));
+      existing.count += 1;
+      dateMap.set(log.activity_date, existing);
+    });
+
     for (let i = 89; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
@@ -1114,7 +1166,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
     }
 
     return cells;
-  }, [completedSessions]);
+  }, [completedSessions, activityLogs]);
 
   const memoryStats = useMemo(() => {
     const progressList = Object.values(wordProgressMap);
@@ -1804,6 +1856,37 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                   <span className="text-[#4A3F35]">Tổng Tư Liệu Đã Tra Cứu:</span>
                   <span className="font-mono font-extrabold text-[#181614]">
                     {allTimeStats.interactedWordsCount} / {totalUniqueWordsInDatabase}
+                  </span>
+                </div>
+              </div>
+
+              {/* Cloud Activity Logs Breakdown (study_activity_logs) */}
+              <div className="pt-2.5 mt-2.5 border-t border-dashed border-[#8B7355]/55 space-y-1.5">
+                <div className="font-oswald text-[10px] font-bold uppercase tracking-wider text-[#4A3F35]">
+                  NHẬT KÝ TÁC NGHIỆP CHUYÊN MỤC:
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#4A3F35]">Kỳ Xuất Bản (60 Số):</span>
+                  <span className="font-mono font-extrabold text-[#181614]">
+                    {activityLogBreakdown.issueCount} lượt
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#4A3F35]">Bàn Biên Dịch:</span>
+                  <span className="font-mono font-extrabold text-[#181614]">
+                    {activityLogBreakdown.translationCount} lượt
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#4A3F35]">Xưởng Chuyên Đề:</span>
+                  <span className="font-mono font-extrabold text-[#181614]">
+                    {activityLogBreakdown.workshopCount} lượt
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#4A3F35]">Bản Đính Chính:</span>
+                  <span className="font-mono font-extrabold text-[#1E5631]">
+                    {activityLogBreakdown.correctionCount} lượt
                   </span>
                 </div>
               </div>

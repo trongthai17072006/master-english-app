@@ -8,6 +8,10 @@ import {
   PendingEditorialConfirmation,
   ModelTier
 } from '../services/aiHarnessService';
+import {
+  loadLocalEditorialAiMessages,
+  appendEditorialAiMessage
+} from '../services/cloudSyncModules';
 
 export interface TutorExplanationData {
   title: string;
@@ -52,26 +56,44 @@ export const LiveAiTutorModal: React.FC<LiveAiTutorModalProps> = ({
   const [chatLog, setChatLog] = useState<ChatMessageItem[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    if (data?.word1) {
-      setChatLog([
-        {
+  const sessionId = data?.word1
+    ? `word_${data.word1.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`
+    : 'editorial_board_main';
+
+  const buildInitialGreeting = (): ChatMessageItem =>
+    data?.word1
+      ? {
           id: 'init-word',
           sender: 'tutor',
           text: `Xin chào! Mình là Giáo sư Mèo. Bạn đang tìm hiểu từ "${data.word1}" (${data.meaning}). Hãy đặt câu hỏi bất kỳ về cách dùng, ngữ pháp, cấu trúc PDF hoặc yêu cầu lưu vào Thẻ Hồ Sơ / Bản Đính Chính nhé!`
         }
-      ]);
-    } else {
-      setChatLog([
-        {
+      : {
           id: 'init-general',
           sender: 'tutor',
           text: 'Xin chào! Mình là Giáo sư Mèo tại Bàn Biên Tập Học Thuật. Hệ thống AI Harness đã kết nối toàn bộ 13 chuyên mục Tòa Soạn. Bạn muốn tra cứu từ vựng, Quy Chuẩn Hành Văn, kiểm tra Bản Đính Chính hay xem Báo Cáo Nhà Báo hôm nay?'
-        }
-      ]);
-    }
-  }, [isOpen, data?.word1, data?.meaning]);
+        };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const hydrateMessages = () => {
+      const saved = loadLocalEditorialAiMessages(sessionId);
+      if (saved.length > 0) {
+        const mapped: ChatMessageItem[] = saved.map((m) => ({
+          id: m.client_id,
+          sender: m.role === 'user' ? 'user' : 'tutor',
+          text: m.content,
+          routedTier: m.metadata?.routedTier as ModelTier | undefined,
+          citations: Array.isArray(m.metadata?.citations) ? m.metadata.citations : undefined
+        }));
+        setChatLog([buildInitialGreeting(), ...mapped]);
+      } else {
+        setChatLog([buildInitialGreeting()]);
+      }
+    };
+    hydrateMessages();
+    window.addEventListener('master-english-cloud-synced', hydrateMessages);
+    return () => window.removeEventListener('master-english-cloud-synced', hydrateMessages);
+  }, [isOpen, sessionId, data?.word1, data?.meaning]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -87,18 +109,26 @@ export const LiveAiTutorModal: React.FC<LiveAiTutorModalProps> = ({
     if (!q || isLoading) return;
 
     setUserQuestion('');
-    const userMsgId = `user_${Date.now()}`;
+    const userMsgId = `user_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const detectedSection =
+      activeSection ||
+      (typeof window !== 'undefined' ? window.location.pathname.replace(/^\//, '') : 'trang_nhat');
+
     setChatLog((prev) => [...prev, { id: userMsgId, sender: 'user', text: q }]);
+    void appendEditorialAiMessage({
+      clientId: userMsgId,
+      sessionId,
+      role: 'user',
+      content: q,
+      contextModule: detectedSection,
+      metadata: data?.word1 ? { word: data.word1 } : {}
+    });
     setIsLoading(true);
 
     try {
       const contextualPrompt = data?.word1
         ? `[Ngữ cảnh từ đang xem: "${data.word1}" (${data.meaning}) - ${data.nuanceExplanation}] Câu hỏi của học viên: ${q}`
         : q;
-
-      const detectedSection =
-        activeSection ||
-        (typeof window !== 'undefined' ? window.location.pathname.replace(/^\//, '') : 'trang_nhat');
 
       const detectedQuizActive =
         isQuizActive ||
@@ -111,10 +141,11 @@ export const LiveAiTutorModal: React.FC<LiveAiTutorModalProps> = ({
         detectedQuizActive
       );
 
+      const tutorMsgId = `tutor_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       setChatLog((prev) => [
         ...prev,
         {
-          id: `tutor_${Date.now()}`,
+          id: tutorMsgId,
           sender: 'tutor',
           text: harnessRes.replyText,
           routedTier: harnessRes.routedTier,
@@ -122,6 +153,17 @@ export const LiveAiTutorModal: React.FC<LiveAiTutorModalProps> = ({
           pendingConfirmation: harnessRes.pendingConfirmation || null
         }
       ]);
+      void appendEditorialAiMessage({
+        clientId: tutorMsgId,
+        sessionId,
+        role: 'assistant',
+        content: harnessRes.replyText,
+        contextModule: detectedSection,
+        metadata: {
+          routedTier: harnessRes.routedTier,
+          citations: harnessRes.citations || []
+        }
+      });
     } catch {
       setChatLog((prev) => [
         ...prev,
@@ -142,30 +184,50 @@ export const LiveAiTutorModal: React.FC<LiveAiTutorModalProps> = ({
     );
 
     const execResult = await executeConfirmedFunctionCall(pending);
+    const confirmId = `confirm_res_${Date.now()}`;
+    const confirmText = `✓ [ĐÃ XÁC NHẬN & THỰC THI TÒA SOẠN]: ${execResult.message}`;
     setChatLog((prev) => [
       ...prev,
       {
-        id: `confirm_res_${Date.now()}`,
+        id: confirmId,
         sender: 'tutor',
-        text: `✓ [ĐÃ XÁC NHẬN & THỰC THI TÒA SOẠN]: ${execResult.message}`,
+        text: confirmText,
         routedTier: 'tier_0_local'
       }
     ]);
+    void appendEditorialAiMessage({
+      clientId: confirmId,
+      sessionId,
+      role: 'assistant',
+      content: confirmText,
+      contextModule: activeSection || 'trang_nhat',
+      metadata: { routedTier: 'tier_0_local', action: pending.functionName }
+    });
   };
 
   const handleCancelAction = (msgId: string, pending: PendingEditorialConfirmation) => {
     setChatLog((prev) =>
       prev.map((m) => (m.id === msgId ? { ...m, confirmationResolved: 'cancelled' } : m))
     );
+    const cancelId = `cancel_res_${Date.now()}`;
+    const cancelText = `✕ [ĐÃ HỦY LỆNH]: Bàn Biên Tập đã hủy thao tác "${pending.functionName}" theo yêu cầu của bạn.`;
     setChatLog((prev) => [
       ...prev,
       {
-        id: `cancel_res_${Date.now()}`,
+        id: cancelId,
         sender: 'tutor',
-        text: `✕ [ĐÃ HỦY LỆNH]: Bàn Biên Tập đã hủy thao tác "${pending.functionName}" theo yêu cầu của bạn.`,
+        text: cancelText,
         routedTier: 'tier_0_local'
       }
     ]);
+    void appendEditorialAiMessage({
+      clientId: cancelId,
+      sessionId,
+      role: 'assistant',
+      content: cancelText,
+      contextModule: activeSection || 'trang_nhat',
+      metadata: { routedTier: 'tier_0_local', actionCancelled: pending.functionName }
+    });
   };
 
   return (

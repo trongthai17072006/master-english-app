@@ -351,7 +351,6 @@ function appendToUserWritingLogs(record: WritingSubmissionRecord): void {
     const filtered = current.filter(item => item.id !== record.id);
     const updated = [record, ...filtered].slice(0, 200);
     localStorage.setItem(USER_WRITING_LOGS_STORAGE_KEY, JSON.stringify(updated));
-    void dataRepository.syncUserWritingLog(record);
   } catch {}
 }
 

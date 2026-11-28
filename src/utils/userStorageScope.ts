@@ -38,6 +38,7 @@ const USER_SCOPED_KEY_PREFIXES = [
   'master_english_',
   'leximaster_',
   'ielts_60_',
+  'ielts_challenge_',
   'user_writing_logs_',
   'timer_sec_',
   'timer_pos_'
@@ -222,6 +223,33 @@ export function setActiveAuthUser(
       // Also set scoped report recipient strictly to this user's own email
       const scopedRecipientKey = `master_english_${canonicalId}_master_english_report_recipient_v1`;
       raw.setItem(scopedRecipientKey, cleanEmail);
+
+      // One-time Local-to-Cloud guest progress handoff:
+      // If user studied as guest before logging in, move guest-scoped progress keys into
+      // this user's namespace (without overwriting existing user data) so syncAllDataWithCloud
+      // pushes all prior progress to Supabase and clears guest copies cleanly.
+      const guestPrefix = 'master_english_guest_';
+      const guestKeysToMigrate: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith(guestPrefix)) {
+          guestKeysToMigrate.push(k);
+        }
+      }
+      for (const guestKey of guestKeysToMigrate) {
+        const baseKey = guestKey.slice(guestPrefix.length);
+        if (!baseKey || baseKey === 'master_english_user_profile_v2' || baseKey === 'master_english_report_recipient_v1') {
+          raw.removeItem(guestKey);
+          continue;
+        }
+        const targetUserKey = `master_english_${canonicalId}_${baseKey}`;
+        const guestVal = raw.getItem(guestKey);
+        const existingUserVal = raw.getItem(targetUserKey);
+        if (guestVal !== null && existingUserVal === null) {
+          raw.setItem(targetUserKey, guestVal);
+        }
+        raw.removeItem(guestKey);
+      }
     } catch (err) {
       console.error('[UserStorageScope] Failed to persist active auth user:', err);
     }
