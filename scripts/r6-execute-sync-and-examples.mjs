@@ -555,9 +555,12 @@ for (let i = 0; i < db.length; i++) {
     const trailingMatch = str.match(/^(.*)\s*\(([^()]+)\)\s*$/);
     if (!str.includes("(") || (trailingMatch && /^(out|in|up|down|off|on|away|over|set|forth|back|about|around|through)$/i.test(trailingMatch[2].trim()))) {
       const cleanEn = str.replace(/\s*\([^()]*\)/g, " ").replace(/\s+/g, " ").trim();
-      const viGloss = translateCollocationVi(cleanEn, r.word, r.pos, r.meaning, dbMeaningMap);
-      glossedCollsCount++;
-      return `${cleanEn} (${viGloss})`;
+      const viGloss = translateCollocationVi(cleanEn);
+      if (viGloss) {
+        glossedCollsCount++;
+        return `${cleanEn} (${viGloss})`;
+      }
+      return cleanEn;
     }
     return str;
   }).filter(Boolean);

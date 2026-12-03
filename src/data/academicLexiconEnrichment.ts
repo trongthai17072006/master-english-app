@@ -16,7 +16,9 @@ import {
   mergeEntries,
   getDisplayEntry,
   registerStaticPoolSources,
+  clearDisplayEntryCache,
   isCustomVocabItem,
+  isGrandMasterVocabItem,
   SanitizedExamplePair
 } from './vocabSanitize';
 
@@ -1987,9 +1989,10 @@ function buildFastStaticVocabItem(
   db?: VocabItem,
   seed?: VocabItem
 ): VocabItem {
-  const isCurated = Boolean(curated);
-  const primary = isCurated ? curated! : db || seed!;
-  const secondary = isCurated ? db || seed : seed || db;
+  const isGrandMasterDb = Boolean(db && isGrandMasterVocabItem(db));
+  const isCurated = Boolean(curated) && !isGrandMasterDb;
+  const primary = isGrandMasterDb ? db! : isCurated ? curated! : db || seed!;
+  const secondary = isGrandMasterDb ? curated || seed : isCurated ? db || seed : seed || db;
 
   const id = String(db?.id || curated?.id || seed?.id || key);
   const word = String(primary?.word || secondary?.word || key).trim();
@@ -2050,6 +2053,15 @@ let cachedStaticDbLength = -1;
 const validExamplesCache = new Map<string, SanitizedExamplePair[]>();
 const sixCollocationsCache = new Map<string, string[]>();
 const enrichedEntryCache = new Map<string, EnrichedWordEntry>();
+
+export function invalidateMergedVocabularyPoolCache(): void {
+  cachedStaticPool = null;
+  cachedStaticDbLength = -1;
+  validExamplesCache.clear();
+  sixCollocationsCache.clear();
+  enrichedEntryCache.clear();
+  clearDisplayEntryCache();
+}
 
 export function getMergedVocabularyPool(
   vocabDb: VocabItem[],
@@ -2130,13 +2142,13 @@ export function getMergedVocabularyPool(
  */
 export function getValidExamples(item: any): SanitizedExamplePair[] {
   if (!item) return [];
-  const isCustom = isCustomVocabItem(item);
+  const isPreCleaned = isCustomVocabItem(item) || isGrandMasterVocabItem(item);
   const cleanKey = cleanText(item.word || '').toLowerCase();
-  if (!isCustom && cleanKey && validExamplesCache.has(cleanKey)) {
+  if (!isPreCleaned && cleanKey && validExamplesCache.has(cleanKey)) {
     return validExamplesCache.get(cleanKey)!;
   }
 
-  const rawValid = isCustom
+  const rawValid = isPreCleaned
     ? getDisplayEntry(item).examples
     : (() => {
         const matched = ENRICHED_BY_WORD_MAP.get(cleanKey);
@@ -2173,7 +2185,7 @@ export function getValidExamples(item: any): SanitizedExamplePair[] {
     });
   }
 
-  if (!isCustom && cleanKey) {
+  if (!isPreCleaned && cleanKey) {
     validExamplesCache.set(cleanKey, deduplicated);
   }
   return deduplicated;
@@ -2228,7 +2240,7 @@ export function getSixCollocationsForWord(item: {
   exampleVi?: string;
 }): string[] {
   if (!item) return [];
-  if (isCustomVocabItem(item)) {
+  if (isCustomVocabItem(item) || isGrandMasterVocabItem(item)) {
     return getDisplayEntry(item).collocations.slice(0, 6);
   }
   const cleanKey = cleanText(item.word || '').toLowerCase();
@@ -2262,7 +2274,7 @@ export function getSixCollocationsForWord(item: {
  * Lazy-cached trên phần tử đang hiển thị.
  */
 export function resolveEnrichedWordEntry(item: VocabItem): EnrichedWordEntry {
-  const isCustom = isCustomVocabItem(item);
+  const isCustom = isCustomVocabItem(item) || isGrandMasterVocabItem(item);
   const cleanKey = cleanText(item?.word || '').toLowerCase();
   if (!isCustom && cleanKey && enrichedEntryCache.has(cleanKey)) {
     return enrichedEntryCache.get(cleanKey)!;

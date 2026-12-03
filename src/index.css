@@ -136,6 +136,10 @@
     outline-offset: 2px;
   }
 
+  button, a {
+    touch-action: manipulation;
+  }
+
   button {
     transition: transform 0.15s var(--ease-out-quart), background-color 0.15s var(--ease-out-quart), border-color 0.15s var(--ease-out-quart), box-shadow 0.15s var(--ease-out-quart), color 0.15s var(--ease-out-quart);
   }
@@ -707,4 +711,10 @@ body.allow-copy * {
     -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 25%);
     mask-image: linear-gradient(to right, transparent 0%, #000 25%);
   }
+}
+
+/* Smooth paint-skipping for long dictionary card lists */
+.vocab-card-perf {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 280px;
 }

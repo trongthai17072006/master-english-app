@@ -85,7 +85,10 @@ export function loadCustomContentStore(): CustomContentStoreData {
     if (!raw) {
       return {
         ...DEFAULT_STORE,
-        customVocab: extraVocabList
+        customVocab: extraVocabList,
+        customStructures: [],
+        customChallengeDays: {},
+        customCollocations: []
       };
     }
 
@@ -106,16 +109,22 @@ export function loadCustomContentStore(): CustomContentStoreData {
     return {
       version: 1,
       customVocab: mergedVocab,
-      customStructures: Array.isArray(parsed.customStructures) ? parsed.customStructures : [],
+      customStructures: Array.isArray(parsed.customStructures) ? [...parsed.customStructures] : [],
       customChallengeDays:
         parsed.customChallengeDays && typeof parsed.customChallengeDays === 'object'
           ? parsed.customChallengeDays
           : {},
-      customCollocations: Array.isArray(parsed.customCollocations) ? parsed.customCollocations : [],
+      customCollocations: Array.isArray(parsed.customCollocations) ? [...parsed.customCollocations] : [],
       lastUpdated: typeof parsed.lastUpdated === 'number' ? parsed.lastUpdated : Date.now()
     };
   } catch {
-    return { ...DEFAULT_STORE };
+    return {
+      ...DEFAULT_STORE,
+      customVocab: [],
+      customStructures: [],
+      customChallengeDays: {},
+      customCollocations: []
+    };
   }
 }
 

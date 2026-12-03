@@ -861,8 +861,9 @@ function lookupCompanionVi(token, dbMeaningMap) {
   return "";
 }
 
-// Translate an unglossed English collocation phrase into natural Vietnamese
-export function translateCollocationVi(phraseEn, headword, pos, rawMeaningVi, dbMeaningMap) {
+// Return only curated hand-written Vietnamese translations from KNOWN_PHRASE_VI_MAP.
+// Word-by-word composition and fallback strings ("thực hiện việc ...", "biểu hiện của ...") are disabled.
+export function translateCollocationVi(phraseEn) {
   const cleanPhrase = String(phraseEn || "")
     .replace(/\s*\([^()]*\)/g, " ")
     .replace(/\.+$/, "")
@@ -876,120 +877,7 @@ export function translateCollocationVi(phraseEn, headword, pos, rawMeaningVi, db
   if (KNOWN_PHRASE_VI_MAP.has(noToNorm)) {
     return KNOWN_PHRASE_VI_MAP.get(noToNorm);
   }
-
-  const coreVi = extractCleanCoreMeaning(rawMeaningVi).toLowerCase();
-  const hw = String(headword || "").toLowerCase().trim();
-  const hwStem = hw.slice(0, Math.max(3, Math.min(hw.length, 5)));
-  const primaryPos = String(pos || "noun").toLowerCase().split("/")[0].trim();
-
-  // Strip leading "to ", "a ", "an ", "the "
-  const stripped = cleanPhrase
-    .replace(/^(to|a|an|the)\s+/i, "")
-    .replace(/\b(someone's|somebody's|one's)\b/gi, "của mình")
-    .replace(/\b(someone|somebody)\b/gi, "ai đó")
-    .replace(/\b(something)\b/gi, "điều gì đó")
-    .trim();
-
-  const rawTokens = stripped.split(/\s+/).filter(Boolean);
-  // Check if there is a preposition splitting the phrase: X <prep> Y
-  const prepIdx = rawTokens.findIndex((tk, idx) => idx > 0 && PREP_VI_MAP[tk.toLowerCase()]);
-  if (prepIdx > 0) {
-    const prepWord = rawTokens[prepIdx].toLowerCase();
-    const prepVi = PREP_VI_MAP[prepWord];
-    const leftTokens = rawTokens.slice(0, prepIdx);
-    const rightTokens = rawTokens.slice(prepIdx + 1);
-    const leftHasHw = leftTokens.some((t) => t.toLowerCase().startsWith(hwStem));
-    const rightHasHw = rightTokens.some((t) => t.toLowerCase().startsWith(hwStem));
-
-    if (leftHasHw && rightTokens.length > 0) {
-      const rightVi = rightTokens
-        .map((t) => (t === "của" || t === "mình" || t === "ai" || t === "đó" ? t : lookupCompanionVi(t, dbMeaningMap)))
-        .filter(Boolean)
-        .join(" ");
-      if (rightVi) return `${coreVi} ${prepVi} ${rightVi}`.replace(/\s+/g, " ").trim();
-    } else if (rightHasHw && leftTokens.length > 0) {
-      const leftVi = leftTokens
-        .map((t) => lookupCompanionVi(t, dbMeaningMap))
-        .filter(Boolean)
-        .join(" ");
-      if (leftVi) return `${leftVi} ${prepVi} ${coreVi}`.replace(/\s+/g, " ").trim();
-    }
-  }
-
-  // Filter out articles/pronouns and check companion tokens before and after headword
-  const tokens = cleanPhrase
-    .replace(/^(to|a|an|the)\s+/i, "")
-    .split(/\s+/)
-    .filter(Boolean);
-  const hwIdx = tokens.findIndex((t) => t.toLowerCase().replace(/[^a-z]/g, "").startsWith(hwStem));
-
-  if (hwIdx === 0 && tokens.length >= 2) {
-    // Headword is first: e.g. Verb + Object ("administer vaccines") OR Adj_Head + Noun ("actionable insights")
-    const restVi = tokens
-      .slice(1)
-      .map((t) => {
-        const tl = t.toLowerCase();
-        if (tl === "someone" || tl === "somebody") return "ai đó";
-        if (tl === "something") return "điều gì";
-        if (tl === "one's" || tl === "oneself") return "bản thân";
-        if (PREP_VI_MAP[tl]) return PREP_VI_MAP[tl];
-        return lookupCompanionVi(t, dbMeaningMap);
-      })
-      .filter(Boolean)
-      .join(" ");
-
-    if (restVi) {
-      if (primaryPos === "adj") {
-        // English: Adj_Head + Noun -> Vietnamese: Noun_Vi + Adj_Head_Vi
-        return `${restVi} ${coreVi}`.replace(/\s+/g, " ").trim();
-      }
-      // Verb + Obj or Noun + complement
-      return `${coreVi} ${restVi}`.replace(/\s+/g, " ").trim();
-    }
-  } else if (hwIdx > 0) {
-    // Companion word(s) come BEFORE headword: e.g. Adj + Head_Noun ("acute crisis"), Verb + Head_Noun ("receive acknowledgment"), Noun_Mod + Head_Noun ("language acquisition"), Adv + Head_Verb/Adj ("technically feasible")
-    const beforeTokens = tokens.slice(0, hwIdx);
-    const beforeVi = beforeTokens
-      .map((t) => {
-        const tl = t.toLowerCase();
-        if (PREP_VI_MAP[tl]) return PREP_VI_MAP[tl];
-        return lookupCompanionVi(t, dbMeaningMap);
-      })
-      .filter(Boolean)
-      .join(" ");
-
-    if (beforeVi) {
-      const firstBefore = beforeTokens[0].toLowerCase();
-      const isVerbFirst = [
-        "receive", "make", "take", "give", "have", "hold", "keep", "get", "bring", "put", "set",
-        "find", "see", "show", "feel", "play", "run", "use", "provide", "require", "cause",
-        "prevent", "reduce", "increase", "support", "protect", "create", "build", "maintain",
-        "achieve", "gain", "win", "lose", "pay", "meet", "face", "avoid", "accept", "reject",
-        "follow", "enter", "leave", "reach", "bear", "suffer", "enjoy", "express", "raise",
-        "draw", "pass", "conduct", "perform", "impose", "enforce", "resolve", "overcome",
-        "assess", "evaluate", "examine", "analyze", "analyse", "demonstrate"
-      ].includes(firstBefore);
-
-      if (isVerbFirst || PREP_VI_MAP[firstBefore]) {
-        // Verb + Head_Noun -> Verb_Vi + Head_Noun_Vi
-        return `${beforeVi} ${coreVi}`.replace(/\s+/g, " ").trim();
-      }
-      // Adj + Head_Noun OR Noun_Mod + Head_Noun OR Adv + Head_Adj -> Head_Vi + Before_Vi
-      return `${coreVi} ${beforeVi}`.replace(/\s+/g, " ").trim();
-    }
-  }
-
-  // Fallback compositional gloss based on POS and structure
-  if (/^to\s+/i.test(cleanPhrase) || primaryPos === "verb") {
-    return `thực hiện việc ${coreVi}`;
-  }
-  if (primaryPos === "adj") {
-    return `mang tính chất ${coreVi}`;
-  }
-  if (primaryPos === "adv") {
-    return `một cách ${coreVi}`;
-  }
-  return `biểu hiện của ${coreVi}`;
+  return "";
 }
 
 // 4. Short (2-3 word) Natural Collocation Generator for words with < 2 collocations

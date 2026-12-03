@@ -6,7 +6,7 @@ import {
   Lightbulb, RotateCcw,
   X, Check, ArrowRight,
   Undo2, Star, Shuffle, ChevronDown, BookOpen, Plus,
-  Globe, LayoutGrid, Sparkles
+  Globe, LayoutGrid, Sparkles, Languages, Loader2
 } from 'lucide-react';
 import { VOCAB_DATABASE, GRAMMAR_TIPS, VocabItem } from '../data/vocabularyData';
 import { VocabGlobe3D } from './VocabGlobe3D';
@@ -18,7 +18,7 @@ import {
   sanitizeNote,
   isBlank
 } from '../data/academicLexiconEnrichment';
-import { isCustomVocabItem } from '../data/vocabSanitize';
+import { isCustomVocabItem, isGrandMasterVocabItem } from '../data/vocabSanitize';
 import {
   EXTRA_GRAMMAR_TIPS,
   getTwoGrammarExamplePairs
@@ -34,6 +34,13 @@ import { loadCustomContentStore, CUSTOM_CONTENT_EVENT, CUSTOM_USER_VOCAB_EVENT }
 import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engravings';
 import { shuffleArray } from '../utils/shuffle';
 import { syncUserDocumentRecord } from '../services/cloudSyncModules';
+import {
+  COLLOC_VI_CACHE_EVENT,
+  formatCollocationWithCache,
+  hasUntranslatedCollocations,
+  loadCollocViCache,
+  translateCardCollocationsWithAI
+} from '../utils/collocationTranslateCache';
 
 interface VocabDirectoryProps {
   onBack?: () => void;
@@ -78,6 +85,81 @@ export function removeVietnameseTones(str: string): string {
     .trim();
 }
 
+const R6_TEMPLATE_EXAMPLE_PREFIXES: readonly string[] = [
+  'Experienced professionals always strive to ',
+  'Local leaders decided to ',
+  'Project coordinators must ',
+  'University mentors encourage students to ',
+  'Forward-thinking organizations need to ',
+  'Advisory committees recommended that teams ',
+  'Community members worked together to ',
+  'Senior specialists managed to ',
+  'Responsible citizens should ',
+  'Research groups frequently ',
+  'Policy analysts advised the board to ',
+  'Dedicated educators often ',
+  'Independent observers tend to ',
+  'Legal advisors emphasized the need to ',
+  'Department directors agreed to ',
+  'Modern managers have to ',
+  'International delegates pledged to ',
+  'Skilled practitioners can easily ',
+  'Leading institutions continue to ',
+  'Graduate scholars learned how to ',
+  'Regional authorities vowed to ',
+  'Careful planners always ',
+  'Dedicated teams are working hard to ',
+  'Executive committees must ',
+  'Recent empirical studies highlight the importance of ',
+  'Policy specialists closely examined ',
+  'Modern organizations rely heavily on ',
+  'University lecturers often discuss ',
+  'Effective management requires attention to ',
+  'Independent reviewers identified ',
+  'Field researchers emphasized that ',
+  'Local institutions allocated resources to support ',
+  'Experienced practitioners paid special attention to ',
+  'Social historians pointed out that ',
+  'Community members welcomed ',
+  'Academic seminars provide an ideal forum for scholars to analyze ',
+  'Senior leaders recognized that ',
+  'Regulatory frameworks must account for ',
+  'Interdisciplinary teams monitored ',
+  'Educational reformers argued that ',
+  'Investigative journalists documented ',
+  'Comprehensive surveys demonstrated that ',
+  'Strategic planners incorporated ',
+  'Public agencies issued clear guidelines on ',
+  'Technical consultants recommended ',
+  'Cultural researchers recorded ',
+  'Oversight committees scrutinized ',
+  'Behavioral scientists observed that ',
+  'The proposed solution proved to be ',
+  'Many participants remained ',
+  'Independent analysts noted that the new approach is ',
+  'Local residents became ',
+  'Experienced professionals must stay ',
+  'The review panel concluded that the initiative is ',
+  'Young learners often feel ',
+  'Historical records indicate that the traditional practice remained ',
+  'Researchers found that overall performance was ',
+  'Public responses to the program were ',
+  'Dedicated professionals continue to perform their duties ',
+  'Project teams coordinated their efforts ',
+  'University researchers documented the key findings ',
+  'Local enterprises adapted their operations ',
+  'Citizens across the region participated in the public initiative ',
+  'Skilled negotiators resolved the complex issue ',
+  'Community volunteers organized the educational workshop ',
+  'Public institutions provide essential services '
+];
+
+function isR6TemplateExample(item: VocabItem): boolean {
+  const ex = typeof item.exampleEn === 'string' ? item.exampleEn.trim() : '';
+  if (!ex) return false;
+  return R6_TEMPLATE_EXAMPLE_PREFIXES.some((prefix) => ex.startsWith(prefix));
+}
+
 export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
   onMasteryChange,
   onOpenTutor,
@@ -113,6 +195,9 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
   const [seedFiveTrigger, setSeedFiveTrigger] = useState<number>(0);
   const [globePinCount, setGlobePinCount] = useState<number>(0);
   const [globeUnavailable, setGlobeUnavailable] = useState<boolean>(false);
+  const [collocViCache, setCollocViCache] = useState<Record<string, string>>(() => loadCollocViCache());
+  const [translatingCollocIds, setTranslatingCollocIds] = useState<Record<string, boolean>>({});
+  const [collocTranslateError, setCollocTranslateError] = useState<{ id: string; msg: string } | null>(null);
 
   const handleGlobeFallback = useCallback(() => {
     setGlobeUnavailable(true);
@@ -162,19 +247,54 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     const refreshMasterySync = () => {
       setMasteredIds(getMasteredWordIds());
     };
+    const refreshCollocCache = () => {
+      setCollocViCache({ ...loadCollocViCache() });
+    };
     window.addEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
     window.addEventListener(CUSTOM_USER_VOCAB_EVENT, refreshCustom);
+    window.addEventListener(COLLOC_VI_CACHE_EVENT, refreshCollocCache);
     window.addEventListener('master-english-word-progress-changed', refreshMasterySync);
     window.addEventListener('master-english-cloud-synced', refreshMasterySync);
     window.addEventListener('storage', refreshMasterySync);
     return () => {
       window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
       window.removeEventListener(CUSTOM_USER_VOCAB_EVENT, refreshCustom);
+      window.removeEventListener(COLLOC_VI_CACHE_EVENT, refreshCollocCache);
       window.removeEventListener('master-english-word-progress-changed', refreshMasterySync);
       window.removeEventListener('master-english-cloud-synced', refreshMasterySync);
       window.removeEventListener('storage', refreshMasterySync);
     };
   }, []);
+
+  const handleTranslateCardCollocations = useCallback(
+    async (item: VocabItem, collocations: string[], e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (translatingCollocIds[item.id]) return;
+      setCollocTranslateError((prev) => (prev?.id === item.id ? null : prev));
+      setTranslatingCollocIds((prev) => ({ ...prev, [item.id]: true }));
+      try {
+        const updated = await translateCardCollocationsWithAI({
+          word: item.word,
+          meaning: item.meaning,
+          pos: item.pos,
+          collocations
+        });
+        setCollocViCache({ ...updated });
+      } catch (err: any) {
+        setCollocTranslateError({
+          id: item.id,
+          msg: err?.message || 'Không thể dịch cụm từ lúc này.'
+        });
+      } finally {
+        setTranslatingCollocIds((prev) => {
+          const next = { ...prev };
+          delete next[item.id];
+          return next;
+        });
+      }
+    },
+    [translatingCollocIds]
+  );
 
   const allVocabDatabase = useMemo<VocabItem[]>(() => {
     return getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
@@ -188,11 +308,35 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     return map;
   }, [allVocabDatabase]);
 
-  // Dynamic shuffled base order while keeping newly imported custom words pinned to the TOP of the list
+  // Dynamic quality-tiered default order:
+  // 1. User custom imported words pinned at top
+  // 2. Grand Master standardized cards (mastere-GRAND-MASTER-clean.json)
+  // 3. Curated / handwritten non-r6 static cards
+  // 4. Remaining r6 template cards
   const shuffledDatabase = useMemo<VocabItem[]>(() => {
-    const customItems = allVocabDatabase.filter((item) => isCustomVocabItem(item));
-    const staticItems = allVocabDatabase.filter((item) => !isCustomVocabItem(item));
-    return [...customItems, ...shuffleArray(staticItems)];
+    const customItems: VocabItem[] = [];
+    const grandMasterItems: VocabItem[] = [];
+    const handwrittenStaticItems: VocabItem[] = [];
+    const templateFallbackItems: VocabItem[] = [];
+
+    for (const item of allVocabDatabase) {
+      if (isCustomVocabItem(item)) {
+        customItems.push(item);
+      } else if (isGrandMasterVocabItem(item)) {
+        grandMasterItems.push(item);
+      } else if (!isR6TemplateExample(item) && Boolean(item.exampleEn && item.exampleEn.trim().length > 2)) {
+        handwrittenStaticItems.push(item);
+      } else {
+        templateFallbackItems.push(item);
+      }
+    }
+
+    return [
+      ...customItems,
+      ...shuffleArray(grandMasterItems),
+      ...shuffleArray(handwrittenStaticItems),
+      ...shuffleArray(templateFallbackItems)
+    ];
   }, [allVocabDatabase, shuffleSeed]);
 
   // Toast feedback state when marking a word
@@ -409,11 +553,12 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     const isPlaying = playingWord === item.word;
     const topicTag = (item.tags && item.tags[0]) || 'Academic';
     const enrichedItem = resolveEnrichedWordEntry(item);
-    const memoryNote = isCustomVocabItem(item)
-      ? !isBlank(item.detailedNote)
-        ? String(item.detailedNote)
-        : ''
-      : sanitizeNote(item.detailedNote);
+    const memoryNote =
+      isCustomVocabItem(item) || isGrandMasterVocabItem(item)
+        ? !isBlank(item.detailedNote)
+          ? String(item.detailedNote)
+          : ''
+        : sanitizeNote(item.detailedNote);
 
     const cardContent = (
       <>
@@ -595,30 +740,57 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
           {(() => {
             const sixCollocations = getSixCollocationsForWord(item);
             if (sixCollocations.length === 0) return null;
+            const needsTranslation = hasUntranslatedCollocations(sixCollocations, collocViCache);
+            const isTranslating = Boolean(translatingCollocIds[item.id]);
+            const errMsg = collocTranslateError?.id === item.id ? collocTranslateError.msg : '';
             return (
-              <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                <span className="text-xs font-dm font-extrabold text-[#181614]">
-                  Collocations:
-                </span>
-                {sixCollocations.map((c, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    data-sound="none"
-                    data-speak="true"
-                    data-speak-only="true"
-                    data-collocation="true"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      speakWord(c);
-                    }}
-                    className="collocation-tag inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[4px] bg-[#E9DCC2] hover:bg-[#E8B7AC]/60 border border-[#C92532]/60 text-xs font-dm font-bold text-[#991D27] cursor-pointer transition-colors"
-                    title="Bấm để nghe phát âm cụm từ tiếng Anh"
-                  >
-                    <span className="text-[#C92532]">⚡</span>
-                    <span>{c}</span>
-                  </button>
-                ))}
+              <div className="space-y-1 pt-0.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-dm font-extrabold text-[#181614]">
+                    Collocations:
+                  </span>
+                  {needsTranslation && (
+                    <button
+                      type="button"
+                      disabled={isTranslating}
+                      onClick={(e) => handleTranslateCardCollocations(item, sixCollocations, e)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-[#F5ECD9] hover:bg-[#E9DCC2] disabled:opacity-60 border border-[#493B2D]/60 text-[10.5px] font-mono font-bold text-[#493B2D] hover:text-[#991D27] hover:border-[#991D27] transition-colors cursor-pointer"
+                      title="Dùng AI dịch nghĩa tiếng Việt cho các cụm từ trên thẻ này (lưu cache trên máy)"
+                    >
+                      {isTranslating ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Languages className="w-3 h-3" />
+                      )}
+                      <span>{isTranslating ? 'Đang dịch...' : 'Dịch cụm từ'}</span>
+                    </button>
+                  )}
+                  {sixCollocations.map((c, i) => {
+                    const displayLabel = formatCollocationWithCache(c, collocViCache);
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        data-sound="none"
+                        data-speak="true"
+                        data-speak-only="true"
+                        data-collocation="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakWord(c);
+                        }}
+                        className="collocation-tag inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[4px] bg-[#E9DCC2] hover:bg-[#E8B7AC]/60 border border-[#C92532]/60 text-xs font-dm font-bold text-[#991D27] cursor-pointer transition-colors text-left"
+                        title="Bấm để nghe phát âm cụm từ tiếng Anh"
+                      >
+                        <span className="text-[#C92532]">⚡</span>
+                        <span>{displayLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {errMsg && (
+                  <p className="text-[11px] font-mono text-[#991D27]">{errMsg}</p>
+                )}
               </div>
             );
           })()}
@@ -756,16 +928,12 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
 
     if (useMotionLayout) {
       return (
-        <motion.div
+        <div
           key={item.id}
-          layout
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.18 } }}
-          className="newspaper-card p-4 sm:p-5 flex flex-col justify-between space-y-3 hover:border-[#C92532] transition-colors"
+          className="newspaper-card vocab-card-perf p-4 sm:p-5 flex flex-col justify-between space-y-3 hover:border-[#C92532] transition-colors"
         >
           {cardContent}
-        </motion.div>
+        </div>
       );
     }
 
@@ -1284,9 +1452,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
             ) : (
             <>
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
-                <AnimatePresence mode="popLayout">
-                  {visibleWords.map((item, index) => renderVocabCard(item, index + 1, true))}
-                </AnimatePresence>
+                {visibleWords.map((item, index) => renderVocabCard(item, index + 1, true))}
               </div>
 
               {/* Load More & Dynamic Shuffle Footer (Replaces Numbered Pagination 1, 2, 3, 4) */}

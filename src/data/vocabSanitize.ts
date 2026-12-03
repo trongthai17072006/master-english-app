@@ -740,10 +740,23 @@ export function sanitizeCollocations(
   for (const raw of list) {
     if (typeof raw !== 'string' || isBlank(raw)) continue;
     // Strip leaked "(Pearson ACL)" or "[Pearson ACL...]" prefix/suffix if present, preserving contiguous substring
-    const cleaned = cleanText(raw)
+    let cleaned = cleanText(raw)
       .replace(/^\[(Oxford\s*5000|AWL|Pearson\s*ACL)[^\]]*\]\s*/i, '')
       .replace(/\s*\(Pearson\s*ACL\)$/i, '')
       .trim();
+    if (!cleaned || isBlank(cleaned)) continue;
+
+    // Never display auto-generated fallback Vietnamese glosses in parentheses; keep clean English phrase only
+    const trailingGlossMatch = cleaned.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+    if (trailingGlossMatch) {
+      const glossVi = trailingGlossMatch[2].trim();
+      if (
+        /^(thực hiện việc|mang tính chất|biểu hiện của)\s+/i.test(glossVi) ||
+        /khung thành gồm/i.test(glossVi)
+      ) {
+        cleaned = trailingGlossMatch[1].trim();
+      }
+    }
     if (!cleaned || isBlank(cleaned)) continue;
 
     const enPart = cleaned.replace(/\s*\(.+\)\s*$/, '').trim();
@@ -790,6 +803,37 @@ export function sanitizeCollocations(
     if (!n || seen.has(n)) continue;
     seen.add(n);
     out.push(cleaned);
+  }
+
+  // Drop old script-generated verb/adj template collocations (e.g. "<word> gradually", "prepare to <word>")
+  // whenever the card already has at least one genuine non-template collocation.
+  if (wClean && out.length > 1) {
+    const isSoftTemplateCollocation = (entry: string): boolean => {
+      const enLower = entry.replace(/\s*\(.+\)\s*$/, '').trim().toLowerCase();
+      return (
+        enLower === `${wClean} gradually` ||
+        enLower === `prepare to ${wClean}` ||
+        enLower === `${wClean} systematically` ||
+        enLower === `${wClean} promptly` ||
+        enLower === `${wClean} smoothly` ||
+        enLower === `${wClean} deliberately` ||
+        enLower === `manage to ${wClean}` ||
+        enLower === `eager to ${wClean}` ||
+        enLower === `tend to ${wClean}` ||
+        enLower === `attempt to ${wClean}` ||
+        enLower === `strive to ${wClean}` ||
+        enLower === `decide to ${wClean}` ||
+        enLower === `try to ${wClean}` ||
+        enLower === `aim to ${wClean}` ||
+        enLower === `seem ${wClean}` ||
+        enLower === `remarkably ${wClean}` ||
+        enLower === `${wClean} condition`
+      );
+    };
+    const nonTemplate = out.filter((entry) => !isSoftTemplateCollocation(entry));
+    if (nonTemplate.length > 0) {
+      return nonTemplate;
+    }
   }
 
   return out;
@@ -1158,7 +1202,9 @@ export function registerStaticPoolSources(
 ): void {
   if (
     staticDbMap.size > 0 &&
-    (registeredDbRef === dbList || (Array.isArray(dbList) && dbList.length === registeredDbLength))
+    registeredDbRef === dbList &&
+    Array.isArray(dbList) &&
+    dbList.length === registeredDbLength
   ) {
     return;
   }
@@ -1185,11 +1231,19 @@ export function registerStaticPoolSources(
 
 export function clearDisplayEntryCache(): void {
   displayEntryCache.clear();
+  registeredDbRef = null;
+  registeredDbLength = -1;
+}
+
+export function isGrandMasterVocabItem(item: any): boolean {
+  if (!item || typeof item !== 'object') return false;
+  return Array.isArray(item.tags) && item.tags.includes('grand-master');
 }
 
 export function isCustomVocabItem(item: any): boolean {
   if (!item || typeof item !== 'object') return false;
   if (item.isCustom === true) return true;
+  if (isGrandMasterVocabItem(item)) return false;
   const idStr = String(item.id || '');
   if (
     idStr.startsWith('custom_') ||
@@ -1207,8 +1261,8 @@ export function isCustomVocabItem(item: any): boolean {
 /**
  * WP2.2 — getDisplayEntry(item):
  * Pipeline đầy đủ, có cache theo headword cho pool tĩnh (~5.3k từ).
- * Theo R7: Nếu là từ custom do người dùng tự nhập, KHÔNG làm sạch/ghi đè nội dung,
- * chỉ áp dụng isBlank để ẩn khung rỗng khi render.
+ * Theo R7: Nếu là từ custom do người dùng tự nhập hoặc thẻ chuẩn hóa Grand Master,
+ * KHÔNG làm sạch/ghi đè nội dung, chỉ áp dụng isBlank để ẩn khung rỗng khi render.
  */
 export function getDisplayEntry(item: any): MergedVocabEntry {
   if (!item) {
@@ -1229,8 +1283,8 @@ export function getDisplayEntry(item: any): MergedVocabEntry {
     return merged;
   }
 
-  // R7: Custom user vocabulary is never overwritten/sanitized; only blank fields are hidden
-  if (isCustomVocabItem(item)) {
+  // R7: Custom user vocabulary & pre-cleaned Grand Master cards are never overwritten/sanitized
+  if (isCustomVocabItem(item) || isGrandMasterVocabItem(item)) {
     const rawPairs = readExamplePairs(item).filter((p) => !isBlank(p.en));
     const customExamples: SanitizedExamplePair[] = rawPairs.map((p) => ({
       en: p.en,

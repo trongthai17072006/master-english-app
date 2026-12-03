@@ -2,8 +2,9 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, Type, FunctionDeclaration } from '@google/genai';
+import { GoogleGenAI, Type, FunctionDeclaration, ThinkingLevel } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -123,7 +124,53 @@ async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
+
+  // Lightweight security headers (iframe-safe for preview & production)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  // Gzip-compress large static JSON datasets (/data/*.json, /data_all_50.json) on the fly
+  const gzipJsonCache = new Map<string, { mtimeMs: number; gz: Buffer }>();
+  app.get(['/data/:file', '/data_all_50.json'], (req, res, next) => {
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    if (!acceptEncoding.includes('gzip') || !req.path.endsWith('.json')) {
+      return next();
+    }
+    const relPath = req.path.replace(/^\/+/, '');
+    if (relPath.includes('..')) return res.status(400).end();
+    const distCandidate = path.join(__dirname, 'dist', relPath);
+    const publicCandidate = path.join(__dirname, 'public', relPath);
+    const targetFile = fs.existsSync(distCandidate)
+      ? distCandidate
+      : fs.existsSync(publicCandidate)
+      ? publicCandidate
+      : null;
+    if (!targetFile) return next();
+
+    try {
+      const stat = fs.statSync(targetFile);
+      const cached = gzipJsonCache.get(targetFile);
+      let gzBuf: Buffer;
+      if (cached && cached.mtimeMs === stat.mtimeMs) {
+        gzBuf = cached.gz;
+      } else {
+        gzBuf = zlib.gzipSync(fs.readFileSync(targetFile), { level: 6 });
+        gzipJsonCache.set(targetFile, { mtimeMs: stat.mtimeMs, gz: gzBuf });
+      }
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+      return res.status(200).send(gzBuf);
+    } catch {
+      return next();
+    }
+  });
 
   // Health check endpoint for Cloud Run
   app.get('/_health', (_req, res) => {
@@ -542,6 +589,98 @@ Trả về DUY NHẤT một JSON object hợp lệ theo schema:
     },
   ];
 
+  // Context-aware batch collocation translation (1 request per card, cached in client localStorage)
+  app.post('/api/translate-collocations', async (req, res) => {
+    try {
+      const { word, meaning, pos, collocations } = req.body || {};
+      const safeWord = typeof word === 'string' ? word.trim().slice(0, 120) : '';
+      const safeMeaning = typeof meaning === 'string' ? meaning.trim().slice(0, 300) : '';
+      const safePos = typeof pos === 'string' ? pos.trim().slice(0, 40) : '';
+      const rawList: string[] = Array.isArray(collocations)
+        ? collocations
+            .filter((c: unknown): c is string => typeof c === 'string' && c.trim().length > 0)
+            .map((c: string) => c.trim().slice(0, 140))
+            .slice(0, 10)
+        : [];
+
+      if (!safeWord || rawList.length === 0) {
+        return res.status(400).json({ error: 'MISSING_COLLOCATIONS' });
+      }
+
+      const ai = getSharedGeminiClient();
+      if (!ai) {
+        return res.status(503).json({
+          error: 'GEMINI_API_KEY_NOT_CONFIGURED',
+          message: 'GEMINI_API_KEY chưa được cấu hình trên máy chủ.'
+        });
+      }
+
+      const prompt = [
+        `Dịch tự nhiên, ngắn gọn và chính xác sang tiếng Việt các cụm từ kết hợp (collocations) sau theo đúng ngữ cảnh học thuật của từ gốc.`,
+        `Từ gốc: "${safeWord}"${safePos ? ` (${safePos})` : ''}`,
+        safeMeaning ? `Nghĩa cốt lõi: ${safeMeaning}` : '',
+        `Danh sách collocations cần dịch:`,
+        ...rawList.map((p, idx) => `${idx + 1}. ${p}`),
+        `Yêu cầu: mỗi bản dịch tiếng Việt dài 3-12 từ, tự nhiên như từ điển biên tập tiếng Việt (không dịch từng chữ máy móc, không lặp lại cụm tiếng Anh trong bản dịch).`
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'Bạn là biên tập viên từ điển Anh–Việt chuyên nghiệp. Luôn dịch collocation theo đúng sắc thái và ngữ cảnh thực tế, tuyệt đối không dịch word-by-word.',
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              translations: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    phrase: { type: Type.STRING, description: 'Exact original English collocation phrase.' },
+                    vi: { type: Type.STRING, description: 'Natural, concise Vietnamese translation.' }
+                  },
+                  required: ['phrase', 'vi']
+                }
+              }
+            },
+            required: ['translations']
+          }
+        }
+      });
+
+      const rawText = (response.text || '').trim();
+      if (!rawText) {
+        return res.status(502).json({ error: 'EMPTY_AI_RESPONSE' });
+      }
+
+      const parsed = JSON.parse(rawText) as { translations?: Array<{ phrase?: string; vi?: string }> };
+      const list = Array.isArray(parsed?.translations) ? parsed.translations : [];
+      const translations: Record<string, string> = {};
+
+      for (const item of list) {
+        const phrase = typeof item?.phrase === 'string' ? item.phrase.trim() : '';
+        const vi = typeof item?.vi === 'string' ? item.vi.replace(/^\(|\)$/g, '').trim() : '';
+        if (phrase && vi) {
+          translations[phrase.toLowerCase()] = vi;
+        }
+      }
+
+      return res.status(200).json({ translations });
+    } catch (err) {
+      console.error('[Translate Collocations API Error]:', err);
+      return res.status(502).json({
+        error: 'TRANSLATE_COLLOCATIONS_FAILED',
+        message: err instanceof Error ? err.message : 'Không thể dịch cụm từ lúc này.'
+      });
+    }
+  });
+
   app.post('/api/ai-harness', async (req, res) => {
     try {
       const { prompt, systemInstruction, routedModel, enableTools } = req.body || {};
@@ -686,8 +825,23 @@ Trả về DUY NHẤT một JSON object hợp lệ theo schema:
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        etag: true,
+        lastModified: true,
+        setHeaders(res, filePath) {
+          if (filePath.includes(`${path.sep}assets${path.sep}`) && /\.[a-f0-9]{8,}\./i.test(path.basename(filePath))) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

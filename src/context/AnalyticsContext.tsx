@@ -52,6 +52,11 @@ import {
   OWNER_EMAIL,
   ActiveAuthUserIdentity
 } from '../utils/userStorageScope';
+import {
+  ensureGrandMasterLoaded,
+  getGrandMasterVersion,
+  onGrandMasterLoaded
+} from '../utils/grandMasterAdapter';
 
 export interface UserProfileData {
   name: string;
@@ -329,6 +334,37 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch {}
     return autoStarted;
   });
+
+  const [grandMasterVersion, setGrandMasterVersion] = useState<number>(() => getGrandMasterVersion());
+
+  useEffect(() => {
+    const unsubscribe = onGrandMasterLoaded(() => {
+      setGrandMasterVersion(getGrandMasterVersion());
+    });
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | null = null;
+    let timerId: number | null = null;
+    const triggerLoad = () => {
+      void ensureGrandMasterLoaded();
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(triggerLoad, { timeout: 600 });
+    } else {
+      timerId = window.setTimeout(triggerLoad, 120);
+    }
+    return () => {
+      unsubscribe();
+      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const current = getActiveSession();
@@ -1343,7 +1379,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (item.word) seen.add(item.word.toLowerCase().trim());
     }
     return seen.size || 4197;
-  }, []);
+  }, [grandMasterVersion]);
 
   const { currentStreak: sessionStreak, bestStreak: sessionBestStreak } = React.useMemo(
     () => calculateRealStreak(completedSessions),

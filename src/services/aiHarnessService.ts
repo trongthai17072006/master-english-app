@@ -40,6 +40,11 @@ import {
 } from './learningStorage';
 import { loadMilestoneStore } from './milestoneEngine';
 import { dataRepository } from './dataRepository';
+import {
+  getGrandMasterGrammarStructures,
+  getGrandMasterVocabItems,
+  onGrandMasterLoaded
+} from '../utils/grandMasterAdapter';
 
 // ============================================================================
 // 1. TYPES & 13 EDITORIAL SIDEBAR SECTIONS MAPPING
@@ -399,6 +404,53 @@ const ALL_VOCAB_LIST: VocabItem[] = (() => {
   }
   return Array.from(map.values());
 })();
+
+onGrandMasterLoaded(() => {
+  const existingVocabIndexByWord = new Map<string, number>();
+  ALL_VOCAB_LIST.forEach((v, idx) => {
+    if (v?.word) existingVocabIndexByWord.set(v.word.toLowerCase(), idx);
+  });
+  for (const item of getGrandMasterVocabItems()) {
+    const key = item.word.toLowerCase();
+    const existingIdx = existingVocabIndexByWord.get(key);
+    if (existingIdx !== undefined) {
+      ALL_VOCAB_LIST[existingIdx] = item;
+    } else {
+      existingVocabIndexByWord.set(key, ALL_VOCAB_LIST.length);
+      ALL_VOCAB_LIST.push(item);
+    }
+  }
+
+  const existingStructIds = new Set(ALL_STRUCTURES_LIST.map((s) => s.id));
+  for (const st of getGrandMasterGrammarStructures()) {
+    if (existingStructIds.has(st.id)) continue;
+    existingStructIds.add(st.id);
+    const enriched = enrichPdfStructureWithDoubledContent(st);
+    ALL_STRUCTURES_LIST.push(enriched);
+    const num = enriched.pdfItemNumber || ALL_STRUCTURES_LIST.length;
+    const secondEx =
+      enriched.expandedExamples?.[1]?.english || enriched.expandedExamples?.[0]?.english || '';
+    structuresData.push({
+      id: num,
+      rawId: enriched.id,
+      index: num,
+      ruleNumber: num,
+      pdfPage: enriched.pdfPage,
+      title: enriched.structureName,
+      pattern: enriched.structureName,
+      formula: enriched.formula,
+      syntax: enriched.formula,
+      meaning: enriched.meaningVi,
+      whenToUse: enriched.whenToUse,
+      notes: enriched.originalPdfNotes || enriched.howItWorksVi || '',
+      example: enriched.originalPdfExample,
+      exampleVi: enriched.originalPdfExampleVi,
+      extraExample: secondEx,
+      band: enriched.difficulty || 'Band 7.0–7.5',
+      rawRecord: enriched
+    });
+  }
+});
 
 const VIETNAMESE_QUERY_STOPWORDS = new Set([
   'giao',

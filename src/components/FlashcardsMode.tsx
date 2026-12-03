@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'motion/react';
 import {
   Volume2, RotateCw, ArrowLeft, ArrowRight, Shuffle,
-  CheckCircle2
+  CheckCircle2, Languages, Loader2
 } from 'lucide-react';
 import { triggerMiniBurst } from '../utils/celebration';
 import vocabDatabaseRaw from '../data/vocabDatabase.json';
@@ -15,7 +15,7 @@ import {
   sanitizeNote,
   isBlank
 } from '../data/academicLexiconEnrichment';
-import { isCustomVocabItem } from '../data/vocabSanitize';
+import { isCustomVocabItem, isGrandMasterVocabItem } from '../data/vocabSanitize';
 import { speakWord } from '../utils/soundAndSpeech';
 import { playTier1Major, playTier3PageFlip, playTier4Stamp, speakText } from '../utils/soundManager';
 import { getMasteredWordIds, toggleMasteredWord } from '../utils/storage';
@@ -23,7 +23,15 @@ import { ENGRAVING_ASSETS, HorizonEngravingHeader } from '../constants/engraving
 import { shuffleArray } from '../utils/shuffle';
 import { useAnalytics } from '../context/AnalyticsContext';
 import { loadCustomContentStore, CUSTOM_CONTENT_EVENT } from '../services/customContentStore';
+import { getGrandMasterGrammarFlashcards } from '../utils/grandMasterAdapter';
 import { syncArchiveRecordCard, logStudyActivity } from '../services/cloudSyncModules';
+import {
+  COLLOC_VI_CACHE_EVENT,
+  formatCollocationWithCache,
+  hasUntranslatedCollocations,
+  loadCollocViCache,
+  translateCardCollocationsWithAI
+} from '../utils/collocationTranslateCache';
 
 interface FlashcardsModeProps {
   onMasteryChange?: () => void;
@@ -111,9 +119,28 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
   const [shuffleSeed, setShuffleSeed] = useState<number>(() => Date.now());
+  const [collocViCache, setCollocViCache] = useState<Record<string, string>>(() => loadCollocViCache());
+  const [isTranslatingCollocs, setIsTranslatingCollocs] = useState<boolean>(false);
+  const [collocTranslateError, setCollocTranslateError] = useState<string>('');
 
   const allVocab = useMemo<VocabItem[]>(() => {
-    return getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
+    const basePool = getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
+    const grammarCards = getGrandMasterGrammarFlashcards();
+    if (grammarCards.length === 0) return basePool;
+
+    const seenWords = new Set<string>();
+    const seenIds = new Set<string>();
+    for (const item of basePool) {
+      if (item?.word) seenWords.add(item.word.trim().toLowerCase());
+      if (item?.id) seenIds.add(item.id);
+    }
+
+    const extraGrammar = grammarCards.filter((card) => {
+      const w = (card?.word || '').trim().toLowerCase();
+      return w && !seenWords.has(w) && !seenIds.has(card.id);
+    });
+
+    return extraGrammar.length > 0 ? [...basePool, ...extraGrammar] : basePool;
   }, [customVocab]);
 
   const refreshMastered = useCallback(() => {
@@ -122,17 +149,43 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
 
   useEffect(() => {
     const refreshCustom = () => setCustomVocab(loadCustomContentStore().customVocab);
+    const refreshCollocCache = () => setCollocViCache({ ...loadCollocViCache() });
     window.addEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
+    window.addEventListener(COLLOC_VI_CACHE_EVENT, refreshCollocCache);
     window.addEventListener('master-english-word-progress-changed', refreshMastered);
     window.addEventListener('master-english-cloud-synced', refreshMastered);
     window.addEventListener('storage', refreshMastered);
     return () => {
       window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
+      window.removeEventListener(COLLOC_VI_CACHE_EVENT, refreshCollocCache);
       window.removeEventListener('master-english-word-progress-changed', refreshMastered);
       window.removeEventListener('master-english-cloud-synced', refreshMastered);
       window.removeEventListener('storage', refreshMastered);
     };
   }, [refreshMastered]);
+
+  const handleTranslateFlashcardCollocations = useCallback(
+    async (item: VocabItem, collocations: string[], e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (isTranslatingCollocs) return;
+      setCollocTranslateError('');
+      setIsTranslatingCollocs(true);
+      try {
+        const updated = await translateCardCollocationsWithAI({
+          word: item.word,
+          meaning: item.meaning,
+          pos: item.pos,
+          collocations
+        });
+        setCollocViCache({ ...updated });
+      } catch (err: any) {
+        setCollocTranslateError(err?.message || 'Không thể dịch cụm từ lúc này.');
+      } finally {
+        setIsTranslatingCollocs(false);
+      }
+    },
+    [isTranslatingCollocs]
+  );
 
   // Dynamic random sampling + prioritizing SRS / learning words across the entire store
   const items = useMemo<VocabItem[]>(() => {
@@ -178,6 +231,10 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
 
   const currentItem = items[currentIndex] || items[0];
   const isMastered = currentItem ? masteredIds.includes(currentItem.id) : false;
+
+  useEffect(() => {
+    setCollocTranslateError('');
+  }, [currentItem?.id]);
 
   const handleFlip = useCallback(
     (e?: React.MouseEvent) => {
@@ -832,11 +889,12 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
 
                 {/* 3. Contextual Explanations & Usage Notes (detailedNote / distinctionNote) */}
                 {(() => {
-                  const cleanNote = isCustomVocabItem(currentItem)
-                    ? !isBlank(currentItem.detailedNote)
-                      ? String(currentItem.detailedNote)
+                  const cleanNote =
+                    isCustomVocabItem(currentItem) || isGrandMasterVocabItem(currentItem)
+                      ? !isBlank(currentItem.detailedNote)
+                        ? String(currentItem.detailedNote)
                         : ''
-                    : sanitizeNote(currentItem.detailedNote);
+                      : sanitizeNote(currentItem.detailedNote);
                   const distinction = !isBlank(currentItem.distinctionNote)
                     ? String(currentItem.distinctionNote)
                     : '';
@@ -873,32 +931,57 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
                 {(() => {
                   const collocations = getSixCollocationsForWord(currentItem);
                   if (!collocations || collocations.length === 0) return null;
+                  const needsTranslation = hasUntranslatedCollocations(collocations, collocViCache);
                   return (
                     <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
-                      <div className="font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#51483D]">
-                        <span>COLLOCATIONS &amp; CỤM TỪ KẾT HỢP</span>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#51483D]">
+                          <span>COLLOCATIONS &amp; CỤM TỪ KẾT HỢP</span>
+                        </div>
+                        {needsTranslation && (
+                          <button
+                            type="button"
+                            disabled={isTranslatingCollocs}
+                            onClick={(e) => handleTranslateFlashcardCollocations(currentItem, collocations, e)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#F5ECD9] hover:bg-[#E9DCC2] disabled:opacity-60 border border-[#493B2D] text-[10.5px] font-mono font-bold text-[#181614] hover:text-[#C92532] hover:border-[#C92532] transition-colors cursor-pointer"
+                            title="Dùng AI dịch nghĩa tiếng Việt cho các cụm từ trên thẻ này (lưu cache trên máy)"
+                          >
+                            {isTranslatingCollocs ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Languages className="w-3 h-3" />
+                            )}
+                            <span>{isTranslatingCollocs ? 'Đang dịch...' : 'Dịch cụm từ'}</span>
+                          </button>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {collocations.map((col, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            data-sound="none"
-                            data-speak="true"
-                            data-speak-only="true"
-                            data-collocation="true"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              speakText(col);
-                            }}
-                            title="Bấm để nghe phát âm cụm từ"
-                            className="collocation-tag inline-flex flex-wrap items-center gap-1.5 px-3 py-1 text-[14px] font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] border border-[#493B2D] hover:border-[#C92532] transition-colors cursor-pointer shadow-[1px_1px_0px_#181614] text-left"
-                          >
-                            <span className="text-[#C92532]">⚡</span>
-                            <span>{col}</span>
-                          </button>
-                        ))}
+                        {collocations.map((col, idx) => {
+                          const displayLabel = formatCollocationWithCache(col, collocViCache);
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              data-sound="none"
+                              data-speak="true"
+                              data-speak-only="true"
+                              data-collocation="true"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                speakText(col);
+                              }}
+                              title="Bấm để nghe phát âm cụm từ"
+                              className="collocation-tag inline-flex flex-wrap items-center gap-1.5 px-3 py-1 text-[14px] font-mono font-bold bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] border border-[#493B2D] hover:border-[#C92532] transition-colors cursor-pointer shadow-[1px_1px_0px_#181614] text-left"
+                            >
+                              <span className="text-[#C92532]">⚡</span>
+                              <span>{displayLabel}</span>
+                            </button>
+                          );
+                        })}
                       </div>
+                      {collocTranslateError && (
+                        <p className="text-[11px] font-mono text-[#991D27]">{collocTranslateError}</p>
+                      )}
                     </div>
                   );
                 })()}

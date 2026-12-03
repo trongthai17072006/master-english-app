@@ -1212,7 +1212,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
       freshLearned,
       topicCoverage
     };
-  }, [wordProgressMap]);
+  }, [wordProgressMap, totalUniqueWordsInDatabase]);
 
   // ----------------------------------------------------------------------
   // 6. HALL OF FAME — THÀNH TÍCH & KỶ LỤC (PHẦN 8 - 100% REAL DATA)

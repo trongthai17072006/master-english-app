@@ -742,10 +742,17 @@ function AppContent() {
   }, [navigateApp, isAuthenticated, handleGlobalSignOut]);
 
   useEffect(() => {
+    let rafPending = false;
     const handleScroll = () => {
-      setShowScrollTop(window.scrollY > 400);
+      if (rafPending) return;
+      rafPending = true;
+      window.requestAnimationFrame(() => {
+        rafPending = false;
+        const shouldShow = window.scrollY > 400;
+        setShowScrollTop((prev) => (prev === shouldShow ? prev : shouldShow));
+      });
     };
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 

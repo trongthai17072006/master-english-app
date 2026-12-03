@@ -21,7 +21,7 @@ import {
   isBlank
 } from '../data/academicLexiconEnrichment';
 import { syncWorkshopSubmission, logStudyActivity } from '../services/cloudSyncModules';
-import { filterQuizPool, isCustomVocabItem } from '../data/vocabSanitize';
+import { filterQuizPool, isCustomVocabItem, isGrandMasterVocabItem } from '../data/vocabSanitize';
 import { sounds, speakWord } from '../utils/soundAndSpeech';
 import { triggerMiniBurst } from '../utils/celebration';
 import { recordQuizAnswer, saveMistake, incrementQuizCount } from '../utils/storage';
@@ -941,11 +941,13 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
                       </div>
 
                       {(() => {
-                        const cleanNote = isCustomVocabItem(currentQuestion.item)
-                          ? !isBlank(currentQuestion.item.detailedNote)
-                            ? String(currentQuestion.item.detailedNote)
-                            : ''
-                          : sanitizeNote(currentQuestion.item.detailedNote);
+                        const cleanNote =
+                          isCustomVocabItem(currentQuestion.item) ||
+                          isGrandMasterVocabItem(currentQuestion.item)
+                            ? !isBlank(currentQuestion.item.detailedNote)
+                              ? String(currentQuestion.item.detailedNote)
+                              : ''
+                            : sanitizeNote(currentQuestion.item.detailedNote);
                         if (!cleanNote) return null;
                         return (
                           <div className="w-full bg-[#E9DCC2] px-3 py-2 border-l-4 border-[#C92532] text-xs sm:text-sm text-[#181614] leading-snug">
