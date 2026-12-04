@@ -120,8 +120,34 @@ export async function translateCardCollocationsWithAI(params: {
   });
 
   if (!response.ok) {
-    const errBody = await response.json().catch(() => ({}));
-    throw new Error(errBody?.message || 'Không thể dịch cụm từ lúc này.');
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    const errBody = contentType.includes('application/json')
+      ? await response.json().catch(() => ({}))
+      : {};
+    const rawMsg = typeof errBody?.message === 'string' ? errBody.message.trim() : '';
+    const isKeyError =
+      response.status === 401 ||
+      response.status === 403 ||
+      errBody?.error === 'GEMINI_API_KEY_NOT_CONFIGURED' ||
+      errBody?.error === 'GEMINI_API_KEY_INVALID' ||
+      /API_KEY_INVALID|ACCESS_TOKEN_TYPE_UNSUPPORTED|API key not valid/i.test(rawMsg);
+
+    if (isKeyError) {
+      throw new Error(
+        rawMsg && !rawMsg.startsWith('{')
+          ? rawMsg
+          : 'Khóa GEMINI_API_KEY chưa hợp lệ hoặc chưa cấu hình trong Settings > Secrets.'
+      );
+    }
+
+    throw new Error(
+      rawMsg && !rawMsg.startsWith('{') ? rawMsg : 'Không thể dịch cụm từ lúc này.'
+    );
+  }
+
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.includes('application/json')) {
+    throw new Error('Dịch vụ AI tạm thời không phản hồi đúng định dạng.');
   }
 
   const data = (await response.json()) as { translations?: Record<string, string> };
@@ -139,8 +165,10 @@ export async function translateCardCollocationsWithAI(params: {
     }
   }
 
-  if (added > 0) {
-    saveCollocViCache(merged);
+  if (added === 0) {
+    throw new Error('AI chưa trả về bản dịch phù hợp. Vui lòng thử lại.');
   }
+
+  saveCollocViCache(merged);
   return merged;
 }

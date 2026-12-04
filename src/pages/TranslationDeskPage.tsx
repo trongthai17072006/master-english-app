@@ -875,9 +875,15 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
 
       if (!resp.ok) {
         const errBody = await resp.json().catch(() => ({}));
-        if (resp.status === 503 || errBody?.error === 'GEMINI_API_KEY_NOT_CONFIGURED') {
+        if (
+          resp.status === 503 ||
+          resp.status === 401 ||
+          errBody?.error === 'GEMINI_API_KEY_NOT_CONFIGURED' ||
+          errBody?.error === 'GEMINI_API_KEY_INVALID'
+        ) {
           throw new Error(
-            'Bàn Biên Tập AI chưa được cấu hình khóa Gemini API trên máy chủ. Bạn vẫn có thể đối chiếu với Bản dịch tham khảo bên cạnh.'
+            errBody?.message ||
+              'Bàn Biên Tập AI chưa có khóa Gemini API hợp lệ trong Settings > Secrets. Bạn vẫn có thể đối chiếu với Bản dịch tham khảo bên cạnh.'
           );
         }
         throw new Error(errBody?.message || `Máy chủ phản hồi lỗi (${resp.status}).`);

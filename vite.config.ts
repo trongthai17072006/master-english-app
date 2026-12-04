@@ -52,7 +52,6 @@ export default defineConfig(() => {
             }
             if (
               id.includes('vocabDatabase.json') ||
-              id.includes('existingVocab.json') ||
               id.includes('vocabularyData') ||
               id.includes('academicLexiconEnrichment')
             ) {

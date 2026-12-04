@@ -21,6 +21,9 @@
     }
   ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/((?!api/|data/|assets/|sounds/|images/|data_all_50\\.json|pencil\\.mp3|favicon\\.ico|favicon\\.png|apple-touch-icon\\.png|robots\\.txt|sitemap\\.xml|manifest\\.json).*)",
+      "destination": "/index.html"
+    }
   ]
 }

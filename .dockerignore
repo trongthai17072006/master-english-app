@@ -3,7 +3,12 @@ node_modules/
 .vite
 .git
 .gitignore
+dist
+scripts
+data
+supabase
 _audit
+bun.lock
 *.log
 npm-debug.log*
 .DS_Store

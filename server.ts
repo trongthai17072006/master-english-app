@@ -4,13 +4,26 @@ import path from 'path';
 import fs from 'fs';
 import zlib from 'zlib';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, Type, FunctionDeclaration, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
+import type { FunctionDeclaration } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-function getSharedGeminiClient(): GoogleGenAI | null {
+function getValidGeminiApiKey(): string {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (
+    !apiKey ||
+    apiKey === 'MY_GEMINI_API_KEY' ||
+    apiKey === 'YOUR_GEMINI_API_KEY'
+  ) {
+    return '';
+  }
+  return apiKey;
+}
+
+function getSharedGeminiClient(): GoogleGenAI | null {
+  const apiKey = getValidGeminiApiKey();
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
@@ -20,6 +33,54 @@ function getSharedGeminiClient(): GoogleGenAI | null {
       },
     },
   });
+}
+
+function classifyGeminiApiError(err: unknown): {
+  httpStatus: number;
+  errorCode: string;
+  userMessage: string;
+  isAuthError: boolean;
+} {
+  const rawMessage = err instanceof Error ? err.message : String(err || '');
+  const statusFromErr =
+    typeof (err as { status?: unknown })?.status === 'number'
+      ? (err as { status: number }).status
+      : 0;
+
+  const isAuthError =
+    statusFromErr === 401 ||
+    statusFromErr === 403 ||
+    /API_KEY_INVALID|ACCESS_TOKEN_TYPE_UNSUPPORTED|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED/i.test(
+      rawMessage
+    );
+
+  if (isAuthError) {
+    return {
+      httpStatus: 401,
+      errorCode: 'GEMINI_API_KEY_INVALID',
+      userMessage:
+        'Khóa GEMINI_API_KEY trong Settings > Secrets chưa hợp lệ hoặc chưa bật quyền Generative Language API. Vui lòng kiểm tra và cập nhật khóa Gemini API hợp lệ.',
+      isAuthError: true,
+    };
+  }
+
+  const isRateLimit =
+    statusFromErr === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(rawMessage);
+  if (isRateLimit) {
+    return {
+      httpStatus: 429,
+      errorCode: 'GEMINI_RATE_LIMIT',
+      userMessage: 'Dịch vụ AI tạm thời quá tải hoặc hết hạn mức. Vui lòng thử lại sau ít phút.',
+      isAuthError: false,
+    };
+  }
+
+  return {
+    httpStatus: 502,
+    errorCode: 'GEMINI_UPSTREAM_ERROR',
+    userMessage: 'Không thể kết nối dịch vụ AI lúc này. Vui lòng thử lại.',
+    isAuthError: false,
+  };
 }
 
 // ============================================================================
@@ -122,7 +183,8 @@ function cacheAudioBuffer(cacheKey: string, audioBuffer: Buffer) {
 
 async function startServer() {
   const app = express();
-  const PORT = Number(process.env.PORT) || 3000;
+  const isProductionEnv = process.env.NODE_ENV === 'production';
+  const PORT = Number(process.env.PORT) || (isProductionEnv ? 8080 : 3000);
 
   app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
@@ -172,8 +234,8 @@ async function startServer() {
     }
   });
 
-  // Health check endpoint for Cloud Run
-  app.get('/_health', (_req, res) => {
+  // Health check endpoints for Cloud Run & reverse proxies
+  app.get(['/_health', '/healthz'], (_req, res) => {
     res.status(200).send('OK');
   });
 
@@ -302,11 +364,10 @@ async function startServer() {
         return res.status(400).json({ error: 'No essay content provided' });
       }
 
-      if (process.env.GEMINI_API_KEY) {
-        const { GoogleGenAI } = await import('@google/genai');
-        const ai = new GoogleGenAI();
+      const ai = getSharedGeminiClient();
+      if (ai) {
         const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model: 'gemini-4-hydrogen',
           contents: `You are an official Senior IELTS Examiner. Evaluate this IELTS Writing Task 2 essay strictly according to the 4 official IELTS criteria: Task Response, Coherence & Cohesion, Lexical Resource, and Grammatical Range & Accuracy.
 
 Prompt: ${prompt}
@@ -328,6 +389,7 @@ Return a valid JSON object ONLY with the following exact keys:
 }`,
           config: {
             responseMimeType: 'application/json',
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
           },
         });
 
@@ -336,7 +398,8 @@ Return a valid JSON object ONLY with the following exact keys:
         return res.json(parsed);
       }
     } catch (err) {
-      console.error('Server AI evaluation error:', err);
+      const classified = classifyGeminiApiError(err);
+      console.info(`[Evaluate Essay Notice] (${classified.errorCode}): ${classified.userMessage}`);
     }
 
     return res.status(404).json({ fallback: true });
@@ -365,7 +428,7 @@ Return a valid JSON object ONLY with the following exact keys:
       if (ai) {
         try {
           const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model: 'gemini-4-hydrogen',
             contents: `Bạn là Tổng Biên Tập Học Thuật IELTS của tờ báo MASTER English.
 Hãy chấm duyệt câu tiếng Anh của học viên xem đã áp dụng ĐÚNG cấu trúc ngữ pháp quy định và đúng văn phong học thuật IELTS chưa.
 
@@ -389,7 +452,7 @@ Trả về DUY NHẤT một JSON object hợp lệ theo schema:
 }`,
             config: {
               responseMimeType: 'application/json',
-              temperature: 0.2,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             },
           });
 
@@ -408,7 +471,8 @@ Trả về DUY NHẤT một JSON object hợp lệ theo schema:
             });
           }
         } catch (aiErr) {
-          console.warn('[evaluate-structure-draft AI fallback]:', aiErr);
+          const classified = classifyGeminiApiError(aiErr);
+          console.info(`[evaluate-structure-draft Notice] (${classified.errorCode}): using deterministic syntax check.`);
         }
       }
 
@@ -673,10 +737,11 @@ Trả về DUY NHẤT một JSON object hợp lệ theo schema:
 
       return res.status(200).json({ translations });
     } catch (err) {
-      console.error('[Translate Collocations API Error]:', err);
-      return res.status(502).json({
-        error: 'TRANSLATE_COLLOCATIONS_FAILED',
-        message: err instanceof Error ? err.message : 'Không thể dịch cụm từ lúc này.'
+      const classified = classifyGeminiApiError(err);
+      console.info(`[Translate Collocations Notice] (${classified.errorCode}): ${classified.userMessage}`);
+      return res.status(classified.httpStatus).json({
+        error: classified.errorCode,
+        message: classified.userMessage
       });
     }
   });
@@ -690,11 +755,15 @@ Trả về DUY NHẤT một JSON object hợp lệ theo schema:
 
       const ai = getSharedGeminiClient();
       if (!ai) {
-        return res.status(503).json({ error: 'GEMINI_API_KEY_NOT_CONFIGURED' });
+        return res.status(503).json({
+          error: 'GEMINI_API_KEY_NOT_CONFIGURED',
+          message: 'GEMINI_API_KEY chưa được cấu hình trên máy chủ.',
+        });
       }
 
-      const modelName =
-        routedModel === 'gemini-2.5-pro' ? 'gemini-2.5-pro' : 'gemini-2.5-flash';
+      const modelName = 'gemini-4-hydrogen';
+      const thinkingLevel =
+        routedModel === 'gemini-2.5-pro' ? ThinkingLevel.HIGH : ThinkingLevel.LOW;
 
       const response = await ai.models.generateContent({
         model: modelName,
@@ -709,7 +778,7 @@ Trả về DUY NHẤT một JSON object hợp lệ theo schema:
             typeof systemInstruction === 'string' && systemInstruction.trim()
               ? systemInstruction
               : undefined,
-          temperature: 0.3,
+          thinkingConfig: { thinkingLevel },
           tools: enableTools
             ? [{ functionDeclarations: EDITORIAL_FUNCTION_DECLARATIONS }]
             : undefined,
@@ -728,10 +797,11 @@ Trả về DUY NHẤT một JSON object hợp lệ theo schema:
         functionCalls,
       });
     } catch (err: any) {
-      console.error('[AI Harness Endpoint Error]:', err?.message || err);
-      return res.status(500).json({
-        error: 'AI_HARNESS_ERROR',
-        message: err?.message || 'Failed to execute Gemini harness query',
+      const classified = classifyGeminiApiError(err);
+      console.info(`[AI Harness Notice] (${classified.errorCode}): ${classified.userMessage}`);
+      return res.status(classified.httpStatus).json({
+        error: classified.errorCode,
+        message: classified.userMessage,
       });
     }
   });
@@ -788,7 +858,6 @@ Trả về DUY NHẤT một JSON object hợp lệ theo schema:
       '/assets/brand/favicon.ico',
       '/assets/brand/favicon-32x32.png',
       '/assets/brand/favicon-16x16.png',
-      '/assets/brand/cat_cutout_clean.png',
     ],
     (req, res) => {
       const relPath = req.path.replace(/^\/+/, '');
@@ -813,11 +882,7 @@ Trả về DUY NHẤT một JSON object hợp lệ theo schema:
     }
   );
 
-  const isProd =
-    process.env.NODE_ENV === 'production' &&
-    fs.existsSync(path.join(distPath, 'index.html'));
-
-  if (!isProd) {
+  if (!isProductionEnv) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -825,32 +890,85 @@ Trả về DUY NHẤT một JSON object hợp lệ theo schema:
     });
     app.use(vite.middlewares);
   } else {
-    app.use(
-      express.static(distPath, {
-        etag: true,
-        lastModified: true,
-        setHeaders(res, filePath) {
-          if (filePath.includes(`${path.sep}assets${path.sep}`) && /\.[a-f0-9]{8,}\./i.test(path.basename(filePath))) {
-            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-          } else if (filePath.endsWith('.html')) {
-            res.setHeader('Cache-Control', 'no-cache');
-          } else {
-            res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
-          }
-        },
-      })
-    );
-    app.get('*', (_req, res) => {
-      res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(path.join(distPath, 'index.html'));
+    const indexHtmlPath = path.join(distPath, 'index.html');
+    const hasDistBuild = fs.existsSync(indexHtmlPath);
+
+    if (!hasDistBuild) {
+      console.warn(
+        '[Startup Warning] dist/index.html not found in production mode. Run `npm run build` before starting.'
+      );
+    }
+
+    if (fs.existsSync(distPath)) {
+      app.use(
+        express.static(distPath, {
+          etag: true,
+          lastModified: true,
+          setHeaders(res, filePath) {
+            if (
+              filePath.includes(`${path.sep}assets${path.sep}`) &&
+              /\.[a-f0-9]{8,}\./i.test(path.basename(filePath))
+            ) {
+              res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            } else if (filePath.endsWith('.html')) {
+              res.setHeader('Cache-Control', 'no-cache');
+            } else {
+              res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+            }
+          },
+        })
+      );
+    }
+
+    // Fallback static serving from public/ (e.g. /data/*.json) if not already matched in dist/
+    if (fs.existsSync(publicPath)) {
+      app.use(
+        express.static(publicPath, {
+          etag: true,
+          lastModified: true,
+          setHeaders(res, filePath) {
+            if (filePath.endsWith('.json')) {
+              res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+            }
+          },
+        })
+      );
+    }
+
+    // Never return SPA HTML for missing API routes or missing data/static asset files
+    app.use('/api', (_req, res) => {
+      res.status(404).json({ error: 'API_ROUTE_NOT_FOUND' });
     });
+
+    app.get('*', (req, res) => {
+      if (
+        req.path.startsWith('/data/') ||
+        /\.(?:json|js|mjs|css|map|png|jpe?g|webp|gif|svg|ico|mp3|wav|woff2?|ttf)$/i.test(req.path)
+      ) {
+        return res.status(404).send('Not found');
+      }
+      if (!fs.existsSync(indexHtmlPath)) {
+        return res.status(503).send('Application build not ready.');
+      }
+      res.setHeader('Cache-Control', 'no-cache');
+      return res.sendFile(indexHtmlPath);
+    });
+  }
+
+  if (!process.env.GEMINI_API_KEY) {
+    console.warn('[Startup Notice] GEMINI_API_KEY is not set; AI endpoints will return 503 until configured.');
+  }
+  if (!getElevenLabsApiKey()) {
+    console.warn('[Startup Notice] ELEVENLABS_API_KEY is not set; TTS endpoint will use fallback audio stream.');
   }
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(
-      `Server running on http://0.0.0.0:${PORT} [ElevenLabs Voice ID: ${DEFAULT_ELEVENLABS_VOICE_ID}]`
+      `Server running on http://0.0.0.0:${PORT} [mode=${isProductionEnv ? 'production' : 'development'}, ElevenLabs Voice ID=${DEFAULT_ELEVENLABS_VOICE_ID}]`
     );
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error('[Server Startup Error]:', err);
+});

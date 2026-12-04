@@ -69,31 +69,12 @@ import {
   sanitizeExamples,
   readExamplePairs
 } from './academicLexiconEnrichment';
-import existingVocabJson from './existingVocab.json';
 
 const baseVocabList = vocabDatabaseData as VocabItem[];
 const existingWordsMap = new Map<string, VocabItem>();
 for (const item of baseVocabList) {
   if (item && item.word) {
     existingWordsMap.set(item.word.trim().toLowerCase(), item);
-  }
-}
-
-for (const exVoc of existingVocabJson as VocabItem[]) {
-  const key = exVoc.word.trim().toLowerCase();
-  const existing = existingWordsMap.get(key);
-  if (existing) {
-    existingWordsMap.set(key, {
-      ...existing,
-      ipa: existing.ipa || exVoc.ipa,
-      collocations:
-        existing.collocations && existing.collocations.length > 0
-          ? existing.collocations
-          : exVoc.collocations || [],
-      exampleEn: existing.exampleEn || exVoc.exampleEn || undefined,
-      exampleVi: existing.exampleVi || exVoc.exampleVi || undefined,
-      detailedNote: existing.detailedNote || exVoc.detailedNote || undefined
-    });
   }
 }
 

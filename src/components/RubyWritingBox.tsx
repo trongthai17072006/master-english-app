@@ -242,26 +242,30 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
     };
 
     /* ========== 2. CHUYỂN ĐỘNG LÒ XO: LINH VẬT + CARET ========== */
-    const paws = (['L', 'R'] as const).map(s => ({
-      side: s,
-      el: s === 'L' ? pawLEl : pawREl,
-      arm: s === 'L' ? armLEl : armREl,
-      X: new Spring(0, 420, 0.85),
-      Y: new Spring(0, 300, 0.8),
-      rx: 0,
-      ry: 116,
-      hy: 116,
-      sx: 0,
-      sy: 104,
-      t: 0,
-      init: false
-    }));
+    const paws = (['L', 'R'] as const).map(s => {
+      const armEl = s === 'L' ? armLEl : armREl;
+      return {
+        side: s,
+        el: s === 'L' ? pawLEl : pawREl,
+        arm: armEl,
+        armPaths: Array.from(armEl.querySelectorAll('path')),
+        X: new Spring(0, 680, 0.72),
+        Y: new Spring(0, 520, 0.7),
+        rx: 0,
+        ry: 116,
+        hy: 116,
+        sx: 0,
+        sy: 104,
+        t: 0,
+        init: false
+      };
+    });
     const P = { L: paws[0], R: paws[1] };
-    const lean = new Spring(0, 150, 0.75);
-    const rot = new Spring(0, 130, 0.7);
-    const bn = new Spring(0, 520, 0.45);
-    const cX = new Spring(0, 900, 0.9);
-    const cY = new Spring(0, 900, 0.9);
+    const lean = new Spring(0, 260, 0.68);
+    const rot = new Spring(0, 220, 0.65);
+    const bn = new Spring(0, 850, 0.42);
+    const cX = new Spring(0, 1400, 0.85);
+    const cY = new Spring(0, 1400, 0.85);
     const springs = [lean, rot, bn, cX, cY, ...paws.flatMap(p => [p.X, p.Y])];
 
     let W = 0;
@@ -276,9 +280,9 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
     let squintT = 0;
 
     function frame(now: number) {
-      const dt = Math.min((now - lastT) / 1000 || 0.016, 0.034);
+      const dt = Math.min((now - lastT) / 1000 || 0.016, 0.032);
       lastT = now;
-      const n = Math.max(1, Math.ceil(dt / 0.008));
+      const n = 4; // High-precision sub-stepping for buttery smooth 120fps physics
       const h = dt / n;
       for (let i = 0; i < n; i++) {
         for (const s of springs) s.step(h);
@@ -295,6 +299,9 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
       }
     };
 
+    let cachedCaretH = 26;
+    const keyPosCache = new Map<HTMLDivElement, { kx: number; ktop: number }>();
+
     function layout() {
       if (!stage || !svg) return;
       const r = stage.getBoundingClientRect();
@@ -307,6 +314,21 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
       P.R.rx = cx + 80;
       P.L.sx = cx - 44;
       P.R.sx = cx + 44;
+      keyPosCache.clear();
+      for (const el of Object.values(byCodeRef.current)) {
+        if (!el) continue;
+        const kr = el.getBoundingClientRect();
+        if (kr.width > 0) {
+          keyPosCache.set(el, {
+            kx: kr.left - r.left + kr.width / 2,
+            ktop: kr.top - r.top
+          });
+        }
+      }
+      if (display) {
+        const fs = parseFloat(getComputedStyle(display).fontSize) || 20;
+        cachedCaretH = Math.round(fs * 1.3);
+      }
       paws.forEach(p => {
         if (!p.init) {
           p.X.x = p.X.t = p.rx;
@@ -337,7 +359,9 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
         const mx = (sx + x) / 2 + dir * Math.min(46, 8 + len * 0.2);
         const my = (p.sy + y) / 2 - Math.min(10, len * 0.08);
         const d = `M${sx} ${p.sy} Q${mx} ${my} ${x} ${y}`;
-        p.arm.querySelectorAll('path').forEach(pa => pa.setAttribute('d', d));
+        for (let i = 0; i < p.armPaths.length; i++) {
+          p.armPaths[i].setAttribute('d', d);
+        }
       });
     }
 
@@ -357,16 +381,23 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
     function drawCaret() {
       if (!caret) return;
       caret.style.height = cH + 'px';
-      caret.style.transform = `translate(${cX.x}px,${cY.x}px)`;
+      caret.style.transform = `translate3d(${cX.x}px,${cY.x}px,0)`;
     }
 
     function slam(el: HTMLDivElement | null | undefined) {
       if (!el || !stage || !bodyEl) return;
-      const kr = el.getBoundingClientRect();
-      const sr = stage.getBoundingClientRect();
-      if (sr.width === 0) return;
-      const kx = kr.left - sr.left + kr.width / 2;
-      const ktop = kr.top - sr.top;
+      let pos = keyPosCache.get(el);
+      if (!pos) {
+        const kr = el.getBoundingClientRect();
+        const sr = stage.getBoundingClientRect();
+        if (sr.width === 0) return;
+        pos = {
+          kx: kr.left - sr.left + kr.width / 2,
+          ktop: kr.top - sr.top
+        };
+        keyPosCache.set(el, pos);
+      }
+      const { kx, ktop } = pos;
       const side = kx < cx - 24 ? 'L' : kx > cx + 24 ? 'R' : (alt = !alt) ? 'L' : 'R';
       const p = P[side];
       const nx = Math.max(-1, Math.min(1, (kx - cx) / (W / 2 || 1)));
@@ -470,12 +501,19 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
       pv = v;
     }
 
+    let lastRenderedSel = -1;
+    let lastRenderedVal = '';
+
     function moveMarker() {
       if (!ta || !display) return;
       const v = ta.value;
       const sel = Math.min(ta.selectionStart || 0, units.length);
+      if (v === lastRenderedVal && sel === lastRenderedSel) return false;
+      lastRenderedVal = v;
+      lastRenderedSel = sel;
       phEl.style.display = v === '' ? 'inline' : 'none';
       display.insertBefore(marker, v === '' ? phEl : units[sel] || tail);
+      return true;
     }
 
     function placeCaret() {
@@ -483,21 +521,23 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
       const r = marker.getBoundingClientRect();
       const pr = paper.getBoundingClientRect();
       if (pr.width === 0) return;
-      const fs = parseFloat(getComputedStyle(display).fontSize) || 20;
-      const h = Math.round(fs * 1.3);
+      const h = cachedCaretH || 26;
       setCaret(r.left - pr.left, r.top - pr.top + (r.height - h) / 2, h);
       caret.classList.remove('idle');
       clearTimeout(idleT);
       idleT = window.setTimeout(() => caret.classList.add('idle'), 700);
     }
 
-    function render(animateNewChars = true) {
+    function render(animateNewChars = true, forceCaret = false) {
       if (!ta) return;
+      const prevLen = pv.length;
       syncText(animateNewChars);
-      moveMarker();
-      placeCaret();
-      const t = ta.value.trim();
-      if (wcRef.current) {
+      const moved = moveMarker();
+      if (moved || forceCaret) {
+        placeCaret();
+      }
+      if (ta.value.length !== prevLen && wcRef.current) {
+        const t = ta.value.trim();
         wcRef.current.textContent = String(t ? t.split(/\s+/).length : 0);
       }
     }
@@ -509,15 +549,18 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
           { boxShadow: '0 0 14px rgba(201,37,50,.7)' },
           { boxShadow: '0 0 6px rgba(201,37,50,.35)' }
         ],
-        { duration: 450, easing: 'ease-out' }
+        { duration: 320, easing: 'ease-out' }
       );
     }
 
     function onInput(e: Event) {
       if (!ta) return;
-      render(true);
+      render(true, true);
       beat();
-      onChangeRef.current(ta.value);
+      const nextVal = ta.value;
+      React.startTransition(() => {
+        onChangeRef.current(nextVal);
+      });
       const now = performance.now();
       const ie = e as InputEvent;
       if (now - lastKey > 60 && ie && ie.data) {
@@ -550,20 +593,22 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
 
     const onKeyUp = (e: KeyboardEvent) => {
       unlight(byCodeRef.current[e.code]);
-      requestAnimationFrame(() => render(true));
+      if (ta && (ta.value !== lastRenderedVal || (ta.selectionStart || 0) !== lastRenderedSel)) {
+        requestAnimationFrame(() => render(true));
+      }
     };
 
     const onClick = () => render(true);
     const onFocus = () => {
       paper.classList.add('focus');
       initAudio();
-      render(true);
+      render(true, true);
     };
     const onBlur = () => {
       paper.classList.remove('focus');
     };
     const onSelectionChange = () => {
-      if (document.activeElement === ta) render(true);
+      if (document.activeElement === ta) render(false);
     };
     const onPaperMouseDown = (e: MouseEvent) => {
       if (e.target !== ta) {
@@ -717,6 +762,7 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
           position:relative;padding:14px 14px 18px;border-radius:3px;
           background:var(--fiber) 0 0/520px,var(--grain) 0 0/260px,var(--aged);
           box-shadow:0 0 0 2px var(--ink),7px 7px 0 rgba(24,22,20,.9);
+          contain:layout style;
         }
         .writing-studio-scope .stage::before {
           content:"";position:absolute;left:0;right:0;top:0;height:134px;border-radius:3px 3px 0 0;
@@ -735,6 +781,14 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
         .writing-studio-scope .mspace { height:128px; }
         .writing-studio-scope #fx {
           position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible;
+        }
+        .writing-studio-scope #body,
+        .writing-studio-scope #pawL,
+        .writing-studio-scope #pawR {
+          will-change:transform;
+        }
+        .writing-studio-scope #kb {
+          contain:layout style;
         }
         .writing-studio-scope .row { display:flex;gap:6px;margin-bottom:8px; }
         .writing-studio-scope .row.last { justify-content:center;margin-bottom:0; }
