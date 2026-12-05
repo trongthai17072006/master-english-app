@@ -305,7 +305,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           onBlur={handleHideTooltip}
           title={item.label}
           aria-label={item.label}
-          className={`relative w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[2px] active:scale-[0.98] transition-all duration-150 ease-out cursor-pointer ${
+          className={`relative w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[2px] active:scale-[0.98] transition-[transform,background-color,color,border-color] duration-150 ease-out cursor-pointer ${
             isItemActive
               ? 'bg-[#B32624] text-[#F1E7D3] font-bold shadow-[2px_2px_0px_#000000] border border-[#181513]'
               : 'text-[#F1E7D3]/90 hover:bg-[#51483D]/40 hover:text-[#F1E7D3] font-medium border border-transparent'
@@ -340,7 +340,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         key={item.id}
         type="button"
         onClick={() => handleSidebarItemClick(item)}
-        className={`w-full flex items-center justify-between rounded-[2px] active:scale-[0.98] transition-all duration-150 ease-out cursor-pointer text-left ${
+        className={`w-full flex items-center justify-between rounded-[2px] active:scale-[0.98] transition-[transform,background-color,color,border-color] duration-150 ease-out cursor-pointer text-left ${
           compactSubItem ? 'px-2 py-[6px] text-[12.5px]' : 'px-2.5 py-[7px] text-[13px]'
         } ${
           isItemActive
@@ -376,7 +376,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 
   const renderSidebarContent = (slim: boolean) => (
     <div
-      className={`flex flex-col justify-between h-full select-none text-[#F1E7D3] overflow-hidden transition-all duration-300 ${
+      className={`flex flex-col justify-between h-full select-none text-[#F1E7D3] overflow-hidden ${
         slim ? 'px-1.5 py-2.5' : 'px-2.5 py-3'
       }`}
     >
@@ -401,7 +401,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           }
           onBlur={slim ? handleHideTooltip : undefined}
           title="Về Trang Bìa (MASTER English)"
-          className={`flex items-center pb-3 mb-2 border-b border-[#493B2D]/40 w-full cursor-pointer hover:opacity-90 transition-all group no-underline shrink-0 ${
+          className={`flex items-center pb-3 mb-2 border-b border-[#493B2D]/40 w-full cursor-pointer hover:opacity-90 transition-opacity duration-150 ease-out group no-underline shrink-0 ${
             slim ? 'justify-center px-0' : 'gap-2.5 px-1.5 text-left'
           }`}
         >
@@ -467,7 +467,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                 aria-label="Xưởng Chuyên Sâu"
                 aria-expanded={Boolean(slimFlyoutPos)}
                 aria-haspopup="menu"
-                className={`relative w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[2px] active:scale-[0.98] transition-all duration-150 ease-out cursor-pointer ${
+                className={`relative w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[2px] active:scale-[0.98] transition-[transform,background-color,color,border-color] duration-150 ease-out cursor-pointer ${
                   isDeepStudyActive
                     ? 'bg-[#B32624] text-[#F1E7D3] font-bold shadow-[2px_2px_0px_#000000] border border-[#181513]'
                     : slimFlyoutPos
@@ -496,7 +496,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                   type="button"
                   onClick={() => setIsDeepStudyOpen((prev) => !prev)}
                   aria-expanded={isDeepStudyOpen}
-                  className={`w-full flex items-center justify-between px-2.5 py-[7px] rounded-[2px] text-[13px] transition-all cursor-pointer text-left ${
+                  className={`w-full flex items-center justify-between px-2.5 py-[7px] rounded-[2px] text-[13px] transition-[background-color,color,border-color] duration-150 ease-out cursor-pointer text-left ${
                     isDeepStudyActive && !isDeepStudyOpen
                       ? 'bg-[#51483D]/40 text-[#F1E7D3] font-semibold border border-[#B32624]/60'
                       : 'text-[#F1E7D3]/90 hover:bg-[#51483D]/35 hover:text-[#F1E7D3] font-semibold border border-transparent'
@@ -523,31 +523,26 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                   />
                 </button>
 
-                {/* Smoothly collapsible indented submenu with antique-brass vertical guide line */}
-                <div
-                  className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${
-                    isDeepStudyOpen
-                      ? 'grid-rows-[1fr] opacity-100 mt-1'
-                      : 'grid-rows-[0fr] opacity-0'
-                  }`}
-                >
-                  <div className="overflow-hidden">
-                    <div className="ml-3.5 pl-2.5 border-l border-[#A67C37]/40 space-y-0.5 py-0.5">
-                      {/* Cluster 1 */}
-                      <div className="space-y-0.5">
-                        {deepStudyCluster1.map((item) => renderNavItem(item, false, true))}
-                      </div>
+                {isDeepStudyOpen && (
+                  <div className="mt-1">
+                    <div>
+                      <div className="ml-3.5 pl-2.5 border-l border-[#A67C37]/40 space-y-0.5 py-0.5">
+                        {/* Cluster 1 */}
+                        <div className="space-y-0.5">
+                          {deepStudyCluster1.map((item) => renderNavItem(item, false, true))}
+                        </div>
 
-                      {/* Subtle cluster hairline separator */}
-                      <div className="my-1.5 border-t border-[#493B2D]/40" />
+                        {/* Subtle cluster hairline separator */}
+                        <div className="my-1.5 border-t border-[#493B2D]/40" />
 
-                      {/* Cluster 2 */}
-                      <div className="space-y-0.5">
-                        {deepStudyCluster2.map((item) => renderNavItem(item, false, true))}
+                        {/* Cluster 2 */}
+                        <div className="space-y-0.5">
+                          {deepStudyCluster2.map((item) => renderNavItem(item, false, true))}
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
           </div>
@@ -687,7 +682,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   );
 
   return (
-    <div className="w-full min-h-screen newspaper-bg text-[#181614]">
+    <div className="w-full min-h-[100dvh] newspaper-bg text-[#181614] overflow-x-clip">
       {/* Mobile Sidebar Drawer Overlay */}
       {!isWritingFocusHidden && isMobileSidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -744,11 +739,26 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       )}
 
       {/* Main Newspaper Layout: Collapsible Left Dark Ink Sidebar + Right 5-Layer Paper Canvas */}
-      <div className="flex flex-col lg:flex-row items-stretch min-h-screen w-full max-w-[1680px] mx-auto">
-        {!isWritingFocusHidden && (
+      <div className="flex flex-col lg:flex-row items-stretch min-h-[100dvh] w-full max-w-[1680px] mx-auto">
+        {/* Discrete width container so main content width changes cleanly in one step; inner aside slides purely on GPU transform + opacity with contain: layout paint */}
+        <div
+          aria-hidden={isWritingFocusHidden}
+          className={`hidden lg:block shrink-0 relative z-30 ${
+            isWritingFocusHidden
+              ? 'w-0 overflow-visible pointer-events-none'
+              : isSlim
+                ? 'w-[68px]'
+                : 'w-[240px]'
+          }`}
+        >
           <aside
-            className={`hidden lg:flex lg:flex-col shrink-0 bg-[#181513] border-r-2 border-[#493B2D] sticky top-0 h-screen justify-between overflow-visible shadow-[4px_0_12px_rgba(24,21,19,0.18)] transition-[width] duration-300 ease-in-out z-30 ${
+            inert={isWritingFocusHidden}
+            className={`flex flex-col bg-[#181513] border-r-2 border-[#493B2D] sticky top-0 h-[100dvh] justify-between overflow-visible shadow-[4px_0_12px_rgba(24,21,19,0.18)] [contain:layout_paint] transition-[transform,opacity] duration-150 ease-out ${
               isSlim ? 'w-[68px]' : 'w-[240px]'
+            } ${
+              isWritingFocusHidden
+                ? '-translate-x-full opacity-0 pointer-events-none'
+                : 'translate-x-0 opacity-100'
             }`}
             style={{ backgroundImage: 'var(--grain)' }}
           >
@@ -764,7 +774,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               }}
               aria-label={isSlim ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
               title={isSlim ? 'Mở rộng thanh điều hướng (240px)' : 'Thu gọn thanh biểu tượng (68px)'}
-              className="group/handle absolute top-1/2 -translate-y-1/2 -right-[13px] z-40 w-[24px] h-[52px] rounded-[4px] border border-[#181513] flex flex-col items-center justify-center gap-1 cursor-pointer transition-all duration-200 hover:brightness-110 active:scale-95"
+              className="group/handle absolute top-1/2 -translate-y-1/2 -right-[13px] z-40 w-[24px] h-[52px] rounded-[4px] border border-[#181513] flex flex-col items-center justify-center gap-1 cursor-pointer transition-transform duration-150 ease-out active:scale-95"
               style={{
                 background:
                   'linear-gradient(180deg, #D2AF68 0%, #A67C37 52%, #7D5920 100%)',
@@ -774,14 +784,14 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#3A2810]/70 shadow-[0_1px_0_rgba(255,244,214,0.45)]" />
               {isSlim ? (
-                <ChevronRight className="w-3.5 h-3.5 text-[#181513] stroke-[2.6] transition-transform duration-200 group-hover/handle:translate-x-[1px]" />
+                <ChevronRight className="w-3.5 h-3.5 text-[#181513] stroke-[2.6] transition-transform duration-150 ease-out group-hover/handle:translate-x-[1px]" />
               ) : (
-                <ChevronLeft className="w-3.5 h-3.5 text-[#181513] stroke-[2.6] transition-transform duration-200 group-hover/handle:-translate-x-[1px]" />
+                <ChevronLeft className="w-3.5 h-3.5 text-[#181513] stroke-[2.6] transition-transform duration-150 ease-out group-hover/handle:-translate-x-[1px]" />
               )}
               <span className="w-1.5 h-1.5 rounded-full bg-[#3A2810]/70 shadow-[0_1px_0_rgba(255,244,214,0.45)]" />
             </button>
           </aside>
-        )}
+        </div>
 
         {/* Slim Mode Floating Dark Vintage Flyout Popover for "Xưởng Chuyên Sâu" */}
         {!isWritingFocusHidden && isSlim && slimFlyoutPos && (

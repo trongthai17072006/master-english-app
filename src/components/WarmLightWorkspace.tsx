@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef, Suspense } from 'react';
 import {
   Target,
   BookOpen,
@@ -36,6 +36,7 @@ import { triggerMiniBurst } from '../utils/celebration';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { EditorialModuleSkeleton } from './EditorialSkeleton';
+import { runSmoothViewTransition } from '../utils/motionEngine';
 
 const SpeedQuiz = lazyWithRetry(() => import('./SpeedQuiz').then((m) => ({ default: m.SpeedQuiz })));
 const DistinctionsQuiz = lazyWithRetry(() =>
@@ -707,10 +708,13 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const activeMode = controlledMode || internalMode;
 
   const handleSelectMode = (nextMode: WorkspaceMode) => {
-    setInternalMode(nextMode);
-    onModeChange?.(nextMode);
-    propOnSelectMode?.(nextMode);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (nextMode === activeMode) return;
+    runSmoothViewTransition(() => {
+      setInternalMode(nextMode);
+      onModeChange?.(nextMode);
+      propOnSelectMode?.(nextMode);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    });
   };
 
   useEffect(() => {
@@ -769,13 +773,46 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const [selectedLibraryPdfItem, setSelectedLibraryPdfItem] = useState<number | null>(null);
   const [isTranslationStoryOpen, setIsTranslationStoryOpen] = useState<boolean>(false);
   const [isTranslationSidebarHidden, setIsTranslationSidebarHidden] = useState<boolean>(false);
+  const TRANS_SIDEBAR_PREF_KEY = 'me_trans_desk_sidebar_pref';
+  const hasAutoCollapsedTranslationSidebarRef = useRef<boolean>(false);
+  const manualTranslationSidebarPrefRef = useRef<'open' | 'collapsed' | null>(null);
+  if (manualTranslationSidebarPrefRef.current === null && typeof window !== 'undefined') {
+    try {
+      const savedPref = window.sessionStorage.getItem(TRANS_SIDEBAR_PREF_KEY);
+      if (savedPref === 'open' || savedPref === 'collapsed') {
+        manualTranslationSidebarPrefRef.current = savedPref;
+      }
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+  }
 
   const handleTranslationStoryOpenChange = useCallback((isOpen: boolean) => {
     setIsTranslationStoryOpen(isOpen);
-    setIsTranslationSidebarHidden(isOpen);
+    if (!isOpen) {
+      setIsTranslationSidebarHidden(false);
+      window.dispatchEvent(
+        new CustomEvent('master-english-focus-mode', {
+          detail: { active: false }
+        })
+      );
+      return;
+    }
+
+    let nextHidden = false;
+    if (manualTranslationSidebarPrefRef.current === 'open') {
+      nextHidden = false;
+    } else if (manualTranslationSidebarPrefRef.current === 'collapsed') {
+      nextHidden = true;
+    } else if (!hasAutoCollapsedTranslationSidebarRef.current) {
+      hasAutoCollapsedTranslationSidebarRef.current = true;
+      nextHidden = true;
+    }
+
+    setIsTranslationSidebarHidden(nextHidden);
     window.dispatchEvent(
       new CustomEvent('master-english-focus-mode', {
-        detail: { active: isOpen }
+        detail: { active: nextHidden }
       })
     );
   }, []);
@@ -783,6 +820,14 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const handleToggleTranslationSidebar = useCallback(() => {
     setIsTranslationSidebarHidden((prev) => {
       const next = !prev;
+      const pref: 'open' | 'collapsed' = next ? 'collapsed' : 'open';
+      manualTranslationSidebarPrefRef.current = pref;
+      hasAutoCollapsedTranslationSidebarRef.current = true;
+      try {
+        window.sessionStorage.setItem(TRANS_SIDEBAR_PREF_KEY, pref);
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
       window.dispatchEvent(
         new CustomEvent('master-english-focus-mode', {
           detail: { active: next }
@@ -1213,7 +1258,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenProfile?.()}
-                className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[2px] bg-[#F1E7D3] border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] hover:border-[#C92532] transition-all cursor-pointer"
+                className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[2px] bg-[#F1E7D3] border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] hover:border-[#C92532] transition-[transform,border-color,background-color] duration-150 ease-out cursor-pointer"
               >
                 <div className="w-8 h-8 rounded-full border-[1.5px] border-[#181614] overflow-hidden bg-[#E9DCC2] shrink-0">
                   <img
@@ -1394,7 +1439,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSelectMode('speed')}
-                        className="px-6 py-3 rounded-[2px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border-2 border-[#181614] shadow-[3px_3px_0px_#181614] font-oswald font-bold text-sm sm:text-base uppercase tracking-wider inline-flex items-center gap-2.5 cursor-pointer transition-all active:translate-y-0.5"
+                        className="px-6 py-3 rounded-[2px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border-2 border-[#181614] shadow-[3px_3px_0px_#181614] font-oswald font-bold text-sm sm:text-base uppercase tracking-wider inline-flex items-center gap-2.5 cursor-pointer transition-[transform,background-color] duration-150 ease-out active:translate-y-0.5"
                         style={{ backgroundImage: 'var(--grain)' }}
                       >
                         <span>BẮT ĐẦU SỐ BÁO HÔM NAY</span>
@@ -1578,7 +1623,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => handleSelectMode('directory')}
-                      className="p-4 rounded-[2px] bg-[#E9DCC2]/90 hover:bg-[#DCC9A8] border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] flex items-center justify-between gap-3 text-left transition-all cursor-pointer group"
+                      className="p-4 rounded-[2px] bg-[#E9DCC2]/90 hover:bg-[#DCC9A8] border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] flex items-center justify-between gap-3 text-left transition-[transform,background-color] duration-150 ease-out cursor-pointer group"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-10 h-10 rounded-[2px] bg-[#F1E7D3] border border-[#181614] flex items-center justify-center shrink-0 text-[#C92532]">
@@ -1595,7 +1640,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => handleSelectMode('challenge-60')}
-                      className="p-4 rounded-[2px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border-[1.5px] border-[#181614] shadow-[3px_3px_0px_#181614] flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
+                      className="p-4 rounded-[2px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border-[1.5px] border-[#181614] shadow-[3px_3px_0px_#181614] flex items-center justify-between gap-3 text-left transition-[transform,background-color] duration-150 ease-out cursor-pointer"
                       style={{ backgroundImage: 'var(--grain)' }}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -1613,7 +1658,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenAnalytics?.()}
-                      className="p-4 rounded-[2px] bg-[#E9DCC2]/90 hover:bg-[#DCC9A8] border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] flex items-center justify-between gap-3 text-left transition-all cursor-pointer group"
+                      className="p-4 rounded-[2px] bg-[#E9DCC2]/90 hover:bg-[#DCC9A8] border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] flex items-center justify-between gap-3 text-left transition-[transform,background-color] duration-150 ease-out cursor-pointer group"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-10 h-10 rounded-[2px] bg-[#F1E7D3] border border-[#181614] flex items-center justify-center shrink-0 text-[#C92532]">
@@ -1748,7 +1793,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                               handleToggleTodoItem(item.id);
                             }
                           }}
-                          className="flex items-center gap-3 p-2.5 rounded-[2px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                          className="flex items-center gap-3 p-2.5 rounded-[2px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150 ease-out"
                         >
                           <button
                             type="button"
@@ -1787,7 +1832,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={() => advanceToNextDay(syncedActiveDay)}
-                        className="px-5 py-2 rounded-none bg-[#A61C1C] hover:bg-[#8E1717] text-[#F4EFE6] border border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none font-mono font-bold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-all"
+                        className="px-5 py-2 rounded-none bg-[#A61C1C] hover:bg-[#8E1717] text-[#F4EFE6] border border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] active:translate-x-[1px] active:translate-y-[1px] font-mono font-bold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-[transform,background-color] duration-150 ease-out"
                       >
                         <span>SANG KỲ #{String(Math.min(60, syncedActiveDay + 1)).padStart(2, '0')} →</span>
                       </button>

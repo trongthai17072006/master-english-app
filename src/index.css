@@ -101,8 +101,7 @@
       transparent 55%,
       rgba(120, 84, 40, 0.14) 100%
     );
-    min-height: 100vh;
-    text-rendering: optimizeLegibility;
+    min-height: 100dvh;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
@@ -113,12 +112,13 @@
   input, textarea, [contenteditable="true"] {
     -webkit-user-select: text;
     user-select: text;
+    text-wrap: wrap;
+    text-rendering: optimizeSpeed;
   }
 
-  p, li, dd, dt, blockquote, label, input, select, textarea {
+  p, li, dd, dt, blockquote, label, select {
     font-family: var(--font-body);
     line-height: 1.6;
-    text-wrap: pretty;
   }
 
   button, nav {
@@ -136,16 +136,23 @@
     outline-offset: 2px;
   }
 
-  button, a {
+  button, a, [role="button"], .tactile-card {
     touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   button {
-    transition: transform 0.15s var(--ease-out-quart), background-color 0.15s var(--ease-out-quart), border-color 0.15s var(--ease-out-quart), box-shadow 0.15s var(--ease-out-quart), color 0.15s var(--ease-out-quart);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms ease-out,
+      border-color 150ms ease-out,
+      color 150ms ease-out,
+      opacity 150ms ease-out;
   }
 
+  button:not(:disabled).is-pressing,
   button:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: translate3d(0, 1px, 0) scale(0.98);
+    transition-duration: 55ms;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -719,23 +726,34 @@ body.allow-copy * {
   contain-intrinsic-size: 1px 280px;
 }
 
-/* Global Tactile Micro-Interactions (150ms ease-out physical press feedback) */
+/* Global Tactile Micro-Interactions (transform & opacity/color only — NO box-shadow transition) */
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]),
 .tactile-card {
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 150ms ease-out,
     border-color 150ms ease-out,
-    box-shadow 150ms ease-out,
     color 150ms ease-out,
     opacity 150ms ease-out;
 }
 
+button:not(:disabled).is-pressing,
+[role="button"]:not([aria-disabled="true"]).is-pressing,
+article.cursor-pointer.is-pressing,
+.tactile-card.is-pressing,
 button:not(:disabled):active,
 [role="button"]:not([aria-disabled="true"]):active,
 article.cursor-pointer:active,
 .tactile-card:active {
-  transform: scale(0.98);
+  transform: translate3d(0, 1px, 0) scale(0.98);
+  transition-duration: 55ms;
+}
+
+/* Smooth GPU View Transitions API (transform + opacity only) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 150ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Crisp 150ms Fade-In + Subtle Slide-Up for Screen, Tab & Modal Transitions

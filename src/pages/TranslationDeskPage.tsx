@@ -1,4 +1,13 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  Profiler,
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -34,6 +43,12 @@ import {
   isCloudUserAuthenticated
 } from '../services/cloudSyncModules';
 import { dataRepository } from '../services/dataRepository';
+import { DevFpsOverlay } from '../components/DevFpsOverlay';
+import {
+  ensurePointerTactileDelegate,
+  runSmoothViewTransition,
+  scheduleSharedStudioAudioContext
+} from '../utils/motionEngine';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
   registerImmediateUnloadFlush
@@ -348,6 +363,314 @@ function parseAiReviewResponse(rawText: string): AiEditorialReview {
   }
 }
 
+const EMPTY_MATCHED_SET = new Set<string>();
+const EMPTY_SAVED_CHUNKS: { en: string; vi: string }[] = [];
+
+function stringSetsEqual(a: Set<string>, b: Set<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const item of a) {
+    if (!b.has(item)) return false;
+  }
+  return true;
+}
+
+/**
+ * Matches suggested phrases in small chunks during browser idle time
+ * (requestIdleCallback with setTimeout fallback) so typing frames stay <8.3ms.
+ */
+function useIdleMatchedPhrases(
+  compiledPhrases: { en: string; rx: RegExp }[],
+  text: string
+): Set<string> {
+  const [matched, setMatched] = useState<Set<string>>(EMPTY_MATCHED_SET);
+  const latestSetRef = useRef<Set<string>>(EMPTY_MATCHED_SET);
+  latestSetRef.current = matched;
+
+  useEffect(() => {
+    if (!compiledPhrases.length || !text.trim()) {
+      if (latestSetRef.current.size > 0) {
+        setMatched(EMPTY_MATCHED_SET);
+      }
+      return;
+    }
+
+    let cancelled = false;
+    let idx = 0;
+    const nextMatched = new Set<string>();
+    const win = window as unknown as {
+      requestIdleCallback?: (
+        cb: (deadline: { timeRemaining: () => number }) => void,
+        opts?: { timeout: number }
+      ) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let handleId: number | null = null;
+    let isIdleHandle = false;
+
+    const commitResult = () => {
+      if (cancelled) return;
+      if (!stringSetsEqual(latestSetRef.current, nextMatched)) {
+        startTransition(() => {
+          setMatched(new Set(nextMatched));
+        });
+      }
+    };
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      if (typeof win.requestIdleCallback === 'function') {
+        isIdleHandle = true;
+        handleId = win.requestIdleCallback(
+          (deadline) => processChunk(() => deadline.timeRemaining() > 1.5),
+          { timeout: 220 }
+        );
+      } else {
+        isIdleHandle = false;
+        handleId = window.setTimeout(() => {
+          const startMs = performance.now();
+          processChunk(() => performance.now() - startMs < 4);
+        }, 16);
+      }
+    };
+
+    const processChunk = (hasTime: () => boolean) => {
+      if (cancelled) return;
+      const startIdx = idx;
+      while (
+        idx < compiledPhrases.length &&
+        (idx === startIdx || (hasTime() && idx - startIdx < 6))
+      ) {
+        const item = compiledPhrases[idx++];
+        if (item.rx.test(text)) {
+          nextMatched.add(item.en);
+        }
+      }
+      if (idx < compiledPhrases.length) {
+        scheduleNext();
+      } else {
+        commitResult();
+      }
+    };
+
+    scheduleNext();
+
+    return () => {
+      cancelled = true;
+      if (handleId !== null) {
+        if (isIdleHandle && typeof win.cancelIdleCallback === 'function') {
+          win.cancelIdleCallback(handleId);
+        } else {
+          clearTimeout(handleId);
+        }
+      }
+    };
+  }, [compiledPhrases, text]);
+
+  return matched;
+}
+
+interface SourceArticleColumnProps {
+  story: TranslationStory;
+  isHintModeOn: boolean;
+  onToggleHintMode: () => void;
+  isNotebookOpen: boolean;
+  onToggleNotebook: () => void;
+  viHintSegments: HighlightSegment[];
+  matchedPhrases: Set<string>;
+  savedChunks: { en: string; vi: string }[];
+  onToggleSavedChunk: (phrase: TranslationPhrase) => void;
+}
+
+/**
+ * Memoized left Vietnamese source column with CSS layout/paint containment
+ * so keystroke activity on the right column never invalidates or reflows the article panel.
+ */
+const SourceArticleColumn = React.memo<SourceArticleColumnProps>(
+  ({
+    story,
+    isHintModeOn,
+    onToggleHintMode,
+    isNotebookOpen,
+    onToggleNotebook,
+    viHintSegments,
+    matchedPhrases,
+    savedChunks,
+    onToggleSavedChunk
+  }) => {
+    const [activeHintTooltipKey, setActiveHintTooltipKey] = useState<string | null>(null);
+
+    useEffect(() => {
+      setActiveHintTooltipKey(null);
+    }, [story.id, isHintModeOn]);
+
+    return (
+      <section className="w-full lg:w-[44%] lg:sticky lg:top-20 space-y-3 [contain:layout_paint]">
+        <div className="border-[1.5px] border-[#2b2418] bg-[#F4EFE6] shadow-[4px_4px_0px_#2b2418]">
+          {/* Column Masthead */}
+          <div className="px-4 py-3 border-b-[1.5px] border-[#2b2418] bg-[#ece3d0] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#B32624]">
+                BẢN TIN GỐC (TIẾNG VIỆT)
+              </p>
+              <p className="text-xs font-dm font-semibold text-[#5b4f3f]">
+                {story.group} • {story.vi_words} từ gốc
+              </p>
+            </div>
+
+            {/* Optional Hint Mode Toggle (Default OFF) */}
+            <button
+              type="button"
+              onClick={onToggleHintMode}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border-[1.5px] text-xs font-dm font-bold cursor-pointer transition-[background-color,color,border-color,transform] duration-150 ease-out ${
+                isHintModeOn
+                  ? 'bg-[#A67C37] text-[#fbf6e8] border-[#2b2418] shadow-[2px_2px_0px_#2b2418]'
+                  : 'bg-[#fbf6e8] text-[#2b2418] border-[#2b2418]/70 hover:border-[#A67C37]'
+              }`}
+            >
+              <Lightbulb className="w-3.5 h-3.5" />
+              <span>Gợi ý cụm từ: {isHintModeOn ? 'Đang bật' : 'Tắt'}</span>
+            </button>
+          </div>
+
+          {/* Story Headline & Vietnamese Body */}
+          <div className="p-5 lg:max-h-[calc(100dvh-15rem)] lg:overflow-y-auto [overscroll-behavior:contain]">
+            <h2 className="font-serif font-black text-xl sm:text-2xl text-[#1C1917] leading-snug mb-3 pb-2.5 border-b border-[#2b2418]/25">
+              {story.title_vi}
+            </h2>
+
+            <div className="font-serif text-[15.5px] sm:text-[16px] leading-[1.85] text-[#1C1917] whitespace-pre-line">
+              {viHintSegments.map((seg, idx) => {
+                if (!seg.phrase) {
+                  return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
+                }
+                const tipKey = `${idx}-${seg.phrase.en}`;
+                const isOpen = activeHintTooltipKey === tipKey;
+                const alreadyUsed = matchedPhrases.has(seg.phrase.en);
+                return (
+                  <span
+                    key={tipKey}
+                    className="relative inline"
+                    onMouseEnter={() => setActiveHintTooltipKey(tipKey)}
+                    onMouseLeave={() =>
+                      setActiveHintTooltipKey((cur) => (cur === tipKey ? null : cur))
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveHintTooltipKey((cur) => (cur === tipKey ? null : tipKey))
+                      }
+                      className={`inline font-inherit text-left border-b-2 border-dotted px-0.5 transition-colors cursor-pointer ${
+                        alreadyUsed
+                          ? 'border-[#2c5e3b] bg-[#2c5e3b]/10 text-[#1C1917]'
+                          : 'border-[#A67C37] bg-[#A67C37]/12 hover:bg-[#A67C37]/25 text-[#1C1917]'
+                      }`}
+                    >
+                      {seg.text}
+                    </button>
+                    {isOpen && (
+                      <span
+                        role="tooltip"
+                        className="absolute left-0 bottom-full mb-2 z-40 w-64 p-2.5 bg-[#1C1917] text-[#F4EFE6] border border-[#A67C37] shadow-[3px_3px_0px_#A67C37] text-left block pointer-events-auto"
+                      >
+                        <span className="block font-mono text-[10px] uppercase tracking-wider text-[#d9b574] mb-0.5">
+                          Gợi ý diễn đạt tự nhiên
+                        </span>
+                        <span className="block font-serif font-bold text-sm text-[#fbf6e8]">
+                          {seg.phrase.en}
+                        </span>
+                        <span className="block font-dm text-xs text-[#d6ccb9] mt-0.5">
+                          ≈ {seg.phrase.vi}
+                        </span>
+                      </span>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* COLLAPSIBLE OPTIONAL HINT NOTEBOOK DRAWER */}
+        <div className="border-[1.5px] border-[#2b2418] bg-[#fbf6e8] shadow-[3px_3px_0px_#2b2418]">
+          <button
+            type="button"
+            onClick={onToggleNotebook}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#f2ead6] transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <BookOpen className="w-4 h-4 text-[#A67C37] shrink-0" />
+              <div className="min-w-0">
+                <span className="block font-oswald font-bold uppercase tracking-wider text-xs text-[#1C1917]">
+                  Sổ tay gợi ý ({story.phrases.length} cụm)
+                </span>
+                <span className="block font-dm text-[11px] text-[#6d604e] truncate">
+                  Gợi ý tùy chọn
+                </span>
+              </div>
+            </div>
+            {isNotebookOpen ? (
+              <ChevronUp className="w-4 h-4 text-[#2b2418] shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[#2b2418] shrink-0" />
+            )}
+          </button>
+
+          {isNotebookOpen && (
+            <div className="border-t border-[#2b2418]/25 p-3.5 max-h-72 overflow-y-auto [overscroll-behavior:contain] space-y-2 bg-[#F4EFE6]/60">
+              <div className="grid grid-cols-1 gap-1.5">
+                {story.phrases.map((phrase, idx) => {
+                  const used = matchedPhrases.has(phrase.en);
+                  const isChunkSaved = savedChunks.some((c) => c.en === phrase.en);
+                  return (
+                    <div
+                      key={`${phrase.en}-${idx}`}
+                      className={`px-2.5 py-2 border text-xs flex items-start justify-between gap-2 ${
+                        used
+                          ? 'bg-[#eef4ee] border-[#2c5e3b]/50'
+                          : 'bg-[#fbf6e8] border-[#2b2418]/20'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="font-serif font-bold text-[13px] text-[#1C1917] block">
+                          {phrase.en}
+                        </span>
+                        <span className="font-dm text-[#5e5140] block">{phrase.vi}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {used && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-[#2c5e3b] text-[#F4EFE6] font-mono text-[10px] font-bold">
+                            <Check className="w-3 h-3" />
+                            Đã dùng
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onToggleSavedChunk(phrase)}
+                          title={isChunkSaved ? 'Bỏ lưu cụm từ' : 'Lưu cụm từ vào hồ sơ'}
+                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 border font-mono text-[10px] font-bold cursor-pointer transition-colors ${
+                            isChunkSaved
+                              ? 'bg-[#A67C37] text-[#F4EFE6] border-[#2b2418]'
+                              : 'bg-[#F4EFE6] text-[#5e5140] border-[#2b2418]/30 hover:border-[#A67C37]'
+                          }`}
+                        >
+                          <Bookmark className="w-2.5 h-2.5" />
+                          {isChunkSaved ? 'Đã lưu' : 'Lưu'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
+);
+SourceArticleColumn.displayName = 'SourceArticleColumn';
+
 export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
   onBackToDashboard,
   onStoryOpenChange,
@@ -443,16 +766,22 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       return false;
     }
   });
-  const typingDeskRef = useRef<TypingDeskStageHandle | null>(null);
-  const inkClickTimesRef = useRef<number[]>([]);
-  const uiDraftSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const handlePaperKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    typingDeskRef.current?.handleKeyDown(e.nativeEvent);
+    if (isTypingDeskOpenRef.current) {
+      const nativeEvt = e.nativeEvent ?? (e as unknown as KeyboardEvent);
+      typingDeskRef.current?.handleKeyDown(nativeEvt);
+    }
   }, []);
 
   const handlePaperKeyUp = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    typingDeskRef.current?.handleKeyUp(e.nativeEvent);
+    if (isTypingDeskOpenRef.current) {
+      const nativeEvt = e.nativeEvent ?? (e as unknown as KeyboardEvent);
+      typingDeskRef.current?.handleKeyUp(nativeEvt);
+    }
+  }, []);
+
+  useEffect(() => {
+    ensurePointerTactileDelegate();
   }, []);
 
   const toggleSecretTypingDesk = useCallback(() => {
@@ -491,6 +820,8 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     }
   }, [toggleSecretTypingDesk]);
   const isTypingDeskOpen = isSecretKbOwner && showSecretTypingDesk;
+  const isTypingDeskOpenRef = useRef<boolean>(isTypingDeskOpen);
+  isTypingDeskOpenRef.current = isTypingDeskOpen;
   useEffect(() => {
     if (isTypingDeskOpen && activeStoryId !== null) {
       window.requestAnimationFrame(() => {
@@ -535,7 +866,12 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
         ) {
           setCurrentDraftText(syncedText);
           setCurrentWordCount(countWords(syncedText));
-          latestDraftRef.current = { storyId: openId, text: syncedText, updatedAtMs: syncedTs };
+          latestDraftRef.current = {
+          storyId: openId,
+          text: syncedText,
+          wordCount: countWords(syncedText),
+          updatedAtMs: syncedTs
+        };
           paperRef.current?.setText(syncedText);
         }
       }
@@ -549,7 +885,6 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
 
   // View B optional helpers
   const [isHintModeOn, setIsHintModeOn] = useState<boolean>(false);
-  const [activeHintTooltipKey, setActiveHintTooltipKey] = useState<string | null>(null);
   const [isNotebookOpen, setIsNotebookOpen] = useState<boolean>(false);
   const [isReferenceOpen, setIsReferenceOpen] = useState<boolean>(false);
   const [confirmResetDraft, setConfirmResetDraft] = useState<boolean>(false);
@@ -559,14 +894,26 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
   const [aiError, setAiError] = useState<string | null>(null);
 
   const paperRef = useRef<PencilPaperHandle | null>(null);
+  const typingDeskRef = useRef<TypingDeskStageHandle | null>(null);
+  const inkClickTimesRef = useRef<number[]>([]);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDirtySinceOpenRef = useRef<boolean>(false);
-  const latestDraftRef = useRef<{ storyId: number | null; text: string; updatedAtMs: number }>({
+  const latestDraftRef = useRef<{
+    storyId: number | null;
+    text: string;
+    wordCount: number;
+    updatedAtMs: number;
+  }>({
     storyId: null,
     text: '',
+    wordCount: 0,
     updatedAtMs: 0
   });
+  const activeStoryIdRef = useRef<number | null>(activeStoryId);
+  activeStoryIdRef.current = activeStoryId;
+  const bookmarkedIdsRef = useRef<number[]>(bookmarkedIds);
+  bookmarkedIdsRef.current = bookmarkedIds;
 
   // Fetch /data_all_50.json dynamically at runtime with in-memory caching
   const fetchDataset = useCallback(async (forceRefresh = false) => {
@@ -612,52 +959,67 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     fetchDataset(false);
   }, [fetchDataset]);
 
-  // Flush pending auto-save synchronously on unmount, beforeunload, pagehide, and visibilitychange
+  // Flush pending auto-save synchronously on unmount, beforeunload, pagehide, blur, and visibilitychange
+  const flushDraftImmediate = useCallback((syncUiState: boolean) => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const { storyId, text, wordCount } = latestDraftRef.current;
+    if (storyId !== null && isDirtySinceOpenRef.current) {
+      const latest = { ...loadDraftStore(), ...draftStoreRef.current };
+      const key = String(storyId);
+      const existing = latest[key];
+      const nextRecord: StoryDraftRecord = {
+        ...existing,
+        text,
+        updatedAt: Date.now(),
+        completed: existing?.completed ?? false,
+        completedAt: existing?.completedAt ?? null,
+        savedChunks: existing?.savedChunks ?? [],
+        score: existing?.score ?? null,
+        category: existing?.category || 'general',
+        level: existing?.level || 'B2',
+        aiReview: existing?.aiReview ?? null
+      };
+      latest[key] = nextRecord;
+      draftStoreRef.current = latest;
+      saveDraftStore(latest);
+      isDirtySinceOpenRef.current = false;
+
+      if (syncUiState) {
+        startTransition(() => {
+          setDraftStore(latest);
+          if (activeStoryIdRef.current === storyId) {
+            setCurrentDraftText(text);
+            setCurrentWordCount(wordCount);
+            setSaveStatus('saved_pending');
+          }
+        });
+      }
+    }
+  }, []);
+
   useEffect(() => {
-    const flushImmediate = () => {
+    const onUnloadFlush = () => flushDraftImmediate(false);
+    const unregister = registerImmediateUnloadFlush(onUnloadFlush);
+    return () => {
+      unregister();
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
-      }
-      const { storyId, text } = latestDraftRef.current;
-      if (storyId !== null && isDirtySinceOpenRef.current) {
-        const latest = { ...loadDraftStore(), ...draftStoreRef.current };
-        const key = String(storyId);
-        const existing = latest[key];
-        latest[key] = {
-          ...existing,
-          text,
-          updatedAt: Date.now(),
-          completed: existing?.completed ?? false,
-          completedAt: existing?.completedAt ?? null,
-          savedChunks: existing?.savedChunks ?? [],
-          score: existing?.score ?? null,
-          category: existing?.category || 'general',
-          level: existing?.level || 'B2',
-          aiReview: existing?.aiReview ?? null
-        };
-        draftStoreRef.current = latest;
-        saveDraftStore(latest);
-        isDirtySinceOpenRef.current = false;
-      }
-    };
-
-    const unregister = registerImmediateUnloadFlush(flushImmediate);
-    return () => {
-      unregister();
-      if (uiDraftSyncTimerRef.current) {
-        clearTimeout(uiDraftSyncTimerRef.current);
-        uiDraftSyncTimerRef.current = null;
       }
       if (cloudSyncTimerRef.current) {
         clearTimeout(cloudSyncTimerRef.current);
         cloudSyncTimerRef.current = null;
       }
-      flushImmediate();
+      flushDraftImmediate(false);
     };
-  }, []);
+  }, [flushDraftImmediate]);
 
   const stories = dataset?.paragraphs || [];
+  const storiesRef = useRef<TranslationStory[]>(stories);
+  storiesRef.current = stories;
   const topicGroups = useMemo(() => {
     if (dataset?.meta?.groups?.length) {
       return dataset.meta.groups.map((g) => g.name);
@@ -733,16 +1095,16 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       storyId: number,
       text: string,
       patch?: Partial<StoryDraftRecord>,
-      options?: { syncToCloud?: boolean }
+      options?: { syncToCloud?: boolean; syncWordCount?: number }
     ) => {
       const shouldSyncCloud = options?.syncToCloud !== false;
-      const storyMeta = stories.find((s) => s.id === storyId);
-      const isBookmarked = bookmarkedIds.includes(storyId);
+      const storyMeta = storiesRef.current.find((s) => s.id === storyId);
+      const isBookmarked = bookmarkedIdsRef.current.includes(storyId);
       const nowMs = Date.now();
       const nowIso = new Date(nowMs).toISOString();
 
       const key = String(storyId);
-      const prevStore = draftStoreRef.current;
+      const prevStore = { ...loadDraftStore(), ...draftStoreRef.current };
       const current = prevStore[key];
       const nextCompleted =
         patch?.completed !== undefined ? patch.completed : (current?.completed ?? false);
@@ -773,18 +1135,29 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       draftStoreRef.current = nextStore;
       saveDraftStore(nextStore);
 
-      // If only auto-saving text while typing, defer store state update so keystrokes stay <16ms
-      if (patch) {
-        setDraftStore(nextStore);
-      } else {
-        React.startTransition(() => {
-          setDraftStore(nextStore);
-        });
-      }
-
-      latestDraftRef.current = { storyId, text, updatedAtMs: nowMs };
+      const resolvedWc = options?.syncWordCount ?? countWords(text);
+      latestDraftRef.current = {
+        storyId,
+        text,
+        wordCount: resolvedWc,
+        updatedAtMs: nowMs
+      };
       isDirtySinceOpenRef.current = false;
-      setSaveStatus('saved_pending');
+
+      const applyUiCommit = () => {
+        setDraftStore(nextStore);
+        if (activeStoryIdRef.current === storyId) {
+          setCurrentDraftText(text);
+          setCurrentWordCount(resolvedWc);
+          setSaveStatus('saved_pending');
+        }
+      };
+
+      if (patch) {
+        applyUiCommit();
+      } else {
+        startTransition(applyUiCommit);
+      }
 
       if (!shouldSyncCloud) {
         return;
@@ -817,7 +1190,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
         setSaveStatus(ok ? 'synced' : 'saved_pending');
       })();
     },
-    [stories, bookmarkedIds]
+    []
   );
 
   // Toggle a saved chunk inside the active story
@@ -837,36 +1210,49 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
   );
 
   // Open story into View B
-  const handleOpenStory = (story: TranslationStory) => {
-    const latestStore = loadDraftStore();
-    const existing = latestStore[String(story.id)] || draftStore[String(story.id)];
-    const savedText = existing?.text || '';
-    const savedTs =
-      typeof existing?.updatedAt === 'number'
-        ? existing.updatedAt
-        : Date.parse(String(existing?.updatedAt || '')) || 0;
-    setActiveStoryId(story.id);
-    setCurrentDraftText(savedText);
-    setCurrentWordCount(countWords(savedText));
-    isDirtySinceOpenRef.current = false;
-    latestDraftRef.current = { storyId: story.id, text: savedText, updatedAtMs: savedTs };
-    const repoSnap = dataRepository.getSnapshot();
-    setSaveStatus(
-      repoSnap.authState === 'authenticated' && repoSnap.syncStatus === 'synced'
-        ? 'synced'
-        : 'saved_pending'
-    );
-    setIsHintModeOn(false);
-    setActiveHintTooltipKey(null);
-    setIsNotebookOpen(false);
-    setIsReferenceOpen(false);
-    setConfirmResetDraft(false);
-    setAiError(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const handleOpenStory = useCallback(
+    (story: TranslationStory) => {
+      flushDraftImmediate(false);
+      scheduleSharedStudioAudioContext(undefined, 20);
+      const latestStore = { ...loadDraftStore(), ...draftStoreRef.current };
+      const existing = latestStore[String(story.id)];
+      const savedText = existing?.text || '';
+      const savedWc = countWords(savedText);
+      const savedTs =
+        typeof existing?.updatedAt === 'number'
+          ? existing.updatedAt
+          : Date.parse(String(existing?.updatedAt || '')) || 0;
+      const repoSnap = dataRepository.getSnapshot();
+
+      runSmoothViewTransition(() => {
+        setActiveStoryId(story.id);
+        setCurrentDraftText(savedText);
+        setCurrentWordCount(savedWc);
+        isDirtySinceOpenRef.current = false;
+        latestDraftRef.current = {
+          storyId: story.id,
+          text: savedText,
+          wordCount: savedWc,
+          updatedAtMs: savedTs
+        };
+        setSaveStatus(
+          repoSnap.authState === 'authenticated' && repoSnap.syncStatus === 'synced'
+            ? 'synced'
+            : 'saved_pending'
+        );
+        setIsHintModeOn(false);
+        setIsNotebookOpen(false);
+        setIsReferenceOpen(false);
+        setConfirmResetDraft(false);
+        setAiError(null);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      });
+    },
+    [flushDraftImmediate]
+  );
 
   // Return to View A (flushing any debounced draft)
-  const handleBackToArchive = () => {
+  const handleBackToArchive = useCallback(() => {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
@@ -875,47 +1261,66 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       clearTimeout(cloudSyncTimerRef.current);
       cloudSyncTimerRef.current = null;
     }
-    if (activeStoryId !== null) {
-      persistStoryDraft(activeStoryId, latestDraftRef.current.text);
+    if (activeStoryIdRef.current !== null && isDirtySinceOpenRef.current) {
+      persistStoryDraft(activeStoryIdRef.current, latestDraftRef.current.text, undefined, {
+        syncWordCount: latestDraftRef.current.wordCount
+      });
     }
     isDirtySinceOpenRef.current = false;
-    latestDraftRef.current = { storyId: null, text: '', updatedAtMs: 0 };
-    setActiveStoryId(null);
-    setActiveHintTooltipKey(null);
-    setConfirmResetDraft(false);
-    setAiError(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+    latestDraftRef.current = { storyId: null, text: '', wordCount: 0, updatedAtMs: 0 };
+    runSmoothViewTransition(() => {
+      setActiveStoryId(null);
+      setConfirmResetDraft(false);
+      setAiError(null);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    });
+  }, [persistStoryDraft]);
 
-  // Handle typing from PencilPaper (zero-re-render keystroke path + 300ms localStorage auto-save + background cloud sync)
+  // Zero-re-render keystroke handler: updates ref immediately, commits UI + localStorage only after 300ms trailing pause
   const handlePaperChange = useCallback(
     (text: string, wordCount: number) => {
-      if (activeStoryId === null) return;
+      const targetId = activeStoryIdRef.current;
+      if (targetId === null) return;
       isDirtySinceOpenRef.current = true;
-      latestDraftRef.current = { storyId: activeStoryId, text, updatedAtMs: Date.now() };
-
-      // Coalesce UI counter & phrase checks over 150ms inside startTransition so typing stays <16ms/frame
-      if (uiDraftSyncTimerRef.current) clearTimeout(uiDraftSyncTimerRef.current);
-      uiDraftSyncTimerRef.current = setTimeout(() => {
-        React.startTransition(() => {
-          setCurrentDraftText(text);
-          setCurrentWordCount(wordCount);
-          setSaveStatus((prev) => (prev === 'saving' ? prev : 'saving'));
-        });
-      }, 150);
+      latestDraftRef.current = {
+        storyId: targetId,
+        text,
+        wordCount,
+        updatedAtMs: Date.now()
+      };
 
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       if (cloudSyncTimerRef.current) clearTimeout(cloudSyncTimerRef.current);
-      const targetId = activeStoryId;
+
       saveTimerRef.current = setTimeout(() => {
-        persistStoryDraft(targetId, text, undefined, { syncToCloud: false });
+        saveTimerRef.current = null;
+        const latest = latestDraftRef.current;
+        if (latest.storyId === targetId) {
+          persistStoryDraft(targetId, latest.text, undefined, {
+            syncToCloud: false,
+            syncWordCount: latest.wordCount
+          });
+        }
       }, AUTO_SAVE_DEBOUNCE_MS);
+
       cloudSyncTimerRef.current = setTimeout(() => {
-        persistStoryDraft(targetId, text, undefined, { syncToCloud: true });
+        cloudSyncTimerRef.current = null;
+        const latest = latestDraftRef.current;
+        if (latest.storyId === targetId) {
+          persistStoryDraft(targetId, latest.text, undefined, {
+            syncToCloud: true,
+            syncWordCount: latest.wordCount
+          });
+        }
       }, 1000);
     },
-    [activeStoryId, persistStoryDraft]
+    [persistStoryDraft]
   );
+
+  // Flush trailing debounce immediately when user blurs the manuscript paper
+  const handlePaperBlur = useCallback(() => {
+    flushDraftImmediate(true);
+  }, [flushDraftImmediate]);
 
   // Toggle pencil sound
   const handleToggleMuted = () => {
@@ -934,23 +1339,29 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
   // Toggle completed flag (Optimistic UI: updates button & progress immediately, syncs in background)
   const handleToggleCompleted = () => {
     if (activeStoryId === null) return;
-    const liveText = latestDraftRef.current.storyId === activeStoryId ? latestDraftRef.current.text : currentDraftText;
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const liveText =
+      latestDraftRef.current.storyId === activeStoryId ? latestDraftRef.current.text : currentDraftText;
+    const liveWordCount = countWords(liveText);
     const nextCompleted = !(activeRecord?.completed ?? false);
     persistStoryDraft(activeStoryId, liveText, {
       completed: nextCompleted,
       completedAt: nextCompleted ? new Date().toISOString() : null
-    });
+    }, { syncWordCount: liveWordCount });
     if (nextCompleted) {
       triggerCompletionFireworks();
       void logStudyActivity({
         module: 'translation_desk',
         action: 'article_completed',
         referenceId: `article_${activeStoryId}`,
-        durationSeconds: Math.max(60, currentWordCount * 3),
+        durationSeconds: Math.max(60, liveWordCount * 3),
         metadata: {
           title: activeStory?.title_vi || `Bài #${activeStoryId}`,
           level: activeStory?.level || 'B2',
-          wordCount: currentWordCount
+          wordCount: liveWordCount
         }
       });
     }
@@ -971,8 +1382,13 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     setCurrentDraftText('');
     setCurrentWordCount(0);
     isDirtySinceOpenRef.current = false;
-    latestDraftRef.current = { storyId: activeStoryId, text: '', updatedAtMs: Date.now() };
-    persistStoryDraft(activeStoryId, '', { completed: false, aiReview: null });
+    latestDraftRef.current = {
+      storyId: activeStoryId,
+      text: '',
+      wordCount: 0,
+      updatedAtMs: Date.now()
+    };
+    persistStoryDraft(activeStoryId, '', { completed: false, aiReview: null }, { syncWordCount: 0 });
     setConfirmResetDraft(false);
     setAiError(null);
   };
@@ -994,17 +1410,8 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     return list;
   }, [activeStory]);
 
-  // Client-side optional phrase bonus matcher (runs on deferred text — never blocks keystrokes)
-  const matchedPhrases = useMemo(() => {
-    if (!compiledStoryPhrases.length || !deferredDraftText.trim()) return new Set<string>();
-    const matched = new Set<string>();
-    for (const item of compiledStoryPhrases) {
-      if (item.rx.test(deferredDraftText)) {
-        matched.add(item.en);
-      }
-    }
-    return matched;
-  }, [compiledStoryPhrases, deferredDraftText]);
+  // Client-side optional phrase bonus matcher (runs in chunked requestIdleCallback off typing frames)
+  const matchedPhrases = useIdleMatchedPhrases(compiledStoryPhrases, deferredDraftText);
 
   // Vietnamese Hint Mode highlighted segments
   const viHintSegments = useMemo(() => {
@@ -1012,6 +1419,25 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     if (!isHintModeOn) return [{ text: activeStory.vi }];
     return buildVietnameseHintSegments(activeStory.vi, activeStory.phrases);
   }, [activeStory, isHintModeOn]);
+
+  const handleToggleHintMode = useCallback(() => {
+    setIsHintModeOn((prev) => !prev);
+  }, []);
+
+  const handleToggleNotebook = useCallback(() => {
+    setIsNotebookOpen((prev) => !prev);
+  }, []);
+
+  const initialStoryDraft = useMemo(() => {
+    if (activeStoryId === null) return '';
+    return draftStoreRef.current[String(activeStoryId)]?.text || '';
+  }, [activeStoryId]);
+
+  const handleProfilerRender = useCallback<React.ProfilerOnRenderCallback>((id) => {
+    if (import.meta.env.DEV) {
+      window.__meDevTelemetry?.recordProfilerCommit(id);
+    }
+  }, []);
 
   // Reference translation highlighted segments
   const enReferenceSegments = useMemo(() => {
@@ -1179,12 +1605,26 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
   // =========================================================================
   // VIEW B: SPLIT-SCREEN WRITING DESK
   // =========================================================================
+  const wrapWithDevInstrumentation = (content: React.ReactNode) => {
+    if (import.meta.env.DEV) {
+      return (
+        <>
+          <Profiler id="TranslationDeskPage" onRender={handleProfilerRender}>
+            {content}
+          </Profiler>
+          <DevFpsOverlay />
+        </>
+      );
+    }
+    return <>{content}</>;
+  };
+
   if (activeStory) {
     const isCompleted = Boolean(activeRecord?.completed);
     const aiReview = activeRecord?.aiReview || null;
     const wordRatio = Math.min(100, Math.round((currentWordCount / Math.max(1, activeStory.en_words)) * 100));
 
-    return (
+    return wrapWithDevInstrumentation(
       <div className="w-full space-y-4 editorial-view-enter">
         {/* TOP SLIM EDITORIAL TOOLBAR (SOLID PAPER — NO BACKDROP-BLUR) */}
         <div className="sticky top-2 z-30 border-2 border-[#2b2418] bg-[#F4EFE6] px-3.5 py-2.5 shadow-[3px_3px_0px_#2b2418]">
@@ -1246,8 +1686,8 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 </span>
                 <span className="hidden sm:inline-block w-12 h-1.5 bg-[#e2d6be] overflow-hidden">
                   <span
-                    className="block h-full bg-[#A67C37] transition-all duration-200"
-                    style={{ width: `${wordRatio}%` }}
+                    className="block w-full h-full origin-left bg-[#A67C37] transition-transform duration-150 ease-out"
+                    style={{ transform: `scaleX(${wordRatio / 100})` }}
                   />
                 </span>
               </div>
@@ -1312,174 +1752,18 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
 
         {/* SPLIT-SCREEN WRITING DESK (44% LEFT / 56% RIGHT ON DESKTOP) */}
         <div className="flex flex-col lg:flex-row items-start gap-5">
-          {/* LEFT COLUMN (44%): BẢN TIN GỐC (TIẾNG VIỆT) */}
-          <section className="w-full lg:w-[44%] lg:sticky lg:top-20 space-y-3">
-            <div className="border-[1.5px] border-[#2b2418] bg-[#F4EFE6] shadow-[4px_4px_0px_#2b2418]">
-              {/* Column Masthead */}
-              <div className="px-4 py-3 border-b-[1.5px] border-[#2b2418] bg-[#ece3d0] flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#B32624]">
-                    BẢN TIN GỐC (TIẾNG VIỆT)
-                  </p>
-                  <p className="text-xs font-dm font-semibold text-[#5b4f3f]">
-                    {activeStory.group} • {activeStory.vi_words} từ gốc
-                  </p>
-                </div>
-
-                {/* Optional Hint Mode Toggle (Default OFF) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsHintModeOn((prev) => !prev);
-                    setActiveHintTooltipKey(null);
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border-[1.5px] text-xs font-dm font-bold cursor-pointer transition-all ${
-                    isHintModeOn
-                      ? 'bg-[#A67C37] text-[#fbf6e8] border-[#2b2418] shadow-[2px_2px_0px_#2b2418]'
-                      : 'bg-[#fbf6e8] text-[#2b2418] border-[#2b2418]/70 hover:border-[#A67C37]'
-                  }`}
-                >
-                  <Lightbulb className="w-3.5 h-3.5" />
-                  <span>Gợi ý cụm từ: {isHintModeOn ? 'Đang bật' : 'Tắt'}</span>
-                </button>
-              </div>
-
-              {/* Story Headline & Vietnamese Body */}
-              <div className="p-5 lg:max-h-[calc(100vh-15rem)] lg:overflow-y-auto">
-                <h2 className="font-serif font-black text-xl sm:text-2xl text-[#1C1917] leading-snug mb-3 pb-2.5 border-b border-[#2b2418]/25">
-                  {activeStory.title_vi}
-                </h2>
-
-                <div className="font-serif text-[15.5px] sm:text-[16px] leading-[1.85] text-[#1C1917] whitespace-pre-line">
-                  {viHintSegments.map((seg, idx) => {
-                    if (!seg.phrase) {
-                      return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
-                    }
-                    const tipKey = `${idx}-${seg.phrase.en}`;
-                    const isOpen = activeHintTooltipKey === tipKey;
-                    const alreadyUsed = matchedPhrases.has(seg.phrase.en);
-                    return (
-                      <span
-                        key={tipKey}
-                        className="relative inline"
-                        onMouseEnter={() => setActiveHintTooltipKey(tipKey)}
-                        onMouseLeave={() =>
-                          setActiveHintTooltipKey((cur) => (cur === tipKey ? null : cur))
-                        }
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setActiveHintTooltipKey((cur) => (cur === tipKey ? null : tipKey))
-                          }
-                          className={`inline font-inherit text-left border-b-2 border-dotted px-0.5 transition-colors cursor-pointer ${
-                            alreadyUsed
-                              ? 'border-[#2c5e3b] bg-[#2c5e3b]/10 text-[#1C1917]'
-                              : 'border-[#A67C37] bg-[#A67C37]/12 hover:bg-[#A67C37]/25 text-[#1C1917]'
-                          }`}
-                        >
-                          {seg.text}
-                        </button>
-                        {isOpen && (
-                          <span
-                            role="tooltip"
-                            className="absolute left-0 bottom-full mb-2 z-40 w-64 p-2.5 bg-[#1C1917] text-[#F4EFE6] border border-[#A67C37] shadow-[3px_3px_0px_#A67C37] text-left block pointer-events-auto"
-                          >
-                            <span className="block font-mono text-[10px] uppercase tracking-wider text-[#d9b574] mb-0.5">
-                              Gợi ý diễn đạt tự nhiên
-                            </span>
-                            <span className="block font-serif font-bold text-sm text-[#fbf6e8]">
-                              {seg.phrase.en}
-                            </span>
-                            <span className="block font-dm text-xs text-[#d6ccb9] mt-0.5">
-                              ≈ {seg.phrase.vi}
-                            </span>
-                          </span>
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* COLLAPSIBLE OPTIONAL HINT NOTEBOOK DRAWER */}
-            <div className="border-[1.5px] border-[#2b2418] bg-[#fbf6e8] shadow-[3px_3px_0px_#2b2418]">
-              <button
-                type="button"
-                onClick={() => setIsNotebookOpen((prev) => !prev)}
-                className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#f2ead6] transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <BookOpen className="w-4 h-4 text-[#A67C37] shrink-0" />
-                  <div className="min-w-0">
-                    <span className="block font-oswald font-bold uppercase tracking-wider text-xs text-[#1C1917]">
-                      Sổ tay gợi ý ({activeStory.phrases.length} cụm)
-                    </span>
-                    <span className="block font-dm text-[11px] text-[#6d604e] truncate">
-                      Gợi ý tùy chọn
-                    </span>
-                  </div>
-                </div>
-                {isNotebookOpen ? (
-                  <ChevronUp className="w-4 h-4 text-[#2b2418] shrink-0" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-[#2b2418] shrink-0" />
-                )}
-              </button>
-
-              {isNotebookOpen && (
-                <div className="border-t border-[#2b2418]/25 p-3.5 max-h-72 overflow-y-auto space-y-2 bg-[#F4EFE6]/60">
-                  <div className="grid grid-cols-1 gap-1.5">
-                    {activeStory.phrases.map((phrase, idx) => {
-                      const used = matchedPhrases.has(phrase.en);
-                      const isChunkSaved = (activeRecord?.savedChunks || []).some(
-                        (c) => c.en === phrase.en
-                      );
-                      return (
-                        <div
-                          key={`${phrase.en}-${idx}`}
-                          className={`px-2.5 py-2 border text-xs flex items-start justify-between gap-2 ${
-                            used
-                              ? 'bg-[#eef4ee] border-[#2c5e3b]/50'
-                              : 'bg-[#fbf6e8] border-[#2b2418]/20'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <span className="font-serif font-bold text-[13px] text-[#1C1917] block">
-                              {phrase.en}
-                            </span>
-                            <span className="font-dm text-[#5e5140] block">{phrase.vi}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {used && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-[#2c5e3b] text-[#F4EFE6] font-mono text-[10px] font-bold">
-                                <Check className="w-3 h-3" />
-                                Đã dùng
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleToggleSavedChunk(phrase)}
-                              title={isChunkSaved ? 'Bỏ lưu cụm từ' : 'Lưu cụm từ vào hồ sơ'}
-                              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 border font-mono text-[10px] font-bold cursor-pointer transition-colors ${
-                                isChunkSaved
-                                  ? 'bg-[#A67C37] text-[#F4EFE6] border-[#2b2418]'
-                                  : 'bg-[#F4EFE6] text-[#5e5140] border-[#2b2418]/30 hover:border-[#A67C37]'
-                              }`}
-                            >
-                              <Bookmark className="w-2.5 h-2.5" />
-                              {isChunkSaved ? 'Đã lưu' : 'Lưu'}
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
+          {/* LEFT COLUMN (44%): BẢN TIN GỐC (TIẾNG VIỆT) — MEMOIZED & CONTAINED */}
+          <SourceArticleColumn
+            story={activeStory}
+            isHintModeOn={isHintModeOn}
+            onToggleHintMode={handleToggleHintMode}
+            isNotebookOpen={isNotebookOpen}
+            onToggleNotebook={handleToggleNotebook}
+            viHintSegments={viHintSegments}
+            matchedPhrases={matchedPhrases}
+            savedChunks={activeRecord?.savedChunks || EMPTY_SAVED_CHUNKS}
+            onToggleSavedChunk={handleToggleSavedChunk}
+          />
 
           {/* RIGHT COLUMN (56%): BẢN THẢO PHÓNG VIÊN + PENCIL PAPER + COMPACT TYPING DESK */}
           <section className="w-full lg:w-[56%] space-y-3.5">
@@ -1509,12 +1793,13 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 placeholder="Bắt đầu viết bản dịch tiếng Anh của bạn tại đây…"
                 soundSrc="/pencil.mp3"
                 targetWords={activeStory.en_words}
-                initialValue={activeRecord?.text || ''}
+                initialValue={initialStoryDraft}
                 muted={isMuted}
                 compactMaxHeight={isTypingDeskOpen ? 210 : undefined}
                 onChange={handlePaperChange}
-                onKeyDown={isTypingDeskOpen ? handlePaperKeyDown : undefined}
-                onKeyUp={isTypingDeskOpen ? handlePaperKeyUp : undefined}
+                onBlur={handlePaperBlur}
+                onKeyDown={handlePaperKeyDown}
+                onKeyUp={handlePaperKeyUp}
                 onInkwellClick={isSecretKbOwner ? handleSecretInkwellClick : undefined}
               />
             </div>
@@ -1563,7 +1848,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                   type="button"
                   onClick={handleRequestAiReview}
                   disabled={isEvaluatingAi}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#B32624] hover:bg-[#911d1b] disabled:opacity-60 text-[#F4EFE6] border-[1.5px] border-[#2b2418] shadow-[3px_3px_0px_#2b2418] font-oswald font-bold uppercase tracking-wider text-xs sm:text-sm cursor-pointer transition-all active:translate-x-[1px] active:translate-y-[1px]"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#B32624] hover:bg-[#911d1b] disabled:opacity-60 text-[#F4EFE6] border-[1.5px] border-[#2b2418] shadow-[3px_3px_0px_#2b2418] font-oswald font-bold uppercase tracking-wider text-xs sm:text-sm cursor-pointer transition-[transform,background-color,opacity] duration-150 ease-out active:translate-x-[1px] active:translate-y-[1px]"
                 >
                   {isEvaluatingAi ? (
                     <>
@@ -1811,7 +2096,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
     return groupName;
   };
 
-  return (
+  return wrapWithDevInstrumentation(
     <div className="w-full space-y-4 editorial-view-enter">
       {/* =================================================================
           1. TOP EDITORIAL MASTHEAD & SEARCH BAR (SYNCED WITH KỲ 60 TOKENS)
@@ -1907,7 +2192,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
             alt="Nhà hát Con Sò, Sydney"
             loading="eager"
             fetchPriority="high"
-            decoding="sync"
+            decoding="async"
             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right select-none"
           />
 
@@ -1943,7 +2228,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 <button
                   type="button"
                   onClick={() => handleOpenStory(featuredContinueStory.story)}
-                  className="px-5 py-2.5 rounded-[2px] bg-[var(--editorial-red-press)] hover:bg-[#A61B24] text-[var(--paper-editorial)] border-[1.5px] border-[var(--ink)] shadow-[var(--shadow-hard-sm)] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#1B1816] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] font-oswald font-bold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-all whitespace-nowrap"
+                  className="px-5 py-2.5 rounded-[2px] bg-[var(--editorial-red-press)] hover:bg-[#A61B24] text-[var(--paper-editorial)] border-[1.5px] border-[var(--ink)] shadow-[var(--shadow-hard-sm)] hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] font-oswald font-bold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-[transform,background-color] duration-150 ease-out whitespace-nowrap"
                 >
                   <span>
                     {featuredContinueStory.isDraft
@@ -2074,7 +2359,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
             src="/images/press-ledger-typewriter.webp"
             alt="Tranh minh họa máy đánh chữ cổ điển, xấp báo và lọ mực phóng viên"
             loading="eager"
-            decoding="sync"
+            decoding="async"
             className="mx-auto my-1 h-[120px] w-auto object-contain mix-blend-multiply pointer-events-none select-none"
           />
 
@@ -2088,8 +2373,8 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
             </div>
             <div className="w-full h-2.5 bg-[var(--paper-editorial-aged)] border border-[var(--ink)] rounded-[2px] overflow-hidden">
               <div
-                className="h-full bg-[var(--editorial-red-press)] transition-all duration-300"
-                style={{ width: `${completionPercent}%` }}
+                className="w-full h-full origin-left bg-[var(--editorial-red-press)] transition-transform duration-150 ease-out"
+                style={{ transform: `scaleX(${completionPercent / 100})` }}
               />
             </div>
           </div>
@@ -2105,7 +2390,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
           <button
             type="button"
             onClick={() => setSelectedGroup('ALL')}
-            className={`px-2.5 py-1.5 rounded-[2px] border-[1.5px] font-oswald font-bold text-xs uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] ${
+            className={`px-2.5 py-1.5 rounded-[2px] border-[1.5px] font-oswald font-bold text-xs uppercase tracking-wider transition-[transform,background-color,color,border-color] duration-150 ease-out cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] ${
               selectedGroup === 'ALL'
                 ? 'bg-[var(--editorial-red-press)] text-[var(--paper-editorial)] border-[var(--ink)] shadow-[var(--shadow-hard-sm)]'
                 : 'bg-[var(--paper-editorial)] text-[var(--ink)] border-[var(--ink)]/70 hover:bg-[var(--paper-editorial-aged)] hover:border-[var(--ink)] hover:-translate-y-0.5 active:translate-y-0'
@@ -2122,7 +2407,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 type="button"
                 onClick={() => setSelectedGroup(active ? 'ALL' : groupName)}
                 title={groupName}
-                className={`px-2.5 py-1.5 rounded-[2px] border-[1.5px] font-dm font-bold text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] ${
+                className={`px-2.5 py-1.5 rounded-[2px] border-[1.5px] font-dm font-bold text-xs transition-[transform,background-color,color,border-color] duration-150 ease-out cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] ${
                   active
                     ? 'bg-[var(--editorial-red-press)] text-[var(--paper-editorial)] border-[var(--ink)] shadow-[var(--shadow-hard-sm)]'
                     : 'bg-[var(--paper-editorial)] text-[var(--ink)] border-[var(--ink)]/70 hover:bg-[var(--paper-editorial-aged)] hover:border-[var(--ink)] hover:-translate-y-0.5 active:translate-y-0'
@@ -2166,7 +2451,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 type="button"
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="w-7 h-7 rounded-[2px] border-[1.5px] border-[var(--ink)] bg-[var(--paper-editorial)] text-[var(--ink)] hover:bg-[var(--paper-editorial-aged)] hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)]"
+                className="w-7 h-7 rounded-[2px] border-[1.5px] border-[var(--ink)] bg-[var(--paper-editorial)] text-[var(--ink)] hover:bg-[var(--paper-editorial-aged)] hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center transition-[transform,background-color,opacity] duration-150 ease-out cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)]"
                 aria-label="Trang trước"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
@@ -2179,7 +2464,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                     key={pageNum}
                     type="button"
                     onClick={() => setCurrentPage(pageNum)}
-                    className={`min-w-[28px] h-7 px-1.5 rounded-[2px] border-[1.5px] border-[var(--ink)] font-mono text-xs font-extrabold tabular-nums transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] ${
+                    className={`min-w-[28px] h-7 px-1.5 rounded-[2px] border-[1.5px] border-[var(--ink)] font-mono text-xs font-extrabold tabular-nums transition-[transform,background-color,color] duration-150 ease-out cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)] ${
                       active
                         ? 'bg-[var(--editorial-red-press)] text-[var(--paper-editorial)] shadow-[var(--shadow-hard-sm)]'
                         : 'bg-[var(--paper-editorial)] text-[var(--ink)] hover:bg-[var(--paper-editorial-aged)] hover:-translate-y-0.5 active:translate-y-0'
@@ -2194,7 +2479,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 type="button"
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="w-7 h-7 rounded-[2px] border-[1.5px] border-[var(--ink)] bg-[var(--paper-editorial)] text-[var(--ink)] hover:bg-[var(--paper-editorial-aged)] hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)]"
+                className="w-7 h-7 rounded-[2px] border-[1.5px] border-[var(--ink)] bg-[var(--paper-editorial)] text-[var(--ink)] hover:bg-[var(--paper-editorial-aged)] hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 flex items-center justify-center transition-[transform,background-color,opacity] duration-150 ease-out cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--editorial-red-press)]"
                 aria-label="Trang sau"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -2240,7 +2525,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
               <article
                 key={story.id}
                 onClick={() => handleOpenStory(story)}
-                className="group relative flex flex-col newspaper-card border-2 border-[#181614] rounded-none shadow-[3px_3px_0px_#181614] hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#181614] hover:border-[#C92532] active:scale-[0.98] transition-all duration-150 ease-out p-1.5 cursor-pointer"
+                className="group relative flex flex-col newspaper-card border-2 border-[#181614] rounded-none shadow-[3px_3px_0px_#181614] hover:-translate-y-0.5 hover:border-[#C92532] active:scale-[0.98] transition-[transform,border-color] duration-150 ease-out p-1.5 cursor-pointer [content-visibility:auto] [contain-intrinsic-size:1px_220px]"
               >
                 <div className="relative border border-[#493B2D]/80 bg-[#F1E7D3] group-hover:bg-[#F5ECD9] flex flex-col justify-between h-full p-4 transition-colors">
                   {/* Top Editorial Folio Strip */}
@@ -2303,7 +2588,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                         e.stopPropagation();
                         handleOpenStory(story);
                       }}
-                      className={`px-3.5 py-1.5 rounded-none border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] font-oswald font-bold text-xs uppercase tracking-wider inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                      className={`px-3.5 py-1.5 rounded-none border-[1.5px] border-[#181614] shadow-[2px_2px_0px_#181614] font-oswald font-bold text-xs uppercase tracking-wider inline-flex items-center gap-1.5 transition-[transform,background-color,color] duration-150 ease-out cursor-pointer whitespace-nowrap ${
                         status === 'draft'
                           ? 'bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3]'
                           : status === 'completed'
