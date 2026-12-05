@@ -184,15 +184,22 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
   const [rlState, setRlState] = useState<ReadingListeningState>(() => loadReadingListeningState());
   const [selectedQuizAnswers, setSelectedQuizAnswers] = useState<Record<number, string>>({});
 
+  const [masteredVocabCountLive, setMasteredVocabCountLive] = useState<number>(
+    () => (loadChallengeData().masteredVocabIds || []).length
+  );
+
   const prevDayFullyDoneRef = useRef<boolean>(
     Boolean(dayStatuses[activeDayNumber]?.vocab && dayStatuses[activeDayNumber]?.writing)
   );
 
   const refreshState = () => {
+    // 1. Instant Optimistic UI update on the exact click frame
     const data = loadChallengeData();
-    setSummary(getChallengeOverallSummary());
-    const statuses = data.dayStatuses || {};
+    const nextSummary = getChallengeOverallSummary();
+    const statuses = { ...(data.dayStatuses || {}) };
+    setSummary(nextSummary);
     setDayStatuses(statuses);
+    setMasteredVocabCountLive((data.masteredVocabIds || []).length);
     setRlState(loadReadingListeningState());
 
     const activeDaySt = statuses[activeDayNumber];
@@ -209,72 +216,98 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
     }
     prevDayFullyDoneRef.current = nowFullyDone;
 
-    if (activeDaySt?.vocab) {
-      completeTask(activeDayNumber, CORE_TASK_IDS.VOCAB_15);
-    }
-    if (activeDaySt?.writing || activeDaySt?.speaking || activeDaySt?.vocab) {
-      completeTask(activeDayNumber, CORE_TASK_IDS.CHALLENGE_60);
-    }
-    refreshStorageState();
+    // 2. Defer broader cross-module analytics refresh off the critical click path
+    const targetDay = activeDayNumber;
+    window.setTimeout(() => {
+      React.startTransition(() => {
+        if (activeDaySt?.vocab) {
+          completeTask(targetDay, CORE_TASK_IDS.VOCAB_15);
+        }
+        if (activeDaySt?.writing || activeDaySt?.speaking || activeDaySt?.vocab) {
+          completeTask(targetDay, CORE_TASK_IDS.CHALLENGE_60);
+        }
+        refreshStorageState();
+      });
+    }, 0);
   };
 
   useEffect(() => {
     const data = loadChallengeData();
     const st = data.dayStatuses?.[activeDayNumber];
     prevDayFullyDoneRef.current = Boolean(st?.vocab && st?.writing);
-    refreshState();
+    setSummary(getChallengeOverallSummary());
+    setDayStatuses({ ...(data.dayStatuses || {}) });
+    setMasteredVocabCountLive((data.masteredVocabIds || []).length);
+    setRlState(loadReadingListeningState());
     setSelectedQuizAnswers({});
   }, [activeDayNumber]);
 
   const handleSelectDay = (day: number) => {
     const clamped = Math.max(1, Math.min(maxAvailableDay, day));
+    // Optimistic UI: switch active day immediately, sync storage & context in background transition
     setActiveDayNumber(clamped);
-    setActiveChallengeDay(clamped);
-    setCurrentDayNumber(clamped);
+    window.setTimeout(() => {
+      setActiveChallengeDay(clamped);
+      React.startTransition(() => {
+        setCurrentDayNumber(clamped);
+      });
+    }, 0);
   };
 
   const toggleListeningDay = (day: number, origin?: HTMLElement | null) => {
-    const current = loadReadingListeningState();
-    const exists = current.listeningDoneDays.includes(day);
+    const exists = rlState.listeningDoneDays.includes(day);
     const nextListening = exists
-      ? current.listeningDoneDays.filter(d => d !== day)
-      : [...current.listeningDoneDays, day];
-    const nextState = { ...current, listeningDoneDays: nextListening };
-    saveReadingListeningState(nextState);
+      ? rlState.listeningDoneDays.filter(d => d !== day)
+      : [...rlState.listeningDoneDays, day];
+    const nextState = { ...rlState, listeningDoneDays: nextListening };
+    // Optimistic UI update first
     setRlState(nextState);
     if (!exists) {
       triggerMiniBurst(origin);
-      completeTask(day, CORE_TASK_IDS.CHALLENGE_60);
-      void logStudyActivity({
-        module: 'issue_60',
-        action: 'listening_completed',
-        referenceId: `issue_day_${day}_listening`,
-        durationSeconds: 180,
-        metadata: { day, skill: 'listening' }
-      });
     }
+    window.setTimeout(() => {
+      saveReadingListeningState(nextState);
+      if (!exists) {
+        React.startTransition(() => {
+          completeTask(day, CORE_TASK_IDS.CHALLENGE_60);
+        });
+        void logStudyActivity({
+          module: 'issue_60',
+          action: 'listening_completed',
+          referenceId: `issue_day_${day}_listening`,
+          durationSeconds: 180,
+          metadata: { day, skill: 'listening' }
+        });
+      }
+    }, 0);
   };
 
   const toggleReadingDay = (day: number, origin?: HTMLElement | null) => {
-    const current = loadReadingListeningState();
-    const exists = current.readingDoneDays.includes(day);
+    const exists = rlState.readingDoneDays.includes(day);
     const nextReading = exists
-      ? current.readingDoneDays.filter(d => d !== day)
-      : [...current.readingDoneDays, day];
-    const nextState = { ...current, readingDoneDays: nextReading };
-    saveReadingListeningState(nextState);
+      ? rlState.readingDoneDays.filter(d => d !== day)
+      : [...rlState.readingDoneDays, day];
+    const nextState = { ...rlState, readingDoneDays: nextReading };
+    // Optimistic UI update first
     setRlState(nextState);
     if (!exists) {
       triggerMiniBurst(origin);
-      completeTask(day, CORE_TASK_IDS.CHALLENGE_60);
-      void logStudyActivity({
-        module: 'issue_60',
-        action: 'reading_completed',
-        referenceId: `issue_day_${day}_reading`,
-        durationSeconds: 180,
-        metadata: { day, skill: 'reading' }
-      });
     }
+    window.setTimeout(() => {
+      saveReadingListeningState(nextState);
+      if (!exists) {
+        React.startTransition(() => {
+          completeTask(day, CORE_TASK_IDS.CHALLENGE_60);
+        });
+        void logStudyActivity({
+          module: 'issue_60',
+          action: 'reading_completed',
+          referenceId: `issue_day_${day}_reading`,
+          durationSeconds: 180,
+          metadata: { day, skill: 'reading' }
+        });
+      }
+    }, 0);
   };
 
   // Reload 60-day challenge & reading/listening state when two-way cloud sync finishes
@@ -282,7 +315,8 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
     const onCloudSynced = () => {
       const data = loadChallengeData();
       setSummary(getChallengeOverallSummary());
-      setDayStatuses(data.dayStatuses || {});
+      setDayStatuses({ ...(data.dayStatuses || {}) });
+      setMasteredVocabCountLive((data.masteredVocabIds || []).length);
       setRlState(loadReadingListeningState());
     };
     window.addEventListener('master-english-cloud-synced', onCloudSynced);
@@ -456,13 +490,43 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
   };
 
   const syncedCompletedDays = Math.max(summary.completedDays || 0, activeDayNumber);
-  const syncedPercentCompleted = Math.max(
-    summary.percentCompleted || 0,
-    Math.min(100, Math.round((syncedCompletedDays / 60) * 100))
+  const totalSkillUnitsCompleted =
+    vocabDaysDone +
+    listeningDaysDone +
+    readingDaysDone +
+    writingDaysDone +
+    speakingDaysDone +
+    Math.min(60, masteredVocabCountLive / 15);
+  const granularFiveSkillPct = Math.round((totalSkillUnitsCompleted / 300) * 100);
+  const baseDayPct = Math.round(((activeDayNumber - 1) / 60) * 100);
+  const activeDaySkillBonus =
+    (currentDayStatus.vocab ? 1 : 0) +
+    (isReadingDoneToday ? 1 : 0) +
+    (isListeningDoneToday ? 1 : 0) +
+    (currentDayStatus.writing ? 1 : 0) +
+    (currentDayStatus.speaking ? 1 : 0);
+  const syncedPercentCompleted = Math.min(
+    100,
+    Math.max(
+      summary.percentCompleted || 0,
+      granularFiveSkillPct,
+      Math.min(
+        100,
+        baseDayPct +
+          Math.ceil((activeDaySkillBonus / 5) * 2) +
+          (masteredVocabCountLive > 0 ? 1 : 0)
+      ),
+      activeDayNumber >= 60 && isDayFullyDone ? 100 : Math.max(1, Math.round((activeDayNumber / 60) * 100))
+    )
   );
   const syncedAccumulatedWords = Math.min(
     900,
-    Math.max(vocabDaysDone * 15, summary.masteredWordsCount || 0, syncedCompletedDays * 15)
+    Math.max(
+      vocabDaysDone * 15,
+      summary.masteredWordsCount || 0,
+      (activeDayNumber - 1) * 15 + masteredVocabCountLive,
+      syncedCompletedDays * 15
+    )
   );
 
   // Ring geometry for overall 60-day progress
@@ -552,7 +616,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                   strokeLinecap="round"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringDashoffset}
-                  style={{ transition: 'stroke-dashoffset 0.5s ease' }}
+                  style={{ transition: 'stroke-dashoffset 0.22s cubic-bezier(0.22, 1, 0.36, 1)' }}
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -620,9 +684,17 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
           <div className="flex flex-col items-center sm:items-end justify-between gap-3 shrink-0 w-full xl:w-[195px]">
             {/* Distressed Red Ink Stamp */}
             <div
+              role="button"
+              tabIndex={0}
               onClick={() => setShowCalendar(prev => !prev)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setShowCalendar(prev => !prev);
+                }
+              }}
               title="Nhấn để ẩn/hiện Bản đồ 60 ngày"
-              className="w-36 h-20 rounded-none newspaper-red-grunge border border-[#181614] relative overflow-hidden cursor-pointer flex flex-col items-center justify-center p-2 select-none"
+              className="w-36 h-20 rounded-none newspaper-red-grunge border border-[#181614] relative overflow-hidden cursor-pointer flex flex-col items-center justify-center p-2 select-none active:scale-[0.98] transition-all duration-150 ease-out"
             >
               <div className="absolute inset-1 border border-dashed border-[#E9DCC2]/45 pointer-events-none" />
               <span className="font-oswald text-[10px] uppercase tracking-widest text-[#E9DCC2]/90 font-bold">
@@ -931,7 +1003,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
       </div>
 
       {/* 5. KHU VỰC BÀI TẬP THỰC HÀNH CHI TIẾT CỦA NGÀY ĐANG CHỌN */}
-      <div className="w-full min-w-0">
+      <div key={`${activeDayNumber}-${activeSection}`} className="w-full min-w-0 editorial-view-enter">
         {activeSection === 'vocab' && (
           <ChallengeVocabularyTab
             day={currentDayData.day}

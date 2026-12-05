@@ -145,7 +145,7 @@
   }
 
   button:active:not(:disabled) {
-    transform: scale(0.985);
+    transform: scale(0.98);
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -719,31 +719,68 @@ body.allow-copy * {
   contain-intrinsic-size: 1px 280px;
 }
 
-/* Global Tactile Micro-Interactions (< 150ms physical press feedback) */
-button:not(:disabled) {
+/* Global Tactile Micro-Interactions (150ms ease-out physical press feedback) */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+.tactile-card {
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 150ms ease-out,
     border-color 150ms ease-out,
+    box-shadow 150ms ease-out,
     color 150ms ease-out,
     opacity 150ms ease-out;
 }
 
-button:not(:disabled):active {
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active,
+article.cursor-pointer:active,
+.tactile-card:active {
   transform: scale(0.98);
 }
 
-/* Crisp 150ms Fade-In + Subtle Slide-Up for Screen & Tab Transitions */
+/* Crisp 150ms Fade-In + Subtle Slide-Up for Screen, Tab & Modal Transitions
+   Note: ends at `transform: none` so fixed/sticky descendants are never trapped! */
 @keyframes editorialScreenEnter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
-.editorial-screen-enter {
-  animation: editorialScreenEnter 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.editorial-screen-enter,
+.editorial-view-enter {
+  animation: editorialScreenEnter 150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Newspaper Skeleton Shimmer (#F4EFE6 paper & #EAE2D1 warm bone) */
+@keyframes editorialSkeletonPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.52;
+  }
+}
+
+.editorial-skeleton-block {
+  background-color: #EAE2D1;
+  border: 1px solid rgba(28, 25, 23, 0.12);
+  animation: editorialSkeletonPulse 1.35s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editorial-screen-enter,
+  .editorial-view-enter {
+    animation-duration: 0.01ms;
+  }
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active,
+  article.cursor-pointer:active,
+  .tactile-card:active {
+    transform: none;
+  }
 }

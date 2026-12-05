@@ -1,5 +1,6 @@
 import { deepNormalizeText } from './textNormalization';
 import { dataRepository } from '../services/dataRepository';
+import { registerImmediateUnloadFlush } from './dataPreservationEngine';
 
 export interface DayCompletionStatus {
   vocab: boolean;
@@ -108,11 +109,47 @@ function getTodayDateString(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+let cachedRawChallengeJson: string | null = null;
+let cachedParsedChallengeData: ChallengeProgressData | null = null;
+let pendingChallengeCloudSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingChallengeCloudPayload: ChallengeProgressData | null = null;
+
+if (typeof window !== 'undefined') {
+  registerImmediateUnloadFlush(() => {
+    if (pendingChallengeCloudSyncTimer) {
+      clearTimeout(pendingChallengeCloudSyncTimer);
+      pendingChallengeCloudSyncTimer = null;
+    }
+    if (pendingChallengeCloudPayload) {
+      const payload = pendingChallengeCloudPayload;
+      pendingChallengeCloudPayload = null;
+      void dataRepository.syncChallenge60State(payload);
+    }
+  });
+}
+
+function scheduleBackgroundChallengeCloudSync(data: ChallengeProgressData): void {
+  pendingChallengeCloudPayload = data;
+  if (pendingChallengeCloudSyncTimer) {
+    clearTimeout(pendingChallengeCloudSyncTimer);
+  }
+  pendingChallengeCloudSyncTimer = setTimeout(() => {
+    pendingChallengeCloudSyncTimer = null;
+    const payload = pendingChallengeCloudPayload;
+    pendingChallengeCloudPayload = null;
+    if (payload) {
+      void dataRepository.syncChallenge60State(payload);
+    }
+  }, 250);
+}
+
 export function loadChallengeData(): ChallengeProgressData {
   const syncedActiveDay = getCanonicalActiveDay(1);
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
+      cachedRawChallengeJson = null;
+      cachedParsedChallengeData = null;
       return {
         activeDay: syncedActiveDay,
         dayStatuses: {},
@@ -125,12 +162,18 @@ export function loadChallengeData(): ChallengeProgressData {
         lastActiveDate: ''
       };
     }
+    if (raw === cachedRawChallengeJson && cachedParsedChallengeData) {
+      return {
+        ...cachedParsedChallengeData,
+        activeDay: syncedActiveDay
+      };
+    }
     const parsed = deepNormalizeText(JSON.parse(raw));
     const dayStatuses = parsed.dayStatuses || {};
     const hasAnyCompletedTask = Object.values(dayStatuses).some(
       (st: any) => st && (st.vocab || st.writing || st.speaking)
     );
-    return {
+    const result: ChallengeProgressData = {
       activeDay: syncedActiveDay,
       dayStatuses,
       writingDrafts: parsed.writingDrafts || {},
@@ -141,6 +184,9 @@ export function loadChallengeData(): ChallengeProgressData {
       streak: hasAnyCompletedTask ? (typeof parsed.streak === 'number' ? parsed.streak : 1) : 0,
       lastActiveDate: parsed.lastActiveDate || ''
     };
+    cachedRawChallengeJson = raw;
+    cachedParsedChallengeData = result;
+    return result;
   } catch {
     return {
       activeDay: syncedActiveDay,
@@ -159,12 +205,15 @@ export function loadChallengeData(): ChallengeProgressData {
 export function saveChallengeData(data: ChallengeProgressData): void {
   try {
     const clamped = clampDay(data.activeDay || 1);
-    const normalized = deepNormalizeText({
+    const normalized: ChallengeProgressData = {
       ...data,
       activeDay: clamped
-    });
+    };
+    const serialized = JSON.stringify(normalized);
+    cachedRawChallengeJson = serialized;
+    cachedParsedChallengeData = normalized;
     localStorage.setItem(CANONICAL_ACTIVE_DAY_KEY, String(clamped));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    localStorage.setItem(STORAGE_KEY, serialized);
 
     // Keep master_english_milestone_store_v1.currentDayNumber strictly in sync
     const rawMs = localStorage.getItem('master_english_milestone_store_v1');
@@ -178,7 +227,7 @@ export function saveChallengeData(data: ChallengeProgressData): void {
       } catch {}
     }
 
-    void dataRepository.syncChallenge60State(normalized);
+    scheduleBackgroundChallengeCloudSync(normalized);
   } catch {}
 }
 
@@ -525,7 +574,11 @@ export function getChallengeOverallSummary(): ChallengeOverallSummary {
   const effectiveVocabDaysDone = Math.max(vocabDaysDone, effectiveCompletedDays);
   const completedPrimaryTasks = effectiveVocabDaysDone + Math.max(writingDaysDone, effectiveCompletedDays);
   const totalPrimaryTasks = 120; // 60 vocab days + 60 writing days (core track)
-  const masteredWordsCount = Math.max(data.masteredVocabIds.length, effectiveVocabDaysDone * 15);
+  const rawMasteredCount = data.masteredVocabIds.length;
+  const masteredWordsCount = Math.min(
+    900,
+    Math.max(rawMasteredCount, effectiveVocabDaysDone * 15)
+  );
 
   let status: 'not_started' | 'in_progress' | 'completed' = 'not_started';
   if (effectiveCompletedDays >= 60) {
@@ -545,10 +598,21 @@ export function getChallengeOverallSummary(): ChallengeOverallSummary {
   let percentCompleted = 0;
   if (status === 'completed') {
     percentCompleted = 100;
-  } else if (effectiveCompletedDays > 0) {
-    percentCompleted = Math.min(100, Math.round((effectiveCompletedDays / 60) * 100));
-  } else if (completedPrimaryTasks > 0) {
-    percentCompleted = Math.max(1, Math.round((completedPrimaryTasks / totalPrimaryTasks) * 100));
+  } else {
+    const dayBasedPct = Math.round((effectiveCompletedDays / 60) * 100);
+    const taskUnits =
+      completedPrimaryTasks +
+      speakingDaysDone * 0.5 +
+      Math.min(60, rawMasteredCount / 15) * 0.5;
+    const granularPct = Math.round((taskUnits / (totalPrimaryTasks + 30)) * 100);
+    percentCompleted = Math.min(
+      99,
+      Math.max(
+        dayBasedPct,
+        granularPct,
+        completedPrimaryTasks > 0 || speakingDaysDone > 0 || rawMasteredCount > 0 ? 1 : 0
+      )
+    );
   }
 
   return {

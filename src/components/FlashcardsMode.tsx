@@ -330,9 +330,9 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleFlip, handleNext, handlePrev]);
 
-  const rawExtra = useMemo<RawVocabExtra>(() => {
-    if (!currentItem) return {};
-    return RAW_DB_EXTRA_MAP.get(currentItem.word.trim().toLowerCase()) || {};
+  const rawExtra = useMemo(() => {
+    if (!currentItem) return {} as Record<string, any>;
+    return (RAW_DB_EXTRA_MAP.get(currentItem.word.trim().toLowerCase()) || {}) as Record<string, any>;
   }, [currentItem]);
 
   const topicTag = useMemo(() => {
@@ -797,7 +797,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
                               <span className="font-mono text-[11px] font-bold uppercase text-[#2E5A36]">
                                 Đồng nghĩa (Synonyms):
                               </span>
-                              {synonyms.map((syn, sIdx) => (
+                              {synonyms.map((syn: string, sIdx: number) => (
                                 <button
                                   key={sIdx}
                                   type="button"
@@ -819,7 +819,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
                               <span className="font-mono text-[11px] font-bold uppercase text-[#C92532]">
                                 Trái nghĩa (Antonyms):
                               </span>
-                              {antonyms.map((ant, aIdx) => (
+                              {antonyms.map((ant: string, aIdx: number) => (
                                 <button
                                   key={aIdx}
                                   type="button"

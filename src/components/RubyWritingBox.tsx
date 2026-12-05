@@ -21,6 +21,8 @@ export interface TypingDeskStageHandle {
 interface RubyWritingBoxProps {
   /** Chỉ hiển thị sân khấu bàn phím + linh vật, không có khung viết (ô nhập do trang khác cung cấp). */
   stageOnly?: boolean;
+  /** Phiên bản thu gọn chiều dọc để ghim cố định (sticky bottom) trên màn hình laptop. */
+  compact?: boolean;
   value: string;
   onChange: (newValue: string) => void;
   placeholder?: string;
@@ -105,6 +107,7 @@ function b64ToBuf(b: string): ArrayBuffer {
 
 export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxProps>(({
   stageOnly = false,
+  compact = false,
   value,
   onChange,
   placeholder = 'Bắt đầu viết tại đây…',
@@ -210,9 +213,12 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     setShowStage(prev => !prev);
   }, []);
 
-  // Store imperative render & layout refs so external `value` changes and `window.refreshWritingStudioLayout` can trigger them
+  // Store imperative render, layout & direct key handlers so stageOnly avoids synthetic DOM event dispatch
   const syncAndRenderRef = useRef<(() => void) | null>(null);
   const layoutFnRef = useRef<(() => void) | null>(null);
+  const directKeyDownRef = useRef<((e: KeyboardEvent) => void) | null>(null);
+  const directKeyUpRef = useRef<((e: KeyboardEvent) => void) | null>(null);
+  const directCharInputRef = useRef<((char: string) => void) | null>(null);
 
   useEffect(() => {
     const paper = paperRef.current;
@@ -293,13 +299,15 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     function frame(now: number) {
       const dt = Math.min((now - lastT) / 1000 || 0.016, 0.032);
       lastT = now;
-      const n = 4; // High-precision sub-stepping for buttery smooth 120fps physics
+      const n = 2; // 2 sub-steps: rock-solid spring stability at half the per-frame CPU cost
       const h = dt / n;
       for (let i = 0; i < n; i++) {
         for (const s of springs) s.step(h);
       }
       draw();
-      drawCaret();
+      if (!stageOnly) {
+        drawCaret();
+      }
       raf = springs.some(s => !s.rest) ? requestAnimationFrame(frame) : 0;
     }
 
@@ -321,10 +329,16 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       H = r.height;
       cx = W / 2;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      P.L.rx = cx - 80;
-      P.R.rx = cx + 80;
-      P.L.sx = cx - 44;
-      P.R.sx = cx + 44;
+      P.L.rx = cx - (compact ? 68 : 80);
+      P.R.rx = cx + (compact ? 68 : 80);
+      P.L.ry = compact ? 84 : 116;
+      P.R.ry = compact ? 84 : 116;
+      P.L.hy = compact ? 84 : 116;
+      P.R.hy = compact ? 84 : 116;
+      P.L.sx = cx - (compact ? 36 : 44);
+      P.R.sx = cx + (compact ? 36 : 44);
+      P.L.sy = compact ? 76 : 104;
+      P.R.sy = compact ? 76 : 104;
       keyPosCache.clear();
       for (const el of Object.values(byCodeRef.current)) {
         if (!el) continue;
@@ -355,9 +369,11 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     function draw() {
       if (!bodyEl) return;
       const b = bn.x;
+      const bodyTop = compact ? -8 : 12;
+      const baseScale = compact ? 0.78 : 1;
       bodyEl.setAttribute(
         'transform',
-        `translate(${cx + lean.x},${12 + b * 0.6}) translate(0,100) rotate(${rot.x}) scale(${1 + b * 0.012},${1 - b * 0.012}) translate(0,-100)`
+        `translate(${(cx + lean.x).toFixed(2)},${(bodyTop + b * 0.6).toFixed(2)}) translate(0,100) rotate(${rot.x.toFixed(2)}) scale(${((1 + b * 0.012) * baseScale).toFixed(3)},${((1 - b * 0.012) * baseScale).toFixed(3)}) translate(0,-100)`
       );
       paws.forEach(p => {
         const x = p.X.x;
@@ -604,10 +620,31 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
 
     const onKeyUp = (e: KeyboardEvent) => {
       unlight(byCodeRef.current[e.code]);
-      if (ta && (ta.value !== lastRenderedVal || (ta.selectionStart || 0) !== lastRenderedSel)) {
+      if (!stageOnly && ta && (ta.value !== lastRenderedVal || (ta.selectionStart || 0) !== lastRenderedSel)) {
         requestAnimationFrame(() => render(true));
       }
     };
+
+    const triggerCharFallback = (rawChar: string) => {
+      if (!rawChar) return;
+      const base = rawChar
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/gi, 'd')
+        .toLowerCase()[0];
+      const el = byCharRef.current[base];
+      if (el) {
+        initAudio();
+        light(el);
+        unlight(el);
+        slam(el);
+        playClick(el === byCharRef.current[' '] ? 'Space' : '');
+      }
+    };
+
+    directKeyDownRef.current = onKeyDown;
+    directKeyUpRef.current = onKeyUp;
+    directCharInputRef.current = triggerCharFallback;
 
     const onClick = () => render(true);
     const onFocus = () => {
@@ -628,56 +665,67 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       }
     };
 
-    ta.addEventListener('input', onInput);
-    ta.addEventListener('keydown', onKeyDown);
-    ta.addEventListener('keyup', onKeyUp);
-    ta.addEventListener('click', onClick);
-    ta.addEventListener('focus', onFocus);
-    ta.addEventListener('blur', onBlur);
-    document.addEventListener('selectionchange', onSelectionChange);
-    paper.addEventListener('mousedown', onPaperMouseDown);
+    if (!stageOnly) {
+      ta.addEventListener('input', onInput);
+      ta.addEventListener('keydown', onKeyDown);
+      ta.addEventListener('keyup', onKeyUp);
+      ta.addEventListener('click', onClick);
+      ta.addEventListener('focus', onFocus);
+      ta.addEventListener('blur', onBlur);
+      document.addEventListener('selectionchange', onSelectionChange);
+      paper.addEventListener('mousedown', onPaperMouseDown);
+    }
 
     const ro = new ResizeObserver(() => {
-      placeCaret();
+      if (!stageOnly) placeCaret();
       layout();
     });
-    ro.observe(paper);
+    if (!stageOnly) ro.observe(paper);
     ro.observe(stage);
     window.addEventListener('resize', layout);
 
     // Initial value sync without triggering fresh animation on pre-loaded draft
-    if (value && ta.value !== value) {
+    if (!stageOnly && value && ta.value !== value) {
       ta.value = value;
     }
     (document.fonts?.ready || Promise.resolve()).then(() => {
       layout();
-      render(false);
+      if (!stageOnly) render(false);
     });
     layout();
-    render(false);
+    if (!stageOnly) render(false);
 
-    syncAndRenderRef.current = () => render(false);
-    layoutFnRef.current = layout;
-    (window as unknown as { refreshWritingStudioLayout?: () => void }).refreshWritingStudioLayout = () => {
-      layout();
-      render(false);
+    syncAndRenderRef.current = () => {
+      if (!stageOnly) render(false);
     };
+    layoutFnRef.current = layout;
+    if (!stageOnly) {
+      (window as unknown as { refreshWritingStudioLayout?: () => void }).refreshWritingStudioLayout = () => {
+        layout();
+        render(false);
+      };
+    }
 
     return () => {
       clearInterval(blinkInterval);
       if (raf) cancelAnimationFrame(raf);
-      ta.removeEventListener('input', onInput);
-      ta.removeEventListener('keydown', onKeyDown);
-      ta.removeEventListener('keyup', onKeyUp);
-      ta.removeEventListener('click', onClick);
-      ta.removeEventListener('focus', onFocus);
-      ta.removeEventListener('blur', onBlur);
-      document.removeEventListener('selectionchange', onSelectionChange);
-      paper.removeEventListener('mousedown', onPaperMouseDown);
+      directKeyDownRef.current = null;
+      directKeyUpRef.current = null;
+      directCharInputRef.current = null;
+      if (!stageOnly) {
+        ta.removeEventListener('input', onInput);
+        ta.removeEventListener('keydown', onKeyDown);
+        ta.removeEventListener('keyup', onKeyUp);
+        ta.removeEventListener('click', onClick);
+        ta.removeEventListener('focus', onFocus);
+        ta.removeEventListener('blur', onBlur);
+        document.removeEventListener('selectionchange', onSelectionChange);
+        paper.removeEventListener('mousedown', onPaperMouseDown);
+      }
       ro.disconnect();
       window.removeEventListener('resize', layout);
     };
-  }, [initAudio, playClick, placeholder]);
+  }, [initAudio, playClick, placeholder, stageOnly, compact]);
 
   // Sync external `value` prop into textarea when changed from outside (e.g. switching Day or restoring history)
   useEffect(() => {
@@ -690,16 +738,13 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
 
   useImperativeHandle(handleRef, () => ({
     handleKeyDown: (e: KeyboardEvent) => {
-      taRef.current?.dispatchEvent(
-        new KeyboardEvent('keydown', { code: e.code, key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey })
-      );
+      directKeyDownRef.current?.(e);
     },
     handleKeyUp: (e: KeyboardEvent) => {
-      taRef.current?.dispatchEvent(new KeyboardEvent('keyup', { code: e.code, key: e.key }));
+      directKeyUpRef.current?.(e);
     },
     handleCharInput: (char: string) => {
-      if (!char) return;
-      taRef.current?.dispatchEvent(new InputEvent('input', { data: char, inputType: 'insertText' }));
+      directCharInputRef.current?.(char);
     },
     refreshLayout: () => {
       layoutFnRef.current?.();
@@ -716,7 +761,7 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
   }, [showStage]);
 
   return (
-    <section className="writing-studio-scope notranslate" translate="no">
+    <section className={`writing-studio-scope notranslate${compact ? ' compact-stage' : ''}`} translate="no">
       <style>{`
         .writing-studio-scope {
           --paper:#E9DCC2; --paper-2:#F1E7D3; --aged:#DCC9A8; --aged-dk:#C9B38E;
@@ -856,6 +901,43 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
 
         .writing-studio-scope .hint {
           margin:20px 4px 0;font-family:var(--font-body,'DM Sans'),sans-serif;font-style:normal;font-weight:400;font-size:12.5px;color:var(--ink-3);text-align:center;
+        }
+        /* ====== COMPACT STICKY STAGE (FOR TRANSLATION DESK ON LAPTOP) ====== */
+        .writing-studio-scope.compact-stage .masthead {
+          padding:3px 2px;margin-bottom:5px;border-top-width:3px;font-size:10.5px;
+        }
+        .writing-studio-scope.compact-stage .stage {
+          padding:8px 10px 10px;
+          box-shadow:0 0 0 1.5px var(--ink),4px 4px 0 rgba(24,22,20,.85);
+        }
+        .writing-studio-scope.compact-stage .stage::before {
+          height:92px;
+        }
+        .writing-studio-scope.compact-stage .stage::after {
+          left:22px;top:20px;font-size:21px;
+        }
+        .writing-studio-scope.compact-stage .stamp {
+          right:20px;top:18px;font-size:12.5px;padding:2px 8px 2px 10px;
+        }
+        .writing-studio-scope.compact-stage .mspace {
+          height:84px;
+        }
+        .writing-studio-scope.compact-stage .row {
+          gap:5px;margin-bottom:5px;
+        }
+        .writing-studio-scope.compact-stage .row.last {
+          margin-bottom:0;
+        }
+        .writing-studio-scope.compact-stage .key {
+          height:clamp(25px,3.4vh,32px);
+          font-size:clamp(9.5px,1.2vw,11.5px);
+          box-shadow:0 2px 0 var(--ink);
+        }
+        .writing-studio-scope.compact-stage .key.lit {
+          transform:translateY(2px);
+        }
+        .writing-studio-scope.compact-stage .hint {
+          display:none;
         }
         @media (max-width:620px){
           .writing-studio-scope .stage::after,.writing-studio-scope .stamp{display:none}
@@ -1045,8 +1127,14 @@ RubyWritingBox.displayName = 'RubyWritingBox';
 
 const noopChange = () => {};
 
-/** S\u00e2n kh\u1ea5u b\u00e0n ph\u00edm \u1ea3o "The Typing Desk" t\u00e1i s\u1eed d\u1ee5ng nguy\u00ean logic c\u1ee7a RubyWritingBox (kh\u00f4ng nh\u00e2n \u0111\u00f4i m\u00e3). */
-export const TypingDeskStage = forwardRef<TypingDeskStageHandle, Record<string, never>>((_props, ref) => (
-  <RubyWritingBox ref={ref} stageOnly value="" onChange={noopChange} />
-));
+export interface TypingDeskStageProps {
+  compact?: boolean;
+}
+
+/** Sân khấu bàn phím ảo "The Typing Desk" tái sử dụng nguyên logic của RubyWritingBox (không nhân đôi mã). */
+export const TypingDeskStage = React.memo(
+  forwardRef<TypingDeskStageHandle, TypingDeskStageProps>(({ compact = false }, ref) => (
+    <RubyWritingBox ref={ref} stageOnly compact={compact} value="" onChange={noopChange} />
+  ))
+);
 TypingDeskStage.displayName = 'TypingDeskStage';

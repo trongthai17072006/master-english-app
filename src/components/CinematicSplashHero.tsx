@@ -47,7 +47,7 @@ export const CinematicSplashHero: React.FC<CinematicSplashHeroProps> = ({
               src={heroSrc}
               fallbackSrc={VINTAGE_EDITORIAL_ASSETS.hero.catLaptopEditorial}
               alt="MASTER ENGLISH — BETTER ME. EVERYDAY. — Bắt đầu học"
-              className="w-full h-auto object-contain block select-none"
+              className="w-full h-full object-contain block select-none"
             />
           ) : (
             <img
@@ -58,7 +58,7 @@ export const CinematicSplashHero: React.FC<CinematicSplashHeroProps> = ({
                 }
               }}
               alt="MASTER ENGLISH — BETTER ME. EVERYDAY. — Bắt đầu học"
-              className="w-full h-auto object-contain block select-none"
+              className="w-full h-full object-contain block select-none"
             />
           )}
 

@@ -81,14 +81,13 @@ export const AcademicWordDetailModal: React.FC<AcademicWordDetailModalProps> = (
     };
   }, [isOpen, item?.word]);
 
-  if (!isOpen || !item) return null;
-
-  const entry: EnrichedWordEntry = resolveEnrichedWordEntry(item);
-  const displayIpaUk = livePhonetics?.ipaUk || entry.ipa_uk;
-  const displayIpaUs = livePhonetics?.ipaUs || entry.ipa_us;
+  const entry: EnrichedWordEntry | null = item ? resolveEnrichedWordEntry(item) : null;
+  const displayIpaUk = livePhonetics?.ipaUk || entry?.ipa_uk || '';
+  const displayIpaUs = livePhonetics?.ipaUs || entry?.ipa_us || '';
   const hasHumanMp3 = Boolean(livePhonetics?.audioAny || livePhonetics?.audioUk || livePhonetics?.audioUs);
 
   const handlePlayAudio = (text: string, preferAccent?: 'uk' | 'us') => {
+    if (!entry) return;
     const cleanText = text.replace(/\s*\(.*?\)\s*/g, '').trim();
     setSpeakingText(preferAccent ? `${text}-${preferAccent}` : text);
 
@@ -113,19 +112,25 @@ export const AcademicWordDetailModal: React.FC<AcademicWordDetailModalProps> = (
 
   return (
     <AnimatePresence>
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#181614]/75 backdrop-blur-sm overflow-y-auto"
-        onClick={onClose}
-      >
+      {isOpen && item && entry && (
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 8 }}
+          key={`word-modal-${item.id}`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
           transition={{ duration: 0.15, ease: 'easeOut' }}
-          onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-[#F1E7D3] text-[#181614] border-[3px] border-[#181614] shadow-[8px_8px_0px_#181614] rounded-[2px]"
-          style={{ backgroundImage: 'var(--fiber), var(--grain)' }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#181614]/75 overflow-y-auto"
+          onClick={onClose}
         >
+          <motion.div
+            initial={{ opacity: 0, y: 10, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.99 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-[#F1E7D3] text-[#181614] border-[3px] border-[#181614] shadow-[8px_8px_0px_#181614] rounded-[2px]"
+            style={{ backgroundImage: 'var(--fiber), var(--grain)' }}
+          >
           {/* 1. TOP VINTAGE NEWSPAPER MASTHEAD STRIP */}
           <div className="sticky top-0 z-20 bg-[#181614] text-[#F1E7D3] px-4 sm:px-6 py-2.5 border-b-2 border-[#C92532] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-[11px] font-oswald uppercase tracking-[0.16em] font-bold">
@@ -544,8 +549,9 @@ export const AcademicWordDetailModal: React.FC<AcademicWordDetailModalProps> = (
               );
             })()}
           </div>
+          </motion.div>
         </motion.div>
-      </div>
+      )}
     </AnimatePresence>
   );
 };

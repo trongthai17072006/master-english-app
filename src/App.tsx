@@ -21,6 +21,7 @@ import {
   OWNER_EMAIL
 } from './utils/userStorageScope';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import { EditorialPageSkeleton } from './components/EditorialSkeleton';
 
 const WarmLightWorkspace = lazyWithRetry(() =>
   import('./components/WarmLightWorkspace').then((m) => ({ default: m.WarmLightWorkspace }))
@@ -42,21 +43,7 @@ const SessionSummaryModal = lazyWithRetry(() =>
 );
 
 function EditorialRouteFallback() {
-  return (
-    <div className="w-full min-h-[60vh] bg-[#F4EFE6] p-4 sm:p-8 space-y-5 animate-pulse">
-      <div className="max-w-6xl mx-auto space-y-4">
-        <div className="h-8 w-56 bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
-        <div className="h-36 w-full bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="h-28 bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
-          <div className="h-28 bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
-          <div className="h-28 bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
-          <div className="h-28 bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
-        </div>
-        <div className="h-64 w-full bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
-      </div>
-    </div>
-  );
+  return <EditorialPageSkeleton />;
 }
 
 type AppView = 'home' | 'workspace' | 'analytics';
@@ -989,15 +976,17 @@ function AppContent() {
       {/* Main Content View Switcher */}
       <main className="flex-grow flex flex-col">
         {effectiveView === 'home' && (
-          <CinematicSplashHero
-            isAuthenticated={isAuthenticated}
-            onEnterWorkspace={(mode) => {
-              navigateApp('workspace', mode || 'dashboard');
-            }}
-            onOpenAnalytics={() => {
-              navigateApp('analytics');
-            }}
-          />
+          <div key="view-home" className="editorial-screen-enter flex-grow flex flex-col">
+            <CinematicSplashHero
+              isAuthenticated={isAuthenticated}
+              onEnterWorkspace={(mode) => {
+                navigateApp('workspace', mode || 'dashboard');
+              }}
+              onOpenAnalytics={() => {
+                navigateApp('analytics');
+              }}
+            />
+          </div>
         )}
 
         {effectiveView === 'workspace' && isAuthenticated && (

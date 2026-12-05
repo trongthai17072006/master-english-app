@@ -137,31 +137,34 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
     const wasMastered = masteredIds.includes(wordId);
     const targetWord = vocabList.find(w => w.id === wordId);
 
-    toggleChallengeVocabMastery(wordId);
+    // 1. Instant Optimistic UI update on word card & day progress
     const nextMasteredIds = wasMastered
       ? masteredIds.filter(id => id !== wordId)
       : [...masteredIds, wordId];
     setMasteredIds(nextMasteredIds);
 
+    toggleChallengeVocabMastery(wordId);
+    if (!wasMastered && nextMasteredIds.length === vocabList.length && !isCompleted) {
+      updateDayTaskStatus(day, 'vocab', true);
+    }
+    onStatusChange();
+
     if (!wasMastered) {
-      try {
-        confetti({
-          particleCount: nextMasteredIds.length === vocabList.length ? 65 : 32,
-          spread: nextMasteredIds.length === vocabList.length ? 70 : 55,
-          origin: { y: 0.65 }
-        });
-      } catch {
-        // ignore confetti error
-      }
-
-      if (nextMasteredIds.length === vocabList.length && !isCompleted) {
-        updateDayTaskStatus(day, 'vocab', true);
-      }
-
       setToast({
         id: wordId,
         word: targetWord?.word || 'Từ vựng',
         action: 'mastered'
+      });
+      requestAnimationFrame(() => {
+        try {
+          confetti({
+            particleCount: nextMasteredIds.length === vocabList.length ? 55 : 26,
+            spread: nextMasteredIds.length === vocabList.length ? 68 : 52,
+            origin: { y: 0.65 }
+          });
+        } catch {
+          // ignore confetti error
+        }
       });
     } else {
       setToast({
@@ -170,8 +173,6 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
         action: 'unlearned'
       });
     }
-
-    onStatusChange();
   };
 
   const handleUndoToast = () => {
@@ -185,13 +186,15 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
     updateDayTaskStatus(day, 'vocab', nextState);
     onStatusChange();
     if (nextState) {
-      try {
-        confetti({
-          particleCount: 50,
-          spread: 60,
-          origin: { y: 0.6 }
-        });
-      } catch {}
+      requestAnimationFrame(() => {
+        try {
+          confetti({
+            particleCount: 45,
+            spread: 58,
+            origin: { y: 0.6 }
+          });
+        } catch {}
+      });
     }
   };
 

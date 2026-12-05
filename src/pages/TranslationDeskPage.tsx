@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { PencilPaper, PencilPaperHandle } from '../components/PencilPaper';
 import { TypingDeskStage, TypingDeskStageHandle } from '../components/RubyWritingBox';
+import { EditorialCardGridSkeleton } from '../components/EditorialSkeleton';
 import { getActiveAuthUser, OWNER_EMAIL } from '../utils/userStorageScope';
 import { triggerCompletionFireworks } from '../utils/celebration';
 import {
@@ -434,6 +435,15 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
   });
   const typingDeskRef = useRef<TypingDeskStageHandle | null>(null);
   const inkClickTimesRef = useRef<number[]>([]);
+  const uiDraftSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handlePaperKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    typingDeskRef.current?.handleKeyDown(e.nativeEvent);
+  }, []);
+
+  const handlePaperKeyUp = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    typingDeskRef.current?.handleKeyUp(e.nativeEvent);
+  }, []);
 
   const toggleSecretTypingDesk = useCallback(() => {
     setShowSecretTypingDesk((prev) => {
@@ -470,7 +480,15 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       inkClickTimesRef.current = times;
     }
   }, [toggleSecretTypingDesk]);
-  const isTypingDeskOpen = isSecretKbOwner && showSecretTypingDesk; const paperAreaRef = useRef<HTMLDivElement | null>(null); const alignPaperAboveKeyboard = useCallback(() => { window.requestAnimationFrame(() => { paperAreaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }, []); useEffect(() => { if (isTypingDeskOpen && activeStoryId !== null) alignPaperAboveKeyboard(); }, [isTypingDeskOpen, activeStoryId, alignPaperAboveKeyboard]);
+  const isTypingDeskOpen = isSecretKbOwner && showSecretTypingDesk;
+  const paperAreaRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (isTypingDeskOpen && activeStoryId !== null) {
+      window.requestAnimationFrame(() => {
+        typingDeskRef.current?.refreshLayout();
+      });
+    }
+  }, [isTypingDeskOpen, activeStoryId]);
 
   // Listen for two-way cloud sync events to reload drafts & bookmarks cleanly
   useEffect(() => {
@@ -607,6 +625,10 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     const unregister = registerImmediateUnloadFlush(flushImmediate);
     return () => {
       unregister();
+      if (uiDraftSyncTimerRef.current) {
+        clearTimeout(uiDraftSyncTimerRef.current);
+        uiDraftSyncTimerRef.current = null;
+      }
       if (cloudSyncTimerRef.current) {
         clearTimeout(cloudSyncTimerRef.current);
         cloudSyncTimerRef.current = null;
@@ -780,7 +802,9 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       const nextChunks = exists
         ? currentChunks.filter((c) => c.en !== phrase.en)
         : [...currentChunks, { en: phrase.en, vi: phrase.vi }];
-      persistStoryDraft(activeStoryId, currentDraftText, { savedChunks: nextChunks });
+      persistStoryDraft(activeStoryId, latestDraftRef.current.text || currentDraftText, {
+        savedChunks: nextChunks
+      });
     },
     [activeStoryId, activeRecord?.savedChunks, currentDraftText, persistStoryDraft]
   );
@@ -836,15 +860,23 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Handle typing from PencilPaper (300ms localStorage auto-save + safe background cloud sync)
+  // Handle typing from PencilPaper (zero-re-render keystroke path + 300ms localStorage auto-save + background cloud sync)
   const handlePaperChange = useCallback(
     (text: string, wordCount: number) => {
-      setCurrentDraftText(text);
-      setCurrentWordCount(wordCount);
       if (activeStoryId === null) return;
       isDirtySinceOpenRef.current = true;
       latestDraftRef.current = { storyId: activeStoryId, text, updatedAtMs: Date.now() };
-      setSaveStatus('saving');
+
+      // Coalesce UI counter & regex phrase checks over 120ms inside startTransition so typing stays 120fps
+      if (uiDraftSyncTimerRef.current) clearTimeout(uiDraftSyncTimerRef.current);
+      uiDraftSyncTimerRef.current = setTimeout(() => {
+        React.startTransition(() => {
+          setCurrentDraftText(text);
+          setCurrentWordCount(wordCount);
+          setSaveStatus((prev) => (prev === 'saving' ? prev : 'saving'));
+        });
+      }, 120);
+
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       if (cloudSyncTimerRef.current) clearTimeout(cloudSyncTimerRef.current);
       const targetId = activeStoryId;
@@ -872,11 +904,12 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     });
   };
 
-  // Toggle completed flag
+  // Toggle completed flag (Optimistic UI: updates button & progress immediately, syncs in background)
   const handleToggleCompleted = () => {
     if (activeStoryId === null) return;
+    const liveText = latestDraftRef.current.storyId === activeStoryId ? latestDraftRef.current.text : currentDraftText;
     const nextCompleted = !(activeRecord?.completed ?? false);
-    persistStoryDraft(activeStoryId, currentDraftText, {
+    persistStoryDraft(activeStoryId, liveText, {
       completed: nextCompleted,
       completedAt: nextCompleted ? new Date().toISOString() : null
     });
@@ -951,7 +984,11 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
   // Submit draft to existing server-side Gemini endpoint (/api/ai-harness)
   const handleRequestAiReview = async () => {
     if (!activeStory) return;
-    const trimmedDraft = currentDraftText.trim();
+    const liveDraft =
+      latestDraftRef.current.storyId === activeStory.id
+        ? latestDraftRef.current.text
+        : currentDraftText;
+    const trimmedDraft = liveDraft.trim();
     if (countWords(trimmedDraft) < 10) {
       setAiError('Bản thảo còn quá ngắn. Hãy viết ít nhất 10 từ tiếng Anh để Bàn Biên Tập AI có thể nhận xét chi tiết.');
       return;
@@ -1026,7 +1063,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
 
       const parsedReview = parseAiReviewResponse(rawText);
       const numericScore = estimateNumericScoreFromLevel(parsedReview.estimatedLevel);
-      persistStoryDraft(activeStory.id, currentDraftText, {
+      persistStoryDraft(activeStory.id, liveDraft, {
         aiReview: parsedReview,
         score: numericScore
       });
@@ -1057,24 +1094,12 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
   // =========================================================================
   if (isLoadingData) {
     return (
-      <div className="w-full space-y-5 animate-pulse">
-        <div className="h-28 border border-[#1C1917]/25 bg-[#F4EFE6] p-6 space-y-3 rounded-none">
-          <div className="h-4 w-48 bg-[#EAE2D1]" />
-          <div className="h-7 w-72 bg-[#EAE2D1]" />
+      <div className="w-full space-y-5">
+        <div className="h-28 border border-[#1C1917]/20 bg-[#F4EFE6] p-6 space-y-3 rounded-none">
+          <div className="h-4 w-48 editorial-skeleton-block" />
+          <div className="h-7 w-72 max-w-full editorial-skeleton-block" />
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="h-48 border border-[#1C1917]/25 bg-[#F4EFE6] p-4 rounded-none space-y-3"
-            >
-              <div className="h-4 w-20 bg-[#EAE2D1]" />
-              <div className="h-6 w-4/5 bg-[#EAE2D1]" />
-              <div className="h-4 w-full bg-[#EAE2D1]" />
-              <div className="h-4 w-3/4 bg-[#EAE2D1]" />
-            </div>
-          ))}
-        </div>
+        <EditorialCardGridSkeleton count={6} columnsClass="grid-cols-1 md:grid-cols-2 lg:grid-cols-3" />
       </div>
     );
   }
@@ -1122,7 +1147,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
     const wordRatio = Math.min(100, Math.round((currentWordCount / Math.max(1, activeStory.en_words)) * 100));
 
     return (
-      <div className="w-full space-y-4">
+      <div className="w-full space-y-4 editorial-view-enter">
         {/* TOP SLIM EDITORIAL TOOLBAR */}
         <div className="sticky top-2 z-30 border-2 border-[#2b2418] bg-[#F4EFE6]/95 px-3.5 py-2.5 shadow-[3px_3px_0px_#2b2418]">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1416,31 +1441,24 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
             </div>
 
             {/* PENCIL PAPER MANUSCRIPT */}
-<div ref={paperAreaRef} className={isTypingDeskOpen ? 'scroll-mt-24 [&_div]:min-h-0! [&_textarea]:h-[195px]! [&_textarea]:min-h-0! [&_textarea]:max-h-[195px]! [&_textarea]:overflow-y-auto!' : undefined}>
-            <PencilPaper
-              key={activeStory.id}
-              ref={paperRef}
-              issueLabel={`NHÁP SỐ #${String(activeStory.id).padStart(2, '0')}`}
-              headerTitle="Bản dịch của phóng viên"
-              placeholder="Bắt đầu viết bản dịch tiếng Anh của bạn tại đây…"
-              soundSrc="/pencil.mp3"
-              targetWords={activeStory.en_words}
-              initialValue={activeRecord?.text || ''}
-              muted={isMuted}
-              onChange={handlePaperChange}
-              onKeyDown={
-                isSecretKbOwner && showSecretTypingDesk
-                  ? (e) => typingDeskRef.current?.handleKeyDown(e.nativeEvent)
-                  : undefined
-              }
-              onKeyUp={
-                isSecretKbOwner && showSecretTypingDesk
-                  ? (e) => typingDeskRef.current?.handleKeyUp(e.nativeEvent)
-                  : undefined
-              }
-              onInkwellClick={isSecretKbOwner ? handleSecretInkwellClick : undefined}
-            />
-</div>
+            <div ref={paperAreaRef} className={isTypingDeskOpen ? 'scroll-mt-20' : undefined}>
+              <PencilPaper
+                key={activeStory.id}
+                ref={paperRef}
+                issueLabel={`NHÁP SỐ #${String(activeStory.id).padStart(2, '0')}`}
+                headerTitle="Bản dịch của phóng viên"
+                placeholder="Bắt đầu viết bản dịch tiếng Anh của bạn tại đây…"
+                soundSrc="/pencil.mp3"
+                targetWords={activeStory.en_words}
+                initialValue={activeRecord?.text || ''}
+                muted={isMuted}
+                compactMaxHeight={isTypingDeskOpen ? 235 : undefined}
+                onChange={handlePaperChange}
+                onKeyDown={isTypingDeskOpen ? handlePaperKeyDown : undefined}
+                onKeyUp={isTypingDeskOpen ? handlePaperKeyUp : undefined}
+                onInkwellClick={isSecretKbOwner ? handleSecretInkwellClick : undefined}
+              />
+            </div>
 
             
 {/* ENCOURAGING CLIENT-SIDE OPTIONAL PHRASE BONUS TRACKER */}
@@ -1549,8 +1567,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
               )}
             </div>
 
-            {isTypingDeskOpen && (<div className="w-full overflow-hidden border-2 border-[#2b2418] bg-[#F4EFE6] shadow-[3px_3px_0px_#2b2418]"><div className="w-full [contain:layout_paint]"><TypingDeskStage ref={typingDeskRef} /></div></div>)}
-{/* AI ERROR MESSAGE */}
+            {/* AI ERROR MESSAGE */}
             {aiError && (
               <div className="border-[1.5px] border-[#B32624] bg-[#fdf3f2] px-4 py-3 text-xs sm:text-sm font-dm text-[#7f1d1d] flex items-start justify-between gap-3">
                 <p>{aiError}</p>
@@ -1694,7 +1711,11 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
           </section>
         </div>
 
-        
+        {isTypingDeskOpen && (
+          <div className="sticky bottom-2 z-30 w-full border-2 border-[#2b2418] bg-[#F4EFE6] px-2.5 py-1.5 shadow-[4px_4px_0px_#2b2418] [contain:layout_paint]">
+            <TypingDeskStage compact ref={typingDeskRef} />
+          </div>
+        )}
       </div>
     );
   }
@@ -1732,7 +1753,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
   };
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-4 editorial-view-enter">
       {/* =================================================================
           1. TOP EDITORIAL MASTHEAD & SEARCH BAR (SYNCED WITH KỲ 60 TOKENS)
          ================================================================= */}

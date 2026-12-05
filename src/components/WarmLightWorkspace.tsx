@@ -35,6 +35,7 @@ import { VINTAGE_EDITORIAL_ASSETS } from './VintageNewspaperIllustrations';
 import { triggerMiniBurst } from '../utils/celebration';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { EditorialModuleSkeleton } from './EditorialSkeleton';
 
 const SpeedQuiz = lazyWithRetry(() => import('./SpeedQuiz').then((m) => ({ default: m.SpeedQuiz })));
 const DistinctionsQuiz = lazyWithRetry(() =>
@@ -64,17 +65,8 @@ const TranslationDeskPage = lazyWithRetry(() =>
   import('../pages/TranslationDeskPage').then((m) => ({ default: m.TranslationDeskPage }))
 );
 
-function WorkspaceModuleLoader() {
-  return (
-    <div className="w-full min-h-[360px] bg-[#F4EFE6] border border-[#1C1917]/20 p-5 space-y-4 animate-pulse">
-      <div className="h-7 w-48 bg-[#EAE2D1] border border-[#1C1917]/15 rounded-none" />
-      <div className="h-24 w-full bg-[#EAE2D1] border border-[#1C1917]/15 rounded-none" />
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="h-36 bg-[#EAE2D1] border border-[#1C1917]/15 rounded-none" />
-        <div className="h-36 bg-[#EAE2D1] border border-[#1C1917]/15 rounded-none" />
-      </div>
-    </div>
-  );
+function WorkspaceModuleLoader(_props: { label?: string }) {
+  return <EditorialModuleSkeleton />;
 }
 
 function removeVietnameseTones(str: string): string {
@@ -1025,11 +1017,13 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
       >
         <AppErrorBoundary resetKey="directory" onReset={() => handleSelectMode('dashboard')}>
           <Suspense fallback={<WorkspaceModuleLoader label="Đang mở Tổng Kho Từ Vựng..." />}>
-            <VocabDirectory
-              onBack={() => handleSelectMode('dashboard')}
-              onMasteryChange={handleMasteryOrMistakeChange}
-              initialSearchQuery={directorySearchSeed}
-            />
+            <div key="mode-directory" className="editorial-view-enter">
+              <VocabDirectory
+                onBack={() => handleSelectMode('dashboard')}
+                onMasteryChange={handleMasteryOrMistakeChange}
+                initialSearchQuery={directorySearchSeed}
+              />
+            </div>
           </Suspense>
         </AppErrorBoundary>
       </AppLayout>
@@ -1048,7 +1042,9 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
       >
         <AppErrorBoundary resetKey="translation-desk" onReset={() => handleSelectMode('dashboard')}>
           <Suspense fallback={<WorkspaceModuleLoader label="Đang mở Bàn Biên Dịch..." />}>
-            <TranslationDeskPage onBackToDashboard={() => handleSelectMode('dashboard')} />
+            <div key="mode-translation-desk" className="editorial-view-enter">
+              <TranslationDeskPage onBackToDashboard={() => handleSelectMode('dashboard')} />
+            </div>
           </Suspense>
         </AppErrorBoundary>
       </AppLayout>
@@ -1202,7 +1198,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
         {!isDashboardView ? (
           <AppErrorBoundary resetKey={activeMode} onReset={() => handleSelectMode('dashboard')}>
             <Suspense fallback={<WorkspaceModuleLoader label="Đang chuẩn bị bài luyện tập..." />}>
-              <div className="space-y-4">
+              <div key={`mode-${activeMode}`} className="space-y-4 editorial-view-enter">
                 {activeMode === 'challenge-60' && (
                   <IeltsChallengePage
                     onBackToWorkspace={() => handleSelectMode('dashboard')}
@@ -1276,7 +1272,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
              Strictly NO timers, NO study hours/session counts, NO duplicate mascots,
              NO cluttered subtext inside buttons/cards.
              ================================================================= */
-          <div className="space-y-4">
+          <div key="mode-dashboard" className="space-y-4 editorial-view-enter">
             {/* ===============================================================
                 ZONE A — THE FRONT PAGE HERO & LAUREL CREST (TOP ROW)
                =============================================================== */}
@@ -1286,10 +1282,10 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                 aria-label="Trang Nhất Hero Banner"
                 className="lg:col-span-8 newspaper-card border-2 border-[#181614] shadow-[4px_4px_0px_#181614] relative overflow-hidden p-1.5 flex flex-col justify-between"
               >
-                <div className="relative border border-[#493B2D] bg-[#F1E7D3] h-full p-5 sm:p-7 overflow-hidden flex items-center min-h-[248px]">
+                <div className="relative border border-[#493B2D] bg-[#F1E7D3] h-full p-5 sm:p-7 overflow-hidden flex items-center aspect-[16/7] min-h-[248px]">
                   {/* ARCHETYPE A: Single Crisp 19th-Century Westminster Palace & River Thames Engraving on Right 55% */}
                   <div
-                    className="pointer-events-none select-none absolute right-0 top-0 bottom-0 w-[62%] sm:w-[58%] overflow-hidden z-0"
+                    className="pointer-events-none select-none absolute right-0 top-0 bottom-0 w-[62%] sm:w-[58%] aspect-[4/3] h-full overflow-hidden z-0"
                     style={{
                       WebkitMaskImage:
                         'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.45) 18%, black 34%, black 100%)',
@@ -1692,8 +1688,16 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                       {todos.map((item) => (
                         <div
                           key={item.id}
+                          role="button"
+                          tabIndex={0}
                           onClick={() => handleToggleTodoItem(item.id)}
-                          className="flex items-center gap-3 p-2.5 rounded-[2px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 cursor-pointer transition-colors"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleToggleTodoItem(item.id);
+                            }
+                          }}
+                          className="flex items-center gap-3 p-2.5 rounded-[2px] bg-[#E9DCC2] hover:bg-[#DCC9A8] border border-[#493B2D]/60 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
                         >
                           <button
                             type="button"
@@ -1799,6 +1803,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
                             strokeLinecap="round"
                             strokeDasharray={challengeCircumference}
                             strokeDashoffset={challengeDashoffset}
+                            style={{ transition: 'stroke-dashoffset 0.22s cubic-bezier(0.22, 1, 0.36, 1)' }}
                           />
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">

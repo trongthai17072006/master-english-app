@@ -33,6 +33,7 @@ import {
 } from '../data/doubledWorkspaceData';
 import { AcademicWordDetailModal } from './AcademicWordDetailModal';
 import { ContentImporterModal } from './ContentImporterModal';
+import { EditorialCardGridSkeleton } from './EditorialSkeleton';
 import { getMasteredWordIds, toggleMasteredWord } from '../utils/storage';
 import { speakWord } from '../utils/soundAndSpeech';
 import { playTier4Stamp } from '../utils/soundManager';
@@ -392,46 +393,25 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     }, 1200);
   }, []);
 
+  const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
+
   const handleToggle = useCallback((id: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
+    const originEl = (e?.currentTarget as HTMLElement) || null;
     playTier4Stamp();
-    const currentMastered = getMasteredWordIds();
-    const isCurrentlyMastered = currentMastered.includes(id);
     const targetWord = vocabByIdMap.get(id);
 
-    toggleMasteredWord(id);
-    const updated = getMasteredWordIds();
-    setMasteredIds(updated);
-    onMasteryChange?.();
+    // 1. Instant Optimistic UI update on button & counters (< 5ms)
+    let nextMastered = false;
+    setMasteredIds((prev) => {
+      const currentlyMastered = prev.includes(id);
+      nextMastered = !currentlyMastered;
+      return nextMastered ? [...prev, id] : prev.filter((item) => item !== id);
+    });
 
-    if (targetWord) {
-      const nextMastered = !isCurrentlyMastered;
-      recordLearningWord(
-        id,
-        targetWord.word,
-        nextMastered ? 'mastered' : 'unmastered',
-        'Kho từ',
-        { ipa: targetWord.ipa, meaning: targetWord.meaning, level: targetWord.level }
-      );
-      void syncUserDocumentRecord({
-        doc_key: `vocab_doc:${id}`,
-        title: targetWord.word,
-        category: targetWord.tags?.[0] || 'vocabulary',
-        content: targetWord.exampleEn || targetWord.meaning || '',
-        notes: `${targetWord.ipa || ''} — ${targetWord.meaning || ''}`.trim(),
-        is_bookmarked: nextMastered,
-        is_read: nextMastered,
-        metadata: {
-          wordId: id,
-          level: targetWord.level || '',
-          pos: targetWord.pos || ''
-        }
-      });
-    }
-
-    if (!isCurrentlyMastered) {
-      triggerMiniBurst((e?.currentTarget as HTMLElement) || null);
-
+    const isNowMastered = !masteredSet.has(id);
+    if (isNowMastered) {
+      triggerMiniBurst(originEl);
       setToast({
         id,
         word: targetWord?.word || 'Từ vựng',
@@ -444,7 +424,40 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
         action: 'unlearned'
       });
     }
-  }, [vocabByIdMap, onMasteryChange, recordLearningWord]);
+
+    // 2. Persist locally & sync to Supabase in background without blocking frame paint
+    window.setTimeout(() => {
+      toggleMasteredWord(id);
+      React.startTransition(() => {
+        onMasteryChange?.();
+        if (targetWord) {
+          recordLearningWord(
+            id,
+            targetWord.word,
+            isNowMastered ? 'mastered' : 'unmastered',
+            'Kho từ',
+            { ipa: targetWord.ipa, meaning: targetWord.meaning, level: targetWord.level }
+          );
+        }
+      });
+      if (targetWord) {
+        void syncUserDocumentRecord({
+          doc_key: `vocab_doc:${id}`,
+          title: targetWord.word,
+          category: targetWord.tags?.[0] || 'vocabulary',
+          content: targetWord.exampleEn || targetWord.meaning || '',
+          notes: `${targetWord.ipa || ''} — ${targetWord.meaning || ''}`.trim(),
+          is_bookmarked: isNowMastered,
+          is_read: isNowMastered,
+          metadata: {
+            wordId: id,
+            level: targetWord.level || '',
+            pos: targetWord.pos || ''
+          }
+        });
+      }
+    }, 0);
+  }, [vocabByIdMap, masteredSet, onMasteryChange, recordLearningWord]);
 
   const handleUndoToast = useCallback(() => {
     if (!toast) return;
@@ -463,8 +476,6 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     onMasteryChange?.();
     setToast(null);
   }, [toast, vocabByIdMap, onMasteryChange, recordLearningWord]);
-
-  const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
 
   const masteredCount = useMemo(() => {
     return allVocabDatabase.reduce((acc, item) => (masteredSet.has(item.id) ? acc + 1 : acc), 0);
@@ -1387,18 +1398,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
       {activeTab !== 'grammar' && (
         <div className="space-y-4">
           {isVocabLoading && allVocabDatabase.length < 1000 ? (
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 animate-pulse">
-              {Array.from({ length: 8 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="h-44 bg-[#F4EFE6] border border-[#1C1917]/25 p-5 space-y-3 rounded-none"
-                >
-                  <div className="h-6 w-40 bg-[#EAE2D1]" />
-                  <div className="h-4 w-3/4 bg-[#EAE2D1]" />
-                  <div className="h-14 w-full bg-[#EAE2D1]" />
-                </div>
-              ))}
-            </div>
+            <EditorialCardGridSkeleton count={8} columnsClass="grid-cols-1 xl:grid-cols-2" />
           ) : filteredWords.length === 0 ? (
             <div className="newspaper-card p-10 text-center space-y-3">
               <h3 className="font-oswald font-bold text-lg uppercase text-[#181614]">

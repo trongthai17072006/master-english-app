@@ -104,9 +104,9 @@ export const HorizonEngravingHeader: React.FC<HorizonEngravingHeaderProps> = ({
           backgroundImage: 'var(--fiber), var(--grain)',
         }}
       >
-        {/* Right-Bleed 19th-Century Engraving with Multiply Blend & Smooth Left Mask (z-index: 1) */}
+        {/* Right-Bleed 19th-Century Engraving with Multiply Blend, Fixed Aspect Ratio & Smooth Left Mask (z-index: 1) */}
         <div
-          className={`pointer-events-none select-none absolute ${imagePositionClass} ${imageWidthClass} z-[1] overflow-hidden flex items-end justify-end opacity-25 md:opacity-100`}
+          className={`pointer-events-none select-none absolute ${imagePositionClass} ${imageWidthClass} aspect-[16/9] z-[1] overflow-hidden flex items-end justify-end opacity-25 md:opacity-100 bg-[#EAE2D1]/35`}
           style={{
             zIndex: 1,
             WebkitMaskImage: 'linear-gradient(to right, transparent 0%, #000 25%)',

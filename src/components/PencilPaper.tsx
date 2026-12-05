@@ -27,6 +27,8 @@ export interface PencilPaperProps {
   onKeyUp?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   /** Nếu truyền, lọ mực góc dưới phải nhận click (không đổi giao diện). */
   onInkwellClick?: () => void;
+  /** Giới hạn chiều cao tối đa tờ giấy (px, ví dụ 235) kèm cuộn mượt khi bật bàn phím ảo. */
+  compactMaxHeight?: number;
   className?: string;
 }
 
@@ -54,9 +56,33 @@ function getSharedPencilAudioContext(): AudioContext | null {
   }
 }
 
+const NAVIGATION_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown'
+]);
+
 function countWords(text: string): number {
-  const trimmed = text.trim();
-  return trimmed ? trimmed.split(/\s+/).length : 0;
+  let count = 0;
+  let inWord = false;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    const isSpace = code <= 32 || code === 160;
+    if (!isSpace) {
+      if (!inWord) {
+        inWord = true;
+        count++;
+      }
+    } else {
+      inWord = false;
+    }
+  }
+  return count;
 }
 
 function updateBornTimestamps(
@@ -109,6 +135,18 @@ const PENCIL_PAPER_STYLES = `
   border:1.5px solid #2b2418;
   box-shadow:4px 4px 0 #2b2418;
   overflow:visible;
+}
+.pp.pp-compact{
+  min-height:0;
+}
+.pp-scroll{
+  position:relative;
+  min-height:440px;
+}
+.pp.pp-compact .pp-scroll{
+  min-height:0;
+  height:100%;
+  overflow:hidden;
 }
 .pp-surface{
   position:absolute;
@@ -194,6 +232,11 @@ const PENCIL_PAPER_STYLES = `
   pointer-events:none;
   user-select:none;
 }
+.pp.pp-compact .pp-out{
+  min-height:100%;
+  padding:42px 26px 48px 74px;
+  will-change:transform;
+}
 .pp-out span.c{animation:pp-wipe .18s ease-out both,pp-dry 2.4s ease-out forwards}
 .pp-out .ph{color:#b4a588;font-weight:500}
 .pp-tip{display:inline-block;width:0;height:1em;vertical-align:baseline}
@@ -215,12 +258,11 @@ const PENCIL_PAPER_STYLES = `
   position:absolute;
   left:-4px;
   top:-5px;
-  width:92px;
-  height:12px;
+  width:96px;
+  height:14px;
   transform-origin:5px 50%;
   border-radius:999px;
-  background:radial-gradient(ellipse at 14% 50%, rgba(35,26,15,0.34) 0%, rgba(35,26,15,0.16) 40%, rgba(35,26,15,0) 76%);
-  filter:blur(1.8px);
+  background:radial-gradient(ellipse at 14% 50%, rgba(35,26,15,0.32) 0%, rgba(35,26,15,0.14) 44%, rgba(35,26,15,0) 78%);
   pointer-events:none;
   will-change:transform,opacity;
 }
@@ -232,7 +274,6 @@ const PENCIL_PAPER_STYLES = `
   height:142px;
   overflow:visible;
   transform-origin:15px 100%;
-  filter:drop-shadow(1px 2px 1.2px rgba(43,36,24,0.15));
   will-change:transform;
 }
 .pp-ink{
@@ -268,9 +309,14 @@ const PENCIL_PAPER_STYLES = `
   background:transparent;
   outline:none;
 }
+.pp.pp-compact .pp-ta{
+  padding:42px 26px 48px 74px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
 `;
 
-export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
+const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
   (
     {
       issueLabel = 'NHÁP SỐ #01',
@@ -285,6 +331,7 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
       onKeyDown,
       onKeyUp,
       onInkwellClick,
+      compactMaxHeight,
       className = ''
     },
     ref
@@ -293,6 +340,7 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
     const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
 
     const rootRef = useRef<HTMLDivElement | null>(null);
+    const surfaceRef = useRef<HTMLDivElement | null>(null);
     const taRef = useRef<HTMLTextAreaElement | null>(null);
     const outRef = useRef<HTMLDivElement | null>(null);
     const penRef = useRef<HTMLDivElement | null>(null);
@@ -336,22 +384,53 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
       reducedMotion: false
     });
 
+    const compactMaxHeightRef = useRef(compactMaxHeight);
+    compactMaxHeightRef.current = compactMaxHeight;
+
+    const tipElRef = useRef<HTMLElement | null>(null);
+    const tipMeasureRafRef = useRef<number>(0);
+
+    const syncScrollTransform = () => {
+      const ta = taRef.current;
+      const out = outRef.current;
+      const surface = surfaceRef.current;
+      if (!ta || !out) return;
+      const stTop = compactMaxHeightRef.current ? ta.scrollTop : 0;
+      out.style.transform = stTop > 0 ? `translate3d(0, ${-stTop}px, 0)` : '';
+      if (surface) {
+        const basePad = compactMaxHeightRef.current ? 42 : 54;
+        surface.style.backgroundPosition = `0 0, 0 ${basePad - stTop}px`;
+      }
+    };
+
     const placeTip = (tipEl?: Element | null) => {
       const root = rootRef.current;
       const out = outRef.current;
       if (!root || !out) return;
-      const tip = tipEl || out.querySelector('.pp-tip');
-      if (!tip) return;
+      const tip = tipEl || tipElRef.current || out.querySelector('.pp-tip');
+      if (!tip || !tip.isConnected) return;
       const a = tip.getBoundingClientRect();
       const b = root.getBoundingClientRect();
+      if (b.width === 0) return;
       const st = engineRef.current;
       st.tx = a.left - b.left;
-      st.ty = a.bottom - b.top - 2.5;
+      const rawTy = a.bottom - b.top - 2.5;
+      const maxH = compactMaxHeightRef.current;
+      st.ty = maxH ? Math.max(28, Math.min(maxH - 14, rawTy)) : rawTy;
       if (st.first) {
         st.px = st.tx;
         st.py = st.ty;
         st.first = false;
       }
+    };
+
+    const schedulePlaceTip = () => {
+      if (tipMeasureRafRef.current) return;
+      tipMeasureRafRef.current = requestAnimationFrame(() => {
+        tipMeasureRafRef.current = 0;
+        syncScrollTransform();
+        placeTip(tipElRef.current);
+      });
     };
 
     const updateInkLevel = (wordCount: number) => {
@@ -540,7 +619,13 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
       out.textContent = '';
       out.appendChild(frag);
-      placeTip(tipEl);
+      tipElRef.current = tipEl;
+      if (st.first) {
+        syncScrollTransform();
+        placeTip(tipEl);
+      } else {
+        schedulePlaceTip();
+      }
 
       const words = countWords(v);
       updateInkLevel(words);
@@ -771,6 +856,19 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
         ensureLoopRunning();
       };
 
+      const handleKeyUpCaret = (e: KeyboardEvent) => {
+        if (NAVIGATION_KEYS.has(e.key)) {
+          renderManuscript(false);
+          ensureLoopRunning();
+        }
+      };
+
+      const handleTaScroll = () => {
+        syncScrollTransform();
+        schedulePlaceTip();
+        ensureLoopRunning();
+      };
+
       const handleResize = () => {
         placeTip();
         ensureLoopRunning();
@@ -790,7 +888,8 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
       ta.addEventListener('input', handleInput);
       ta.addEventListener('click', handleCaretMove);
-      ta.addEventListener('keyup', handleCaretMove);
+      ta.addEventListener('keyup', handleKeyUpCaret);
+      ta.addEventListener('scroll', handleTaScroll, { passive: true });
       window.addEventListener('resize', handleResize);
       document.addEventListener('visibilitychange', handleVisibilityChange);
 
@@ -816,9 +915,14 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
           clearTimeout(st.idleT);
           st.idleT = null;
         }
+        if (tipMeasureRafRef.current) {
+          cancelAnimationFrame(tipMeasureRafRef.current);
+          tipMeasureRafRef.current = 0;
+        }
         ta.removeEventListener('input', handleInput);
         ta.removeEventListener('click', handleCaretMove);
-        ta.removeEventListener('keyup', handleCaretMove);
+        ta.removeEventListener('keyup', handleKeyUpCaret);
+        ta.removeEventListener('scroll', handleTaScroll);
         window.removeEventListener('resize', handleResize);
         document.removeEventListener('visibilitychange', handleVisibilityChange);
         if (ro) {
@@ -883,18 +987,35 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
       []
     );
 
+    // Re-sync scroll & tip position cleanly whenever compactMaxHeight toggles
+    useEffect(() => {
+      const ta = taRef.current;
+      if (ta && !compactMaxHeight) {
+        ta.scrollTop = 0;
+      }
+      syncScrollTransform();
+      schedulePlaceTip();
+      wakeLoopRef.current?.();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [compactMaxHeight]);
+
     return (
       <div className={className}>
         <style>{PENCIL_PAPER_STYLES}</style>
         <div
           ref={rootRef}
-          className="pp"
+          className={`pp${compactMaxHeight ? ' pp-compact' : ''}`}
+          style={
+            compactMaxHeight
+              ? { height: `${compactMaxHeight}px`, maxHeight: `${compactMaxHeight}px` }
+              : undefined
+          }
           data-label={issueLabel}
           data-title={headerTitle}
           data-sound={soundSrc}
         >
           {/* Clipped inner manuscript sheet: ruled lines, double margin rule, vintage corner ticks */}
-          <div className="pp-surface" aria-hidden="true">
+          <div ref={surfaceRef} className="pp-surface" aria-hidden="true">
             <span className="pp-corner pp-corner-tl" />
             <span className="pp-corner pp-corner-tr" />
             <span className="pp-corner pp-corner-bl" />
@@ -903,7 +1024,9 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
           <div className="pp-no">{issueLabel}</div>
           <div className="pp-head">{headerTitle}</div>
-          <div ref={outRef} className="pp-out" />
+          <div className="pp-scroll">
+            <div ref={outRef} className="pp-out" />
+          </div>
 
           {/* Unclipped floating Vintage Editorial Hexagonal Pencil + Soft Paper Contact Shadow */}
           <div ref={penRef} className="pp-pen" aria-hidden="true">
@@ -1246,5 +1369,6 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
   }
 );
 
-PencilPaper.displayName = 'PencilPaper';
+PencilPaperBase.displayName = 'PencilPaper';
+export const PencilPaper = React.memo(PencilPaperBase);
 export default PencilPaper;
