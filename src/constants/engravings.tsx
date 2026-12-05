@@ -97,7 +97,7 @@ export const HorizonEngravingHeader: React.FC<HorizonEngravingHeaderProps> = ({
   return (
     <div ref={bannerRef} className="relative z-50 overflow-visible">
       <div
-        className={`hero-banner-container editorial-strip-banner relative overflow-hidden rounded-[2px] border-2 border-[#1B1816] bg-[#F3EAD6] shadow-[3px_3px_0px_rgba(0,0,0,0.85)] px-5 py-6 sm:px-8 sm:py-7 min-h-[200px] md:min-h-[240px] xl:min-h-[300px] flex flex-col justify-center ${className}`}
+        className={`hero-banner-container editorial-strip-banner relative overflow-hidden rounded-[2px] border-2 border-[#1B1816] bg-[#F3EAD6] shadow-[3px_3px_0px_rgba(0,0,0,0.85)] px-5 py-6 sm:px-8 sm:py-7 aspect-[16/5] min-h-[200px] md:min-h-[240px] xl:min-h-[280px] flex flex-col justify-center ${className}`}
         style={{
           position: 'relative',
           overflow: 'hidden',

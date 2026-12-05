@@ -1587,7 +1587,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
 
         {/* b) HERO BANNER ĐẦU TRANG: BÀN LÀM VIỆC TÒA SOẠN & TỜ GIẤY XÉ VIỀN TRUNG TÂM */}
         <div
-          className="banner-container relative rounded-[4px] border-2 border-[#2A1F16] px-4 sm:px-8 py-8 min-h-[340px] md:min-h-[380px] flex items-center justify-center bg-[#231911] shadow-[0_14px_32px_rgba(0,0,0,0.55)] overflow-hidden"
+          className="banner-container relative rounded-none border border-[#1C1917] px-4 sm:px-8 py-8 aspect-[16/5] min-h-[300px] md:min-h-[340px] flex items-center justify-center bg-[#231911] overflow-hidden"
           style={{
             backgroundImage: 'url("/assets/01_newsroom_hero_header.png")',
             backgroundSize: 'cover',
@@ -1665,11 +1665,8 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
           </div>
         )}
 
-        {/* Unified Vintage Newspaper Filter Bar on #EADBC0 Parchment */}
-        <div
-          className="rounded-[4px] p-3 space-y-2.5 border border-[#6E5A44] bg-[#EADBC0] shadow-[0_6px_16px_rgba(18,14,10,0.35),inset_0_1px_0_rgba(255,248,234,0.65)]"
-          style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
-        >
+        {/* Unified Vintage Newspaper Filter Bar on #F4EFE6 */}
+        <div className="rounded-none p-3 space-y-2.5 border border-[#1C1917] bg-[#F4EFE6]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Left Primary Time Filters */}
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -1785,13 +1782,10 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
           {/* 1. Real-time Focus Clock (có ghim kẹp sắt ở góc) */}
           <RealtimeFocusClock onSessionEnded={() => setActiveReportTab('session')} />
 
-          {/* 2. TỔNG LŨY KẾ TÒA SOẠN (Lớp giấy da dê #EADBC0 + Tranh khắc kiến trúc 10_architecture_engraving.png dưới chân) */}
-          <div
-            className="rounded-[4px] p-4 sm:p-5 pb-16 text-[#181614] relative overflow-hidden border border-[#6E5A44] bg-[#EADBC0] shadow-[0_8px_20px_rgba(18,14,10,0.38),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_26px_rgba(120,90,52,0.16)]"
-            style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
-          >
-            <h3 className="text-sm font-oswald font-bold uppercase tracking-wider text-[#181614] mb-3 pb-2 border-b border-[#8B7355]/45 flex items-center gap-2 relative z-10">
-              <Trophy className="w-4 h-4 text-[#991B1B] shrink-0" />
+          {/* 2. TỔNG LŨY KẾ TÒA SOẠN */}
+          <div className="rounded-none p-4 sm:p-5 pb-16 text-[#1C1917] relative overflow-hidden border border-[#1C1917] bg-[#F4EFE6]">
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-[#1C1917] mb-3 pb-2 border-b border-[#1C1917] flex items-center gap-1.5 relative z-10">
+              <span className="text-[#991B1B]">*</span>
               <span>TỔNG LŨY KẾ TÒA SOẠN</span>
             </h3>
 
@@ -1911,21 +1905,20 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
         {/* CỘT PHẢI: MAIN ANALYTICS BENTO GRID */}
         <main className="flex-1 min-w-0 w-full space-y-4">
           {/* ==============================================================
-              4 THẺ KPI GIẤY CỔ (#EADBC0), VIỀN BÓNG NỔI NHẸ & ICON ĐỎ ĐÔ
+              4 THẺ KPI BÁO CHÍ HỌC THUẬT (#F4EFE6, VIỀN MỰC 1PX #1C1917, PHẲNG VUÔNG VỨC)
               ============================================================== */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
             {/* Card 1: GIỜ LÀM VIỆC TẠI TÒA SOẠN */}
             <div
               onClick={() => handleOpenDayDrawer(todayStr)}
-              className="rounded-[4px] border border-[#6E5A44] bg-[#EADBC0] p-4 shadow-[0_6px_14px_rgba(18,14,10,0.32),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_20px_rgba(120,90,52,0.14)] hover:bg-[#E3D1B2] transition-colors cursor-pointer relative overflow-hidden"
-              style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
+              className="rounded-none border border-[#1C1917] bg-[#F4EFE6] hover:bg-[#EAE2D1] p-4 transition-all duration-150 ease-out active:scale-[0.98] cursor-pointer relative overflow-hidden"
             >
               <div className="min-w-0 relative z-10">
-                <span className="font-oswald text-xs uppercase font-bold text-[#1A1612] flex items-center gap-1.5 leading-snug">
-                  <Target className="w-4 h-4 text-[#991B1B] shrink-0" />
-                  <span>GIỜ LÀM VIỆC TẠI TÒA SOẠN</span>
+                <span className="text-xs uppercase tracking-widest font-semibold text-[#1C1917] flex items-center gap-1 leading-snug">
+                  <span className="text-[#991B1B]">*</span>
+                  <span>GIỜ LÀM VIỆC</span>
                 </span>
-                <div className="font-mono text-2xl sm:text-3xl font-black mt-2 text-[#991B1B]">
+                <div className="font-serif text-2xl sm:text-3xl font-black mt-2.5 text-[#1C1917] tabular-nums">
                   <CountUpNumber
                     value={kpiHours}
                     decimals={1}
@@ -1933,7 +1926,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                     triggerKey={activeReportTab}
                   />
                 </div>
-                <div className="text-xs font-semibold text-[#4A3F35] mt-1">
+                <div className="text-xs font-medium text-[#57534E] mt-1.5 pt-1.5 border-t border-dotted border-[#1C1917]/35">
                   <CountUpNumber
                     value={kpiSessionsForCard}
                     suffix=" ca trực đã lưu"
@@ -1943,26 +1936,25 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
               </div>
             </div>
 
-            {/* Card 2: TƯ LIỆU ĐÃ XUẤT BẢN (+X màu xanh lá đậm cổ điển #1E5631) */}
+            {/* Card 2: TƯ LIỆU ĐÃ XUẤT BẢN */}
             <div
               onClick={() => handleOpenDayDrawer(todayStr)}
-              className="rounded-[4px] border border-[#6E5A44] bg-[#EADBC0] p-4 shadow-[0_6px_14px_rgba(18,14,10,0.32),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_20px_rgba(120,90,52,0.14)] hover:bg-[#E3D1B2] transition-colors cursor-pointer relative overflow-hidden"
-              style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
+              className="rounded-none border border-[#1C1917] bg-[#F4EFE6] hover:bg-[#EAE2D1] p-4 transition-all duration-150 ease-out active:scale-[0.98] cursor-pointer relative overflow-hidden"
             >
               <div className="min-w-0 relative z-10">
-                <span className="font-oswald text-xs uppercase font-bold text-[#1A1612] flex items-center gap-1.5 leading-snug">
-                  <TrendingUp className="w-4 h-4 text-[#991B1B] shrink-0" />
-                  <span>TƯ LIỆU ĐÃ XUẤT BẢN</span>
+                <span className="text-xs uppercase tracking-widest font-semibold text-[#1C1917] flex items-center gap-1 leading-snug">
+                  <span className="text-[#991B1B]">*</span>
+                  <span>TƯ LIỆU XUẤT BẢN</span>
                 </span>
-                <div className="font-mono text-2xl sm:text-3xl font-black mt-2 text-[#1E5631]">
+                <div className="font-serif text-2xl sm:text-3xl font-black mt-2.5 text-[#1C1917] tabular-nums">
                   <CountUpNumber
                     value={activeFilterKPI.wordsCount}
                     prefix="+"
                     triggerKey={activeReportTab}
                   />{' '}
-                  <span className="text-xs font-bold text-[#1A1612]">tư liệu</span>
+                  <span className="text-xs font-semibold text-[#57534E]">tư liệu</span>
                 </div>
-                <div className="text-xs font-semibold text-[#4A3F35] mt-1">
+                <div className="text-xs font-medium text-[#57534E] mt-1.5 pt-1.5 border-t border-dotted border-[#1C1917]/35">
                   <CountUpNumber
                     value={activeFilterKPI.reviewsCount}
                     suffix=" lượt hiệu đính"
@@ -1973,63 +1965,55 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
             </div>
 
             {/* Card 3: TỶ LỆ DUYỆT BẢN THẢO */}
-            <div
-              className="rounded-[4px] border border-[#6E5A44] bg-[#EADBC0] p-4 shadow-[0_6px_14px_rgba(18,14,10,0.32),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_20px_rgba(120,90,52,0.14)] relative overflow-hidden"
-              style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
-            >
+            <div className="rounded-none border border-[#1C1917] bg-[#F4EFE6] p-4 relative overflow-hidden">
               <div className="min-w-0 relative z-10">
-                <span className="font-oswald text-xs uppercase font-bold text-[#1A1612] flex items-center gap-1.5 leading-snug">
-                  <Award className="w-4 h-4 text-[#991B1B] shrink-0" />
-                  <span>TỶ LỆ DUYỆT BẢN THẢO</span>
+                <span className="text-xs uppercase tracking-widest font-semibold text-[#1C1917] flex items-center gap-1 leading-snug">
+                  <span className="text-[#991B1B]">*</span>
+                  <span>TỶ LỆ DUYỆT</span>
                 </span>
-                <div className="font-serif font-extrabold text-2xl mt-2 text-[#991B1B] leading-tight">
+                <div className="font-serif font-black text-2xl sm:text-3xl mt-2.5 text-[#991B1B] leading-tight tabular-nums">
                   {activeFilterKPI.quizAns > 0 ? (
-                    <span className="font-mono text-2xl sm:text-3xl font-black">
-                      <CountUpNumber
-                        value={activeFilterKPI.accuracy}
-                        suffix="%"
-                        triggerKey={activeReportTab}
-                      />
-                    </span>
+                    <CountUpNumber
+                      value={activeFilterKPI.accuracy}
+                      suffix="%"
+                      triggerKey={activeReportTab}
+                    />
                   ) : (
                     'Chưa duyệt'
                   )}
                 </div>
-                <div className="text-xs font-semibold text-[#4A3F35] mt-1">
+                <div className="text-xs font-medium text-[#57534E] mt-1.5 pt-1.5 border-t border-dotted border-[#1C1917]/35">
                   {activeFilterKPI.quizCorr}/{activeFilterKPI.quizAns} bản thảo chuẩn
                 </div>
               </div>
             </div>
 
-            {/* Card 4: NĂNG SUẤT BIÊN TẬP (Gắn mảnh báo cắt nghiêng nhẹ 03_daily_news_clipping.png / rotate-6 ở góc phải) */}
-            <div
-              className="rounded-[4px] border border-[#6E5A44] bg-[#EADBC0] p-4 shadow-[0_6px_14px_rgba(18,14,10,0.32),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_20px_rgba(120,90,52,0.14)] flex items-center justify-between gap-2 relative overflow-hidden"
-              style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
-            >
+            {/* Card 4: NĂNG SUẤT BIÊN TẬP */}
+            <div className="rounded-none border border-[#1C1917] bg-[#F4EFE6] p-4 flex items-center justify-between gap-2 relative overflow-hidden">
               <div className="min-w-0 flex-1 relative z-10">
-                <span className="font-oswald text-xs uppercase font-bold text-[#1A1612] flex items-center gap-1.5 leading-snug">
-                  <Sparkles className="w-4 h-4 text-[#991B1B] shrink-0" />
+                <span className="text-xs uppercase tracking-widest font-semibold text-[#1C1917] flex items-center gap-1 leading-snug">
+                  <span className="text-[#991B1B]">*</span>
                   <span>NĂNG SUẤT BIÊN TẬP</span>
                 </span>
-                <div className="font-mono text-2xl sm:text-3xl font-black mt-2 text-[#991B1B]">
+                <div className="font-serif text-2xl sm:text-3xl font-black mt-2.5 text-[#1C1917] tabular-nums">
                   <CountUpNumber
                     value={activeFilterKPI.efficiency}
                     decimals={2}
                     triggerKey={activeReportTab}
                   />{' '}
-                  <span className="text-xs font-bold text-[#1A1612]">từ/phút</span>
+                  <span className="text-xs font-semibold text-[#57534E]">từ/phút</span>
                 </div>
-                <div className="text-xs font-semibold text-[#4A3F35] mt-1">
+                <div className="text-xs font-medium text-[#57534E] mt-1.5 pt-1.5 border-t border-dotted border-[#1C1917]/35">
                   Tư liệu xuất bản / phút
                 </div>
               </div>
-              <div className="w-24 h-20 -mr-2 -mb-2 shrink-0 select-none pointer-events-none relative z-10">
+              <div className="w-20 h-16 aspect-[5/4] -mr-1 -mb-1 shrink-0 select-none pointer-events-none relative z-10">
                 <img
                   src="/assets/03_daily_news_clipping.png"
                   alt="Daily News Clipping"
                   loading="lazy"
                   decoding="async"
-                  className="w-full h-full object-contain rotate-6 mix-blend-multiply drop-shadow-[2px_3px_4px_rgba(0,0,0,0.28)]"
+                  className="w-full h-full object-contain rotate-6 mix-blend-multiply opacity-85"
                 />
               </div>
             </div>

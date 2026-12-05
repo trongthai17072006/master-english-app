@@ -112,6 +112,14 @@ function safeReadJson<T>(key: string, fallback: T): T {
   }
 }
 
+function isSupabaseHttp2xx(res: { error: any; status?: number }): boolean {
+  if (res.error) return false;
+  if (typeof res.status === 'number' && (res.status < 200 || res.status >= 300)) {
+    return false;
+  }
+  return true;
+}
+
 class DataRepositoryService {
   private listeners: Set<RepositoryListener> = new Set();
   private currentUser: User | null = null;
@@ -459,16 +467,29 @@ class DataRepositoryService {
       const day = Number(dayStr);
       if (!Number.isFinite(day)) continue;
       const cloudDraft = mergedDrafts[day];
+      const localHasText = Boolean((localDraft?.text || '').trim().length > 0);
+      const cloudHasText = Boolean((cloudDraft?.text || '').trim().length > 0);
       if (!cloudDraft) {
+        mergedDrafts[day] = localDraft;
+      } else if (localHasText && !cloudHasText) {
+        // NEVER overwrite a non-empty local draft with an empty cloud draft
         mergedDrafts[day] = localDraft;
       } else {
         const localSaved = Number(localDraft?.lastSaved || 0);
         const cloudSaved = Number(cloudDraft?.lastSaved || 0);
-        if (localSaved >= cloudSaved && (localDraft?.text || '').trim().length > 0) {
+        // Cloud ONLY wins if cloudSaved is strictly newer (`cloudSaved > localSaved`) and non-empty
+        if (localSaved >= cloudSaved) {
           mergedDrafts[day] = localDraft;
         }
       }
     }
+
+    const hasSpkContent = (spk: any) =>
+      Boolean(
+        (spk?.part1Text || '').trim() ||
+          (spk?.part2Text || '').trim() ||
+          (spk?.part3Text || '').trim()
+      );
 
     const mergedSpeakingDrafts: Record<number, any> = {};
     for (const [dayStr, cloudSpk] of Object.entries(cloudData.speakingDrafts || {})) {
@@ -480,7 +501,11 @@ class DataRepositoryService {
       const day = Number(dayStr);
       if (!Number.isFinite(day)) continue;
       const cloudSpk = mergedSpeakingDrafts[day];
-      if (!cloudSpk || Number(localSpk?.lastSaved || 0) >= Number(cloudSpk?.lastSaved || 0)) {
+      if (!cloudSpk) {
+        mergedSpeakingDrafts[day] = localSpk;
+      } else if (hasSpkContent(localSpk) && !hasSpkContent(cloudSpk)) {
+        mergedSpeakingDrafts[day] = localSpk;
+      } else if (Number(localSpk?.lastSaved || 0) >= Number(cloudSpk?.lastSaved || 0)) {
         mergedSpeakingDrafts[day] = localSpk;
       }
     }
@@ -637,15 +662,21 @@ class DataRepositoryService {
         client.from('workspace_todos').select('*').eq('user_id', userId)
       ]);
 
-      const firstError =
-        profileRes.error ||
-        sessionsRes.error ||
-        activeSessionRes.error ||
-        challengeRes.error ||
-        todosRes.error;
+      const allSelectOk =
+        isSupabaseHttp2xx(profileRes) &&
+        isSupabaseHttp2xx(sessionsRes) &&
+        isSupabaseHttp2xx(activeSessionRes) &&
+        isSupabaseHttp2xx(challengeRes) &&
+        isSupabaseHttp2xx(todosRes);
 
-      if (firstError) {
-        throw new Error(firstError.message);
+      if (!allSelectOk) {
+        const firstError =
+          profileRes.error ||
+          sessionsRes.error ||
+          activeSessionRes.error ||
+          challengeRes.error ||
+          todosRes.error;
+        throw new Error(firstError?.message || 'Máy chủ Supabase tạm dừng hoặc trả về mã lỗi HTTP.');
       }
 
       // ----------------------------------------------------------------------
@@ -1130,13 +1161,16 @@ class DataRepositoryService {
         EXTENDED_STORAGE_KEYS.PRESS_CARD_PROFILE,
         JSON.stringify(unifiedPressCardRow)
       );
-      await client.from('press_card_profiles').upsert(
+      const profileUpsertRes = await client.from('press_card_profiles').upsert(
         {
           user_id: userId,
           ...unifiedPressCardRow
         },
         { onConflict: 'user_id' }
       );
+      if (!isSupabaseHttp2xx(profileUpsertRes)) {
+        throw new Error(profileUpsertRes.error?.message || 'Lỗi đồng bộ bảng press_card_profiles');
+      }
 
       // 3.2. Upsert study_sessions
       if (mergedSessions.length > 0) {
@@ -1158,11 +1192,16 @@ class DataRepositoryService {
           status: s.status || 'completed',
           raw_payload: s
         }));
-        await client.from('study_sessions').upsert(sessionRows, { onConflict: 'user_id,id' });
+        const sessUpsertRes = await client
+          .from('study_sessions')
+          .upsert(sessionRows, { onConflict: 'user_id,id' });
+        if (!isSupabaseHttp2xx(sessUpsertRes)) {
+          throw new Error(sessUpsertRes.error?.message || 'Lỗi đồng bộ bảng study_sessions');
+        }
       }
 
       // 3.3. Upsert active_sessions
-      await client.from('active_sessions').upsert(
+      const activeUpsertRes = await client.from('active_sessions').upsert(
         {
           user_id: userId,
           session_id: mergedActive?.id || null,
@@ -1172,9 +1211,12 @@ class DataRepositoryService {
         },
         { onConflict: 'user_id' }
       );
+      if (!isSupabaseHttp2xx(activeUpsertRes)) {
+        throw new Error(activeUpsertRes.error?.message || 'Lỗi đồng bộ bảng active_sessions');
+      }
 
       // 3.4. Upsert challenge_60_progress (single source of truth for 60-day challenge & writing logs)
-      await client.from('challenge_60_progress').upsert(
+      const challengeUpsertRes = await client.from('challenge_60_progress').upsert(
         {
           user_id: userId,
           active_day: mergedChallenge.activeDay || 1,
@@ -1196,6 +1238,9 @@ class DataRepositoryService {
         },
         { onConflict: 'user_id' }
       );
+      if (!isSupabaseHttp2xx(challengeUpsertRes)) {
+        throw new Error(challengeUpsertRes.error?.message || 'Lỗi đồng bộ bảng challenge_60_progress');
+      }
 
       // 3.5. Upsert workspace_todos
       if (mergedTodos.length > 0) {
@@ -1206,13 +1251,19 @@ class DataRepositoryService {
           date: t.date || 'Hôm nay',
           done: Boolean(t.done)
         }));
-        await client.from('workspace_todos').upsert(todoRows, { onConflict: 'user_id,todo_id' });
+        const todoUpsertRes = await client
+          .from('workspace_todos')
+          .upsert(todoRows, { onConflict: 'user_id,todo_id' });
+        if (!isSupabaseHttp2xx(todoUpsertRes)) {
+          throw new Error(todoUpsertRes.error?.message || 'Lỗi đồng bộ bảng workspace_todos');
+        }
       }
 
       // 3.6. Two-way Pull + Merge + Local-to-Cloud Migration for the 7 Extended Tables
-      //      (translation_progress, user_documents, workshop_submissions, study_activity_logs,
-      //       correction_items, archive_record_cards, editorial_ai_messages)
       const extendedSummary = await syncAllExtendedCloudTables(client, userId);
+      if (!extendedSummary.allSucceeded) {
+        throw new Error('Một số bảng chuyên mục trên Supabase chưa phản hồi HTTP 200.');
+      }
 
       // ----------------------------------------------------------------------
       // BƯỚC 4: XÓA HÀNG ĐỢI OFFLINE, LƯU BÁO CÁO & CẬP NHẬT UI TỨC THÌ
@@ -1265,12 +1316,12 @@ class DataRepositoryService {
       };
     } catch (err: any) {
       this.isSyncingNow = false;
-      this.syncStatus = 'error';
+      this.syncStatus = 'offline_pending';
       this.lastError = err?.message || 'Lỗi đồng bộ dữ liệu với Supabase Cloud';
       this.notifyListeners();
       return {
         success: false,
-        message: `Không thể đồng bộ Cloud: ${this.lastError}. Dữ liệu trên trình duyệt vẫn được giữ nguyên 100%.`
+        message: `Đã lưu trên máy (Chờ đồng bộ) — Dữ liệu trong localStorage được giữ nguyên 100%. (${this.lastError})`
       };
     }
   }
@@ -1295,7 +1346,7 @@ class DataRepositoryService {
       this.syncStatus = 'syncing';
       this.notifyListeners();
 
-      const { error } = await client.from('study_sessions').upsert(
+      const upRes = await client.from('study_sessions').upsert(
         {
           user_id: this.currentUser.id,
           id: session.id,
@@ -1317,7 +1368,7 @@ class DataRepositoryService {
         { onConflict: 'user_id,id' }
       );
 
-      if (error) throw error;
+      if (!isSupabaseHttp2xx(upRes)) throw upRes.error || new Error('HTTP status error');
 
       this.syncStatus = 'synced';
       this.notifyListeners();
@@ -1440,11 +1491,11 @@ class DataRepositoryService {
         client_updated_at: Date.now()
       };
 
-      const { error } = await client
+      const upRes = await client
         .from('challenge_60_progress')
         .upsert(payloadRow, { onConflict: 'user_id' });
 
-      if (error) throw error;
+      if (!isSupabaseHttp2xx(upRes)) throw upRes.error || new Error('HTTP status error');
       this.syncStatus = 'synced';
       this.notifyListeners();
       return true;
@@ -1583,7 +1634,7 @@ class DataRepositoryService {
     }
 
     try {
-      const { error } = await client.from('press_card_profiles').upsert(
+      const upRes = await client.from('press_card_profiles').upsert(
         {
           user_id: this.currentUser.id,
           ...pressCardPayload
@@ -1591,7 +1642,7 @@ class DataRepositoryService {
         { onConflict: 'user_id' }
       );
 
-      if (error) throw error;
+      if (!isSupabaseHttp2xx(upRes)) throw upRes.error || new Error('HTTP status error');
 
       this.syncStatus = 'synced';
       this.notifyListeners();

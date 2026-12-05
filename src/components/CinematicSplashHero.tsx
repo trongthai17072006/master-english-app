@@ -41,7 +41,7 @@ export const CinematicSplashHero: React.FC<CinematicSplashHeroProps> = ({
 
       {/* Exact Approved MASTER ENGLISH Complete Cover Artwork (No duplicate title/mascot/button) */}
       <div className="max-w-[1380px] w-full mx-auto px-3 sm:px-6 lg:px-10 py-4 sm:py-6 flex-1 flex flex-col items-center justify-center gap-5">
-        <div className="relative w-full mx-auto overflow-hidden">
+        <div className="relative w-full aspect-[16/9] mx-auto overflow-hidden bg-[#F4EFE6]">
           {ENABLE_COVER_3D_CAT ? (
             <CoverCatParticles
               src={heroSrc}

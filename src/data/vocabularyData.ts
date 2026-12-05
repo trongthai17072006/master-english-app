@@ -58,7 +58,6 @@ export interface ContextQuestion {
 }
 
 
-import vocabDatabaseData from './vocabDatabase.json';
 import { VSTEP_PDF_VOCAB_BANK, VSTEP_PDF_GRAMMAR_BANK } from './vstepPdfKnowledgeBankData';
 import {
   getAuthoritative600AsVocabItems,
@@ -70,75 +69,171 @@ import {
   readExamplePairs
 } from './academicLexiconEnrichment';
 
-const baseVocabList = vocabDatabaseData as VocabItem[];
-const existingWordsMap = new Map<string, VocabItem>();
-for (const item of baseVocabList) {
-  if (item && item.word) {
-    existingWordsMap.set(item.word.trim().toLowerCase(), item);
-  }
+export interface RawVocabExtraMeta {
+  topic?: string;
+  synonyms?: string[];
+  antonyms?: string[];
 }
 
-for (const pdfVoc of VSTEP_PDF_VOCAB_BANK) {
-  const key = pdfVoc.word.trim().toLowerCase();
-  const existing = existingWordsMap.get(key);
-  if (existing) {
-    existingWordsMap.set(key, {
-      ...existing,
-      collocations:
-        existing.collocations && existing.collocations.length > 0
-          ? existing.collocations
-          : pdfVoc.collocations || [],
-      exampleEn: existing.exampleEn || pdfVoc.exampleEn || undefined,
-      exampleVi: existing.exampleVi || pdfVoc.exampleVi || undefined,
-      detailedNote: existing.detailedNote || pdfVoc.detailedNote || undefined,
-      tags: Array.from(new Set([...(existing.tags || []), ...(pdfVoc.tags || []), 'vstep-pdf']))
-    });
-  } else {
-    existingWordsMap.set(key, {
-      id: pdfVoc.id,
-      word: pdfVoc.word,
-      ipa: pdfVoc.ipa,
-      pos: pdfVoc.pos,
-      level: pdfVoc.level,
-      meaning: pdfVoc.meaning,
-      collocations: pdfVoc.collocations || [],
-      exampleEn: pdfVoc.exampleEn || undefined,
-      exampleVi: pdfVoc.exampleVi || undefined,
-      detailedNote: pdfVoc.detailedNote || undefined,
-      tags: [...(pdfVoc.tags || []), 'vstep-pdf']
-    });
+export const VOCAB_DB_LOADED_EVENT = 'master-english-vocab-db-loaded';
+export const RAW_VOCAB_EXTRA_MAP = new Map<string, RawVocabExtraMeta>();
+
+function mergeIntoVocabMap(baseList: VocabItem[]): VocabItem[] {
+  const existingWordsMap = new Map<string, VocabItem>();
+  for (const item of baseList) {
+    if (item && item.word) {
+      existingWordsMap.set(item.word.trim().toLowerCase(), item);
+    }
   }
+
+  for (const pdfVoc of VSTEP_PDF_VOCAB_BANK) {
+    const key = pdfVoc.word.trim().toLowerCase();
+    const existing = existingWordsMap.get(key);
+    if (existing) {
+      existingWordsMap.set(key, {
+        ...existing,
+        collocations:
+          existing.collocations && existing.collocations.length > 0
+            ? existing.collocations
+            : pdfVoc.collocations || [],
+        exampleEn: existing.exampleEn || pdfVoc.exampleEn || undefined,
+        exampleVi: existing.exampleVi || pdfVoc.exampleVi || undefined,
+        detailedNote: existing.detailedNote || pdfVoc.detailedNote || undefined,
+        tags: Array.from(new Set([...(existing.tags || []), ...(pdfVoc.tags || []), 'vstep-pdf']))
+      });
+    } else {
+      existingWordsMap.set(key, {
+        id: pdfVoc.id,
+        word: pdfVoc.word,
+        ipa: pdfVoc.ipa,
+        pos: pdfVoc.pos,
+        level: pdfVoc.level,
+        meaning: pdfVoc.meaning,
+        collocations: pdfVoc.collocations || [],
+        exampleEn: pdfVoc.exampleEn || undefined,
+        exampleVi: pdfVoc.exampleVi || undefined,
+        detailedNote: pdfVoc.detailedNote || undefined,
+        tags: [...(pdfVoc.tags || []), 'vstep-pdf']
+      });
+    }
+  }
+
+  // Canonical Merge theo từng trường (D1: Oxford Curated 30 > VOCAB_DATABASE > Seed 600)
+  // BẢO TOÀN 100% ID GỐC ĐỂ KHÔNG PHÁ VỠ LIÊN KẾT KHÓA NGOẠI
+  const authoritativeItems = getAuthoritative600AsVocabItems();
+  for (const auth of authoritativeItems) {
+    const key = auth.word.trim().toLowerCase();
+    const existing = existingWordsMap.get(key);
+    if (existing) {
+      existingWordsMap.set(key, {
+        ...existing,
+        ipa: existing.ipa || auth.ipa,
+        pos: existing.pos || auth.pos,
+        level: existing.level || auth.level,
+        meaning: existing.meaning || auth.meaning,
+        collocations:
+          existing.collocations && existing.collocations.length > 0
+            ? existing.collocations
+            : auth.collocations || [],
+        exampleEn: existing.exampleEn || auth.exampleEn,
+        exampleVi: existing.exampleVi || auth.exampleVi,
+        detailedNote: existing.detailedNote || auth.detailedNote,
+        tags: Array.from(new Set([...(existing.tags || []), ...(auth.tags || [])]))
+      });
+    } else {
+      existingWordsMap.set(key, auth);
+    }
+  }
+
+  return Array.from(existingWordsMap.values());
 }
 
-// Canonical Merge theo từng trường (D1: Oxford Curated 30 > VOCAB_DATABASE > Seed 600)
-// BẢO TOÀN 100% ID GỐC ĐỂ KHÔNG PHÁ VỠ LIÊN KẾT KHÓA NGOẠI
-const authoritativeItems = getAuthoritative600AsVocabItems();
-for (const auth of authoritativeItems) {
-  const key = auth.word.trim().toLowerCase();
-  const existing = existingWordsMap.get(key);
-  if (existing) {
-    existingWordsMap.set(key, {
-      ...existing,
-      ipa: existing.ipa || auth.ipa,
-      pos: existing.pos || auth.pos,
-      level: existing.level || auth.level,
-      meaning: existing.meaning || auth.meaning,
-      collocations:
-        existing.collocations && existing.collocations.length > 0
-          ? existing.collocations
-          : auth.collocations || [],
-      exampleEn: existing.exampleEn || auth.exampleEn,
-      exampleVi: existing.exampleVi || auth.exampleVi,
-      detailedNote: existing.detailedNote || auth.detailedNote,
-      tags: Array.from(new Set([...(existing.tags || []), ...(auth.tags || [])]))
-    });
-  }
-}
-
-export const VOCAB_DATABASE: VocabItem[] = Array.from(existingWordsMap.values());
-
-// Khởi tạo nguồn dữ liệu tĩnh cho getDisplayEntry (lazy-cached)
+// Lightweight synchronous seed (~650 curated words) so Cover/Home bundle stays 0 MB of vocabDatabase.json
+export const VOCAB_DATABASE: VocabItem[] = mergeIntoVocabMap([]);
 getMergedVocabularyPool(VOCAB_DATABASE);
+
+let isFullVocabDbLoaded = false;
+let vocabDbVersion = 0;
+let vocabDbLoadPromise: Promise<VocabItem[]> | null = null;
+
+export function isVocabDatabaseLoaded(): boolean {
+  return isFullVocabDbLoaded;
+}
+
+export function getVocabDatabaseVersion(): number {
+  return vocabDbVersion;
+}
+
+/**
+ * Dynamically imports the 5,213-word `vocabDatabase.json` chunk once, caches it in RAM,
+ * updates `VOCAB_DATABASE` & `RAW_VOCAB_EXTRA_MAP` in-place, and notifies active subscribers.
+ */
+export function ensureVocabDatabaseLoaded(): Promise<VocabItem[]> {
+  if (isFullVocabDbLoaded) {
+    return Promise.resolve(VOCAB_DATABASE);
+  }
+  if (vocabDbLoadPromise) {
+    return vocabDbLoadPromise;
+  }
+
+  vocabDbLoadPromise = import('./vocabDatabase.json')
+    .then((mod) => {
+      const rawData = (mod.default ?? mod) as any[];
+      const rawList = Array.isArray(rawData) ? rawData : [];
+
+      for (const entry of rawList) {
+        if (!entry || typeof entry.word !== 'string') continue;
+        const key = entry.word.trim().toLowerCase();
+        if (!key) continue;
+        const cleanSyns = Array.isArray(entry.synonyms)
+          ? entry.synonyms
+              .map((s: any) => String(s || '').trim())
+              .filter(
+                (s: string) =>
+                  /^[a-zA-Z][a-zA-Z\s-]{1,40}$/.test(s) &&
+                  s.toLowerCase() !== key &&
+                  s.toLowerCase() !== 'one'
+              )
+          : [];
+        const cleanAnts = Array.isArray(entry.antonyms)
+          ? entry.antonyms
+              .map((a: any) => String(a || '').trim())
+              .filter(
+                (a: string) =>
+                  /^[a-zA-Z][a-zA-Z\s-]{1,40}$/.test(a) && a.toLowerCase() !== key
+              )
+          : [];
+        RAW_VOCAB_EXTRA_MAP.set(key, {
+          topic:
+            typeof entry.topic === 'string' && entry.topic.trim()
+              ? entry.topic.trim().toLowerCase()
+              : undefined,
+          synonyms: cleanSyns,
+          antonyms: cleanAnts
+        });
+      }
+
+      const fullMerged = mergeIntoVocabMap(rawList as VocabItem[]);
+      VOCAB_DATABASE.splice(0, VOCAB_DATABASE.length, ...fullMerged);
+      getMergedVocabularyPool(VOCAB_DATABASE);
+
+      isFullVocabDbLoaded = true;
+      vocabDbVersion += 1;
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(VOCAB_DB_LOADED_EVENT));
+      }
+
+      return VOCAB_DATABASE;
+    })
+    .catch((err) => {
+      vocabDbLoadPromise = null;
+      console.error('[VocabularyData] Failed to lazy-load vocabDatabase.json:', err);
+      return VOCAB_DATABASE;
+    });
+
+  return vocabDbLoadPromise;
+}
 
 export const TRICKY_DISTINCTIONS: DistinctionPair[] = [
   {

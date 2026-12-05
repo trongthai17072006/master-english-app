@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { triggerMiniBurst } from '../utils/celebration';
 import {
   Search,
@@ -38,6 +38,10 @@ import { loadCustomContentStore, CUSTOM_CONTENT_EVENT } from '../services/custom
 import { ContentImporterModal } from './ContentImporterModal';
 import { AdminGuard } from './AdminGuard';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from './VintageNewspaperIllustrations';
+import {
+  AUTO_SAVE_DEBOUNCE_MS,
+  registerImmediateUnloadFlush
+} from '../utils/dataPreservationEngine';
 
 interface UserSentenceNote {
   id: string;
@@ -50,6 +54,28 @@ const STORAGE_KEY_SAVED = 'master_english_pdf_lib_saved_v1';
 const STORAGE_KEY_LEARNED = 'master_english_pdf_lib_learned_v2';
 const STORAGE_KEY_ACTIVE = 'master_english_pdf_lib_active_v2';
 const STORAGE_KEY_NOTES = 'master_english_pdf_lib_notes_v1';
+const STORAGE_KEY_DRAFTS = 'master_english_pdf_lib_drafts_v1';
+
+function loadStructureDraftMap(): Record<string, { text: string; updatedAt: number }> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_DRAFTS);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveStructureDraftEntry(structureId: string, text: string): void {
+  try {
+    const map = loadStructureDraftMap();
+    map[structureId] = { text, updatedAt: Date.now() };
+    localStorage.setItem(STORAGE_KEY_DRAFTS, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface ExpandedExamplesLibraryProps {
   onBackToDashboard?: () => void;
@@ -156,8 +182,16 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
   const [customSentenceInput, setCustomSentenceInput] = useState('');
   const [noteValidationError, setNoteValidationError] = useState<string | null>(null);
 
-  // Active Production Engine State (Bản Thảo Thực Hành)
-  const [editorialDraftText, setEditorialDraftText] = useState('');
+  // Active Production Engine State (Bản Thảo Thực Hành — auto-saved 300ms per structureId)
+  const [editorialDraftText, setEditorialDraftText] = useState<string>(
+    () => loadStructureDraftMap()[activeStructureId]?.text || ''
+  );
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isDraftDirtyRef = useRef<boolean>(false);
+  const latestStructureDraftRef = useRef<{ id: string; text: string }>({
+    id: activeStructureId,
+    text: ''
+  });
   const [isEvaluatingDraft, setIsEvaluatingDraft] = useState(false);
   const [draftEvalResult, setDraftEvalResult] = useState<{
     approved: boolean;
@@ -240,14 +274,49 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
   }, [initialPdfItemNumber]);
 
   useEffect(() => {
+    if (draftTimerRef.current) {
+      clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+    if (isDraftDirtyRef.current && latestStructureDraftRef.current.id !== activeStructureId) {
+      saveStructureDraftEntry(
+        latestStructureDraftRef.current.id,
+        latestStructureDraftRef.current.text
+      );
+      isDraftDirtyRef.current = false;
+    }
+    const restoredText = loadStructureDraftMap()[activeStructureId]?.text || '';
     setSelectedMcqOption(null);
     setShowMcqResult(false);
     setRewriteInput('');
     setShowRewriteModel(false);
     setNoteValidationError(null);
-    setEditorialDraftText('');
+    setEditorialDraftText(restoredText);
+    latestStructureDraftRef.current = { id: activeStructureId, text: restoredText };
+    isDraftDirtyRef.current = false;
     setDraftEvalResult(null);
   }, [activeStructureId]);
+
+  useEffect(() => {
+    const flushImmediate = () => {
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      if (isDraftDirtyRef.current) {
+        saveStructureDraftEntry(
+          latestStructureDraftRef.current.id,
+          latestStructureDraftRef.current.text
+        );
+        isDraftDirtyRef.current = false;
+      }
+    };
+    const unregister = registerImmediateUnloadFlush(flushImmediate);
+    return () => {
+      unregister();
+      flushImmediate();
+    };
+  }, []);
 
   const deferredSearchQuery = React.useDeferredValue(searchQuery);
   const [visibleStructureCount, setVisibleStructureCount] = useState<number>(24);
@@ -1161,7 +1230,18 @@ export const ExpandedExamplesLibrary: React.FC<ExpandedExamplesLibraryProps> = (
                       <textarea
                         rows={2}
                         value={editorialDraftText}
-                        onChange={(e) => setEditorialDraftText(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setEditorialDraftText(val);
+                          isDraftDirtyRef.current = true;
+                          latestStructureDraftRef.current = { id: activeStructureId, text: val };
+                          if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+                          const targetId = activeStructureId;
+                          draftTimerRef.current = setTimeout(() => {
+                            saveStructureDraftEntry(targetId, val);
+                            isDraftDirtyRef.current = false;
+                          }, AUTO_SAVE_DEBOUNCE_MS);
+                        }}
                         placeholder={`Nhập câu thực hành áp dụng "${activeStructure.formula}" tại đây...`}
                         className="flex-1 p-3 bg-[#E1D2B5] border border-[#181614] text-sm font-serif text-[#181614] placeholder-[#5C5549] focus:outline-none focus:border-[#8C1D18]"
                       />

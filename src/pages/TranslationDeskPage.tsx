@@ -28,6 +28,11 @@ import {
   logStudyActivity,
   isCloudUserAuthenticated
 } from '../services/cloudSyncModules';
+import { dataRepository } from '../services/dataRepository';
+import {
+  AUTO_SAVE_DEBOUNCE_MS,
+  registerImmediateUnloadFlush
+} from '../utils/dataPreservationEngine';
 
 export interface TranslationPhrase {
   en: string;
@@ -409,7 +414,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
   const [activeStoryId, setActiveStoryId] = useState<number | null>(null);
   const [currentDraftText, setCurrentDraftText] = useState<string>('');
   const [currentWordCount, setCurrentWordCount] = useState<number>(0);
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'synced'>('saved');
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved_pending' | 'synced'>('saved_pending');
   const [isMuted, setIsMuted] = useState<boolean>(() => loadMutedPreference());
 
   // Listen for two-way cloud sync events to reload drafts & bookmarks cleanly
@@ -430,13 +435,25 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       }
       const openId = latestDraftRef.current.storyId;
       if (openId !== null && reloadedStore[String(openId)]) {
-        const syncedText = reloadedStore[String(openId)].text || '';
-        if (syncedText && !latestDraftRef.current.text.trim()) {
+        const syncedRec = reloadedStore[String(openId)];
+        const syncedText = syncedRec.text || '';
+        const syncedTs =
+          typeof syncedRec.updatedAt === 'number'
+            ? syncedRec.updatedAt
+            : Date.parse(String(syncedRec.updatedAt || '')) || 0;
+        if (
+          syncedText &&
+          (!latestDraftRef.current.text.trim() ||
+            (!isDirtySinceOpenRef.current && syncedTs > latestDraftRef.current.updatedAtMs))
+        ) {
           setCurrentDraftText(syncedText);
           setCurrentWordCount(countWords(syncedText));
-          latestDraftRef.current = { storyId: openId, text: syncedText };
+          latestDraftRef.current = { storyId: openId, text: syncedText, updatedAtMs: syncedTs };
           paperRef.current?.setText(syncedText);
         }
+      }
+      if (dataRepository.getSnapshot().syncStatus === 'synced') {
+        setSaveStatus('synced');
       }
     };
     window.addEventListener('master-english-cloud-synced', handleCloudSynced);
@@ -456,9 +473,12 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
 
   const paperRef = useRef<PencilPaperHandle | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latestDraftRef = useRef<{ storyId: number | null; text: string }>({
+  const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isDirtySinceOpenRef = useRef<boolean>(false);
+  const latestDraftRef = useRef<{ storyId: number | null; text: string; updatedAtMs: number }>({
     storyId: null,
-    text: ''
+    text: '',
+    updatedAtMs: 0
   });
 
   // Fetch /data_all_50.json dynamically at runtime with in-memory caching
@@ -505,25 +525,38 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     fetchDataset(false);
   }, [fetchDataset]);
 
-  // Flush pending auto-save on unmount
+  // Flush pending auto-save synchronously on unmount, beforeunload, pagehide, and visibilitychange
   useEffect(() => {
-    return () => {
+    const flushImmediate = () => {
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
       }
       const { storyId, text } = latestDraftRef.current;
-      if (storyId !== null) {
+      if (storyId !== null && isDirtySinceOpenRef.current) {
         const latest = loadDraftStore();
         const key = String(storyId);
         const existing = latest[key];
         latest[key] = {
+          ...existing,
           text,
-          updatedAt: new Date().toISOString(),
+          updatedAt: Date.now(),
           completed: existing?.completed ?? false,
           aiReview: existing?.aiReview ?? null
         };
         saveDraftStore(latest);
+        isDirtySinceOpenRef.current = false;
       }
+    };
+
+    const unregister = registerImmediateUnloadFlush(flushImmediate);
+    return () => {
+      unregister();
+      if (cloudSyncTimerRef.current) {
+        clearTimeout(cloudSyncTimerRef.current);
+        cloudSyncTimerRef.current = null;
+      }
+      flushImmediate();
     };
   }, []);
 
@@ -597,12 +630,20 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     return filteredStories.slice(startIdx, startIdx + ITEMS_PER_PAGE);
   }, [filteredStories, currentPage]);
 
-  // Commit draft immediately helper (Local-First + Cloud Sync to translation_progress)
+  // Commit draft immediately to localStorage (and optionally trigger cloud sync)
   const persistStoryDraft = useCallback(
-    (storyId: number, text: string, patch?: Partial<StoryDraftRecord>) => {
+    (
+      storyId: number,
+      text: string,
+      patch?: Partial<StoryDraftRecord>,
+      options?: { syncToCloud?: boolean }
+    ) => {
+      const shouldSyncCloud = options?.syncToCloud !== false;
       const storyMeta = stories.find((s) => s.id === storyId);
       const isBookmarked = bookmarkedIds.includes(storyId);
       let computedRecord: StoryDraftRecord | null = null;
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
 
       setDraftStore((prev) => {
         const key = String(storyId);
@@ -619,10 +660,9 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
             : nextAiReview?.estimatedLevel
               ? estimateNumericScoreFromLevel(nextAiReview.estimatedLevel)
               : (current?.score ?? null);
-        const nowIso = new Date().toISOString();
         const nextRecord: StoryDraftRecord = {
           text,
-          updatedAt: Date.now(),
+          updatedAt: nowMs,
           completed: nextCompleted,
           completedAt: nextCompleted ? (patch?.completedAt || current?.completedAt || nowIso) : null,
           savedChunks: nextSavedChunks,
@@ -637,6 +677,14 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
         return nextStore;
       });
 
+      latestDraftRef.current = { storyId, text, updatedAtMs: nowMs };
+      isDirtySinceOpenRef.current = false;
+      setSaveStatus('saved_pending');
+
+      if (!shouldSyncCloud) {
+        return;
+      }
+
       const rec = computedRecord as StoryDraftRecord | null;
       const status: 'not_started' | 'in_progress' | 'completed' = rec?.completed
         ? 'completed'
@@ -647,7 +695,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       void (async () => {
         const isAuthed = await isCloudUserAuthenticated();
         if (!isAuthed) {
-          setSaveStatus('saved');
+          setSaveStatus('saved_pending');
           return;
         }
         const ok = await syncTranslationProgressRecord({
@@ -662,7 +710,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
           score: rec?.score ?? null,
           completedAt: rec?.completedAt ?? null
         });
-        setSaveStatus(ok ? 'synced' : 'saved');
+        setSaveStatus(ok ? 'synced' : 'saved_pending');
       })();
     },
     [stories, bookmarkedIds]
@@ -684,13 +732,24 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
 
   // Open story into View B
   const handleOpenStory = (story: TranslationStory) => {
-    const existing = draftStore[String(story.id)];
+    const latestStore = loadDraftStore();
+    const existing = latestStore[String(story.id)] || draftStore[String(story.id)];
     const savedText = existing?.text || '';
+    const savedTs =
+      typeof existing?.updatedAt === 'number'
+        ? existing.updatedAt
+        : Date.parse(String(existing?.updatedAt || '')) || 0;
     setActiveStoryId(story.id);
     setCurrentDraftText(savedText);
     setCurrentWordCount(countWords(savedText));
-    latestDraftRef.current = { storyId: story.id, text: savedText };
-    setSaveStatus('synced');
+    isDirtySinceOpenRef.current = false;
+    latestDraftRef.current = { storyId: story.id, text: savedText, updatedAtMs: savedTs };
+    const repoSnap = dataRepository.getSnapshot();
+    setSaveStatus(
+      repoSnap.authState === 'authenticated' && repoSnap.syncStatus === 'synced'
+        ? 'synced'
+        : 'saved_pending'
+    );
     setIsHintModeOn(false);
     setActiveHintTooltipKey(null);
     setIsNotebookOpen(false);
@@ -706,10 +765,15 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
+    if (cloudSyncTimerRef.current) {
+      clearTimeout(cloudSyncTimerRef.current);
+      cloudSyncTimerRef.current = null;
+    }
     if (activeStoryId !== null) {
       persistStoryDraft(activeStoryId, latestDraftRef.current.text);
     }
-    latestDraftRef.current = { storyId: null, text: '' };
+    isDirtySinceOpenRef.current = false;
+    latestDraftRef.current = { storyId: null, text: '', updatedAtMs: 0 };
     setActiveStoryId(null);
     setActiveHintTooltipKey(null);
     setConfirmResetDraft(false);
@@ -717,19 +781,24 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Handle typing from PencilPaper (1.5s debounce auto-save + cloud sync)
+  // Handle typing from PencilPaper (300ms localStorage auto-save + safe background cloud sync)
   const handlePaperChange = useCallback(
     (text: string, wordCount: number) => {
       setCurrentDraftText(text);
       setCurrentWordCount(wordCount);
       if (activeStoryId === null) return;
-      latestDraftRef.current = { storyId: activeStoryId, text };
+      isDirtySinceOpenRef.current = true;
+      latestDraftRef.current = { storyId: activeStoryId, text, updatedAtMs: Date.now() };
       setSaveStatus('saving');
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (cloudSyncTimerRef.current) clearTimeout(cloudSyncTimerRef.current);
       const targetId = activeStoryId;
       saveTimerRef.current = setTimeout(() => {
-        persistStoryDraft(targetId, text);
-      }, 1500);
+        persistStoryDraft(targetId, text, undefined, { syncToCloud: false });
+      }, AUTO_SAVE_DEBOUNCE_MS);
+      cloudSyncTimerRef.current = setTimeout(() => {
+        persistStoryDraft(targetId, text, undefined, { syncToCloud: true });
+      }, 1000);
     },
     [activeStoryId, persistStoryDraft]
   );
@@ -779,10 +848,15 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
+    if (cloudSyncTimerRef.current) {
+      clearTimeout(cloudSyncTimerRef.current);
+      cloudSyncTimerRef.current = null;
+    }
     paperRef.current?.setText('');
     setCurrentDraftText('');
     setCurrentWordCount(0);
-    latestDraftRef.current = { storyId: activeStoryId, text: '' };
+    isDirtySinceOpenRef.current = false;
+    latestDraftRef.current = { storyId: activeStoryId, text: '', updatedAtMs: Date.now() };
     persistStoryDraft(activeStoryId, '', { completed: false, aiReview: null });
     setConfirmResetDraft(false);
     setAiError(null);
@@ -928,30 +1002,21 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
   // =========================================================================
   if (isLoadingData) {
     return (
-      <div className="w-full space-y-5">
-        <div className="border-2 border-[#2b2418] bg-[#F4EFE6] p-6 shadow-[4px_4px_0px_#2b2418]">
-          <div className="flex items-center gap-3">
-            <Loader2 className="w-5 h-5 animate-spin text-[#B32624]" />
-            <div>
-              <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#A67C37]">
-                BÀN BIÊN DỊCH • ĐANG MỞ KHO TƯ LIỆU
-              </p>
-              <p className="font-serif text-lg font-bold text-[#1C1917]">
-                Đang nạp 50 bài phóng sự Việt – Anh...
-              </p>
-            </div>
-          </div>
+      <div className="w-full space-y-5 animate-pulse">
+        <div className="h-28 border border-[#1C1917]/25 bg-[#F4EFE6] p-6 space-y-3 rounded-none">
+          <div className="h-4 w-48 bg-[#EAE2D1]" />
+          <div className="h-7 w-72 bg-[#EAE2D1]" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-48 border-[1.5px] border-[#2b2418]/40 bg-[#fbf6e8]/80 p-4 animate-pulse"
+              className="h-48 border border-[#1C1917]/25 bg-[#F4EFE6] p-4 rounded-none space-y-3"
             >
-              <div className="h-4 w-20 bg-[#d8ccb0] mb-3" />
-              <div className="h-6 w-4/5 bg-[#d8ccb0] mb-2" />
-              <div className="h-4 w-full bg-[#e6dcc6] mb-1.5" />
-              <div className="h-4 w-3/4 bg-[#e6dcc6]" />
+              <div className="h-4 w-20 bg-[#EAE2D1]" />
+              <div className="h-6 w-4/5 bg-[#EAE2D1]" />
+              <div className="h-4 w-full bg-[#EAE2D1]" />
+              <div className="h-4 w-3/4 bg-[#EAE2D1]" />
             </div>
           ))}
         </div>
@@ -1052,14 +1117,18 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
               <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#6d604e] px-1.5">
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    saveStatus === 'saving' ? 'bg-[#A67C37] animate-pulse' : 'bg-[#3f6a46]'
+                    saveStatus === 'saving'
+                      ? 'bg-[#A67C37] animate-pulse'
+                      : saveStatus === 'synced'
+                        ? 'bg-[#3f6a46]'
+                        : 'bg-[#A67C37]'
                   }`}
                 />
                 {saveStatus === 'saving'
                   ? 'Đang lưu...'
                   : saveStatus === 'synced'
                     ? 'Đã đồng bộ'
-                    : 'Đã lưu nháp'}
+                    : 'Đã lưu trên máy (Chờ đồng bộ)'}
               </span>
 
               {/* Pencil Sound Toggle */}
@@ -1678,7 +1747,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
         {/* Left (8 cols) — Main Broadsheet Hero Banner */}
         <section
           aria-label="Bàn Biên Dịch Hero Banner"
-          className="lg:col-span-8 relative overflow-hidden border border-[#1c1917] bg-[#f4e8ce] shadow-[4px_4px_0_#1c1917] flex flex-col justify-center"
+          className="lg:col-span-8 relative overflow-hidden border border-[#1c1917] bg-[#F4EFE6] shadow-[4px_4px_0_#1c1917] aspect-[16/7] min-h-[240px] flex flex-col justify-center"
         >
           {/* Full-Bleed Vintage Editorial Sydney Opera House Banner */}
           <img
@@ -2019,7 +2088,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
               <article
                 key={story.id}
                 onClick={() => handleOpenStory(story)}
-                className="group relative flex flex-col newspaper-card border-2 border-[#181614] rounded-none shadow-[3px_3px_0px_#181614] hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#181614] hover:border-[#C92532] transition-all duration-150 p-1.5 cursor-pointer"
+                className="group relative flex flex-col newspaper-card border-2 border-[#181614] rounded-none shadow-[3px_3px_0px_#181614] hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#181614] hover:border-[#C92532] active:scale-[0.98] transition-all duration-150 ease-out p-1.5 cursor-pointer"
               >
                 <div className="relative border border-[#493B2D]/80 bg-[#F1E7D3] group-hover:bg-[#F5ECD9] flex flex-col justify-between h-full p-4 transition-colors">
                   {/* Top Editorial Folio Strip */}

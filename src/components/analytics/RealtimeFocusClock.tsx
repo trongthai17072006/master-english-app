@@ -107,26 +107,23 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
       </div>
 
       <div
-        className="w-full rounded-[4px] p-4 sm:p-5 text-[#181614] border border-[#6E5A44] shadow-[0_8px_20px_rgba(18,14,10,0.38),inset_0_1px_0_rgba(255,248,234,0.65),inset_0_0_26px_rgba(120,90,52,0.16)] relative overflow-hidden bg-[#EADBC0]"
-        style={{ backgroundColor: '#EADBC0', backgroundImage: 'var(--fiber), var(--grain)' }}
+        className="w-full rounded-none p-4 sm:p-5 text-[#1C1917] border border-[#1C1917] relative overflow-hidden bg-[#F4EFE6]"
       >
-        {/* Header bar with Crimson Red Ribbon */}
-        <div className="flex items-center justify-between gap-2 mb-3 pt-1 relative z-10">
+        {/* Header bar with Crimson Red Editorial Marker */}
+        <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[#1C1917] relative z-10">
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative inline-flex items-center px-3.5 py-1 bg-[#991B1B] text-[#F5EBD6] font-oswald text-xs font-bold uppercase tracking-wider border border-[#3E2723] rounded-[2px] shadow-[0_2px_4px_rgba(0,0,0,0.3)]">
+            <div className="text-xs font-semibold uppercase tracking-widest text-[#1C1917]">
+              <span className="text-[#991B1B] mr-1">*</span>
               <span>REAL-TIME FOCUS CLOCK</span>
             </div>
             {isSessionActive && (
-              <span className="flex items-center gap-1.5 text-[10px] font-bold text-[#F1E7D3] bg-[#181614] px-2.5 py-0.5 rounded-[4px]">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#C92532] opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#C92532]" />
-                </span>
+              <span className="flex items-center gap-1.5 text-[10px] font-bold text-[#F4EFE6] bg-[#1C1917] px-2 py-0.5 rounded-none border border-[#1C1917]">
+                <span className="inline-block w-1.5 h-1.5 bg-[#991B1B]" />
                 LIVE
               </span>
             )}
             {isSessionPaused && (
-              <span className="text-[10px] font-bold text-[#181614] bg-[#DCC9A8] border border-[#493B2D] px-2.5 py-0.5 rounded-[4px]">
+              <span className="text-[10px] font-bold text-[#1C1917] bg-[#EAE2D1] border border-[#1C1917] px-2 py-0.5 rounded-none">
                 TẠM DỪNG
               </span>
             )}
@@ -136,7 +133,7 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
             type="button"
             onClick={() => setShowTooltip(!showTooltip)}
             aria-label="Giải thích cơ chế đồng hồ"
-            className="w-6 h-6 rounded-full border border-[#493B2D] bg-[#DFC9A6] text-[#181614] hover:bg-[#991B1B] hover:text-[#F1E7D3] transition-colors flex items-center justify-center cursor-pointer"
+            className="w-6 h-6 rounded-none border border-[#1C1917] bg-[#EAE2D1] text-[#1C1917] hover:bg-[#991B1B] hover:text-[#F4EFE6] transition-all duration-150 ease-out active:scale-[0.98] flex items-center justify-center cursor-pointer"
             title="Giải thích cơ chế đồng hồ đếm xuôi & đếm ngược đồng bộ"
           >
             <Info className="w-3.5 h-3.5" />
@@ -147,12 +144,13 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
       <AnimatePresence>
         {showTooltip && (
           <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.96 }}
-            className="mb-3 p-3 rounded-[8px] bg-[#E9DCC2] border border-[#493B2D] text-xs text-[#181614] leading-relaxed relative z-20"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.15 }}
+            className="mb-3 p-3 rounded-none bg-[#EAE2D1] border border-[#1C1917] text-xs text-[#1C1917] leading-relaxed relative z-20"
           >
-            <div className="font-bold text-[#C92532] flex items-center gap-1.5 mb-1">
+            <div className="font-bold text-[#991B1B] flex items-center gap-1.5 mb-1">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Đồng bộ 100% với Đồng hồ Trang Chủ:</span>
             </div>
@@ -243,28 +241,28 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
         </div>
 
         {/* Dual Synchronized Metrics Strip (Elapsed vs Remaining) */}
-        <div className="mt-2.5 grid grid-cols-2 gap-2 w-full">
-          <div className="rounded-[6px] bg-[#E9DCC2] border border-[#493B2D]/60 px-2.5 py-2 text-center">
-            <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-[#C92532]">
+        <div className="mt-2.5 grid grid-cols-2 divide-x divide-[#1C1917] border border-[#1C1917] bg-[#EAE2D1] w-full rounded-none">
+          <div className="px-2.5 py-2 text-center">
+            <span className="block text-[9.5px] font-semibold uppercase tracking-widest text-[#991B1B]">
               THỜI GIAN ĐÃ TẬP TRUNG
             </span>
-            <span className="font-mono text-xs sm:text-sm font-black text-[#181614] tabular-nums">
+            <span className="font-mono text-xs sm:text-sm font-black text-[#1C1917] tabular-nums">
               {formatDurationLabel(liveSeconds)} ({progressPercent}%)
             </span>
           </div>
-          <div className="rounded-[6px] bg-[#E9DCC2] border border-[#493B2D]/60 px-2.5 py-2 text-center">
-            <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-[#51483D]">
+          <div className="px-2.5 py-2 text-center">
+            <span className="block text-[9.5px] font-semibold uppercase tracking-widest text-[#57534E]">
               THỜI GIAN CÒN LẠI CỦA PHIÊN
             </span>
-            <span className="font-mono text-xs sm:text-sm font-black text-[#181614] tabular-nums">
+            <span className="font-mono text-xs sm:text-sm font-black text-[#1C1917] tabular-nums">
               {formatDurationLabel(remainingSeconds)}
             </span>
           </div>
         </div>
 
-        {/* Mascot Status Row beneath the ring matching PDF Page 7 Top */}
-        <div className="mt-3 flex items-center gap-3 w-full p-2.5 rounded-[2px] bg-[#E9DCC2] border border-[#181614] shadow-[2px_2px_0px_#181614]">
-          <div className="relative w-14 h-14 border border-[#181614] bg-[#F1E7D3] overflow-hidden shrink-0">
+        {/* Mascot Status Row beneath the ring */}
+        <div className="mt-3 flex items-center gap-3 w-full p-2.5 rounded-none bg-[#EAE2D1] border border-[#1C1917]">
+          <div className="relative w-14 h-14 aspect-square border border-[#1C1917] bg-[#F4EFE6] overflow-hidden shrink-0 rounded-none">
             <img
               src={
                 isSessionActive
@@ -279,12 +277,12 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
           </div>
 
           <div className="min-w-0 text-left">
-            <p className="text-xs font-bold text-[#181614] leading-snug">
+            <p className="text-xs font-bold text-[#1C1917] leading-snug">
               {isSessionActive
                 ? `Đang đếm xuôi: ${formatDurationLabel(liveSeconds)} • Còn lại ${formatDurationLabel(remainingSeconds)}`
                 : 'Đồng bộ thời gian thực với Trang Chủ'}
             </p>
-            <p className="font-serif italic font-bold text-xs sm:text-sm text-[#C92532] mt-0.5">
+            <p className="font-serif italic font-bold text-xs sm:text-sm text-[#991B1B] mt-0.5">
               “Học hôm nay, vững tương lai.”
             </p>
           </div>
@@ -292,10 +290,10 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
       </div>
 
       {/* Target session selector pills */}
-      <div className="mt-3 pt-2.5 border-t border-[#493B2D]/35">
-        <div className="flex items-center gap-1.5 text-xs font-bold mb-2 text-[#181614]">
-          <Target className="w-3.5 h-3.5 text-[#C92532]" />
-          <span>Chọn mục tiêu phiên:</span>
+      <div className="mt-3 pt-2.5 border-t border-dotted border-[#1C1917]/50">
+        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest mb-2 text-[#1C1917]">
+          <span className="text-[#991B1B]">*</span>
+          <span>MỤC TIÊU PHIÊN:</span>
         </div>
         <div className="grid grid-cols-4 gap-2">
           {[15, 25, 45, 60].map(mins => {
@@ -305,10 +303,10 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
                 key={mins}
                 type="button"
                 onClick={() => setTargetMinutes(mins)}
-                className={`font-mono py-1.5 px-2 rounded-[6px] text-xs font-extrabold transition-all border cursor-pointer ${
+                className={`font-mono py-1.5 px-2 rounded-none text-xs font-bold border border-[#1C1917] cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out ${
                   isSelected
-                    ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-[1px_1px_0px_#181614]'
-                    : 'bg-[#E9DCC2] text-[#181614] border-[#493B2D] hover:border-[#C92532]'
+                    ? 'bg-[#991B1B] text-[#F4EFE6]'
+                    : 'bg-[#EAE2D1] text-[#1C1917] hover:bg-[#DDD3BE]'
                 }`}
               >
                 {mins}m
@@ -324,10 +322,10 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
           <button
             type="button"
             onClick={() => startSession('Academic Focus', targetMinutes)}
-            className="w-full py-2.5 px-4 rounded-[8px] bg-[#C92532] hover:bg-[#991D27] active:translate-y-0.5 text-[#F1E7D3] border border-[#181614] font-extrabold text-xs sm:text-sm shadow-[2px_2px_0px_#181614] transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-widest text-xs transition-all duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
           >
-            <Play className="w-4 h-4 fill-[#F1E7D3] shrink-0" />
-            <span>Bắt Đầu Phiên Học Mới</span>
+            <Play className="w-3.5 h-3.5 fill-[#F4EFE6] shrink-0" />
+            <span>BẮT ĐẦU PHIÊN HỌC MỚI</span>
           </button>
         ) : (
           <div className="grid grid-cols-2 gap-2">
@@ -335,29 +333,29 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
               <button
                 type="button"
                 onClick={pauseSession}
-                className="py-2.5 px-3 rounded-[8px] bg-[#181614] hover:bg-[#2E2924] text-[#F1E7D3] border border-[#181614] font-extrabold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2.5 px-3 rounded-none bg-[#1C1917] hover:bg-[#2E2924] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-wider text-xs transition-all duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Pause className="w-3.5 h-3.5 fill-[#F1E7D3] shrink-0" />
-                <span>Tạm Dừng</span>
+                <Pause className="w-3.5 h-3.5 fill-[#F4EFE6] shrink-0" />
+                <span>TẠM DỪNG</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={resumeSession}
-                className="py-2.5 px-3 rounded-[8px] bg-[#181614] hover:bg-[#2E2924] text-[#F1E7D3] border border-[#181614] font-extrabold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2.5 px-3 rounded-none bg-[#1C1917] hover:bg-[#2E2924] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-wider text-xs transition-all duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Play className="w-3.5 h-3.5 fill-[#F1E7D3] shrink-0" />
-                <span>Tiếp Tục</span>
+                <Play className="w-3.5 h-3.5 fill-[#F4EFE6] shrink-0" />
+                <span>TIẾP TỤC</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={handleEndAndSave}
-              className="py-2.5 px-3 rounded-[8px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border border-[#181614] font-extrabold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              className="py-2.5 px-3 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-wider text-xs transition-all duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Square className="w-3.5 h-3.5 fill-[#F1E7D3] shrink-0" />
-              <span>Kết Thúc & Lưu</span>
+              <Square className="w-3.5 h-3.5 fill-[#F4EFE6] shrink-0" />
+              <span>KẾT THÚC &amp; LƯU</span>
             </button>
           </div>
         )}
@@ -369,9 +367,9 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 4 }}
-              className="p-2.5 rounded-[6px] bg-[#E9DCC2] border border-[#2E5A36] text-[11px] font-bold text-[#2E5A36] flex items-center justify-center gap-1.5"
+              className="p-2.5 rounded-none bg-[#EAE2D1] border border-[#1C1917] text-[11px] font-bold text-[#1C1917] flex items-center justify-center gap-1.5"
             >
-              <Check className="w-3.5 h-3.5" />
+              <Check className="w-3.5 h-3.5 text-[#991B1B]" />
               <span>Đã lưu phiên học thực tế vào hệ thống!</span>
             </motion.div>
           )}

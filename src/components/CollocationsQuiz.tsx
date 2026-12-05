@@ -1,7 +1,15 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { CheckCircle2, XCircle, ArrowLeft, ArrowRight, RotateCcw, Volume2 } from 'lucide-react';
-import vocabDatabaseRaw from '../data/vocabDatabase.json';
-import { COLLOCATION_QUESTIONS, CollocationQuestion, VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
+import {
+  COLLOCATION_QUESTIONS,
+  CollocationQuestion,
+  VOCAB_DATABASE,
+  VocabItem,
+  RAW_VOCAB_EXTRA_MAP,
+  ensureVocabDatabaseLoaded,
+  getVocabDatabaseVersion,
+  VOCAB_DB_LOADED_EVENT
+} from '../data/vocabularyData';
 import { EXTRA_COLLOCATION_QUESTIONS } from '../data/doubledWorkspaceData';
 import {
   getMergedVocabularyPool,
@@ -25,17 +33,6 @@ interface CollocationsQuizProps {
   onMasteryChange?: () => void;
   onBackToDashboard?: () => void;
 }
-
-const RAW_TOPIC_BY_WORD: Map<string, string> = (() => {
-  const m = new Map<string, string>();
-  const list = Array.isArray(vocabDatabaseRaw) ? (vocabDatabaseRaw as any[]) : [];
-  for (const item of list) {
-    if (item && typeof item.word === 'string' && typeof item.topic === 'string') {
-      m.set(item.word.trim().toLowerCase(), item.topic.trim().toLowerCase());
-    }
-  }
-  return m;
-})();
 
 const TOPICS = [
   { id: 'all', label: 'Tất cả chủ đề' },
@@ -190,28 +187,36 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
     wordProgressMapRef.current = wordProgressMap;
   }, [wordProgressMap]);
 
+  const [vocabDbVer, setVocabDbVer] = useState<number>(() => getVocabDatabaseVersion());
+
   useEffect(() => {
+    void ensureVocabDatabaseLoaded();
+    const onDbLoaded = () => setVocabDbVer(getVocabDatabaseVersion());
     const refreshCustom = () => setCustomVocab(loadCustomContentStore().customVocab);
+    window.addEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
     window.addEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
-    return () => window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
+    return () => {
+      window.removeEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
+      window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
+    };
   }, []);
 
   const allVocab = useMemo<VocabItem[]>(() => {
     const merged = getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
     return filterQuizPool(merged, 8);
-  }, [customVocab]);
+  }, [customVocab, vocabDbVer]);
 
   const filteredVocab = useMemo<VocabItem[]>(() => {
     return allVocab.filter(v => {
       if (selectedLevel !== 'all' && v.level !== selectedLevel) return false;
       if (selectedTopic !== 'all') {
         const hasTag = v.tags && v.tags.some(t => t.toLowerCase().includes(selectedTopic));
-        const rawTopic = RAW_TOPIC_BY_WORD.get(v.word.trim().toLowerCase()) || '';
+        const rawTopic = RAW_VOCAB_EXTRA_MAP.get(v.word.trim().toLowerCase())?.topic || '';
         if (!hasTag && !rawTopic.includes(selectedTopic)) return false;
       }
       return true;
     });
-  }, [allVocab, selectedLevel, selectedTopic]);
+  }, [allVocab, selectedLevel, selectedTopic, vocabDbVer]);
 
   const loadFreshQuestions = useCallback(() => {
     const activePool = filteredVocab.length >= 8 ? filteredVocab : allVocab;

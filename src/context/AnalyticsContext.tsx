@@ -34,7 +34,11 @@ import {
   triggerPostSessionAutoEmail,
   AutoEmailResult
 } from '../services/gmailService';
-import { VOCAB_DATABASE } from '../data/vocabularyData';
+import {
+  VOCAB_DATABASE,
+  getVocabDatabaseVersion,
+  VOCAB_DB_LOADED_EVENT
+} from '../data/vocabularyData';
 import { getOxford30AsVocabItems } from '../data/academicLexiconEnrichment';
 import { getMistakes, getPendingMistakesCount } from '../utils/storage';
 import {
@@ -336,6 +340,13 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   });
 
   const [grandMasterVersion, setGrandMasterVersion] = useState<number>(() => getGrandMasterVersion());
+  const [vocabDbVersion, setVocabDbVersion] = useState<number>(() => getVocabDatabaseVersion());
+
+  useEffect(() => {
+    const onVocabDbLoaded = () => setVocabDbVersion(getVocabDatabaseVersion());
+    window.addEventListener(VOCAB_DB_LOADED_EVENT, onVocabDbLoaded);
+    return () => window.removeEventListener(VOCAB_DB_LOADED_EVENT, onVocabDbLoaded);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onGrandMasterLoaded(() => {
@@ -1378,8 +1389,8 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     for (const item of VOCAB_DATABASE) {
       if (item.word) seen.add(item.word.toLowerCase().trim());
     }
-    return seen.size || 4197;
-  }, [grandMasterVersion]);
+    return seen.size || 5213;
+  }, [grandMasterVersion, vocabDbVersion]);
 
   const { currentStreak: sessionStreak, bestStreak: sessionBestStreak } = React.useMemo(
     () => calculateRealStreak(completedSessions),

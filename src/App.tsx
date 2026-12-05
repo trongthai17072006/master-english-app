@@ -41,19 +41,19 @@ const SessionSummaryModal = lazyWithRetry(() =>
   import('./components/SessionSummaryModal').then((m) => ({ default: m.SessionSummaryModal }))
 );
 
-function EditorialRouteFallback({ label = 'Đang dàn trang tòa soạn...' }: { label?: string }) {
+function EditorialRouteFallback() {
   return (
-    <div className="w-full min-h-[55vh] flex items-center justify-center p-6">
-      <div className="newspaper-card border-2 border-[#181614] rounded-none shadow-[4px_4px_0px_#181614] p-1.5 w-full max-w-sm">
-        <div className="border border-[#493B2D] bg-[#F9F5EC] px-6 py-5 text-center space-y-2.5">
-          <div className="inline-block px-2.5 py-0.5 bg-[#181614] text-[#F1E7D3] font-mono text-[10px] font-bold uppercase tracking-widest">
-            MASTER ENGLISH PRESS
-          </div>
-          <p className="font-serif font-bold text-base text-[#181614]">{label}</p>
-          <div className="w-full h-1.5 bg-[#DCC9A8] border border-[#493B2D] overflow-hidden">
-            <div className="h-full w-2/5 bg-[#C92532] animate-pulse" />
-          </div>
+    <div className="w-full min-h-[60vh] bg-[#F4EFE6] p-4 sm:p-8 space-y-5 animate-pulse">
+      <div className="max-w-6xl mx-auto space-y-4">
+        <div className="h-8 w-56 bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
+        <div className="h-36 w-full bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="h-28 bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
+          <div className="h-28 bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
+          <div className="h-28 bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
+          <div className="h-28 bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
         </div>
+        <div className="h-64 w-full bg-[#EAE2D1] border border-[#1C1917]/20 rounded-none" />
       </div>
     </div>
   );
@@ -156,8 +156,24 @@ function getWorkspaceModeLabel(mode: WorkspaceMode): string {
   }
 }
 
+function normalizeCleanPathname(rawPathname: string): string {
+  let decoded = rawPathname;
+  try {
+    decoded = decodeURIComponent(rawPathname);
+  } catch {
+    decoded = rawPathname;
+  }
+  const normalized = decoded
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/\/+$/, '');
+  return normalized || '/';
+}
+
 function resolveRouteFromPath(pathname: string): ResolvedRoute {
-  const clean = pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  const clean = normalizeCleanPathname(pathname);
   if (clean === '/' || clean === '/home') {
     return {
       view: 'home',
@@ -182,7 +198,7 @@ function resolveRouteFromPath(pathname: string): ResolvedRoute {
       label: 'Lộ Trình 60 Ngày IELTS'
     };
   }
-  if (clean === '/dictionary' || clean === '/tu-dien') {
+  if (clean === '/dictionary' || clean === '/tu-dien' || clean === '/total-repository') {
     return {
       view: 'workspace',
       mode: 'directory',
@@ -206,7 +222,63 @@ function resolveRouteFromPath(pathname: string): ResolvedRoute {
       label: 'Bàn Biên Dịch — Luyện Viết Việt-Anh'
     };
   }
-  if (clean === '/analytics' || clean === '/schedule') {
+  if (clean === '/speed-quiz' || clean === '/kho-chu') {
+    return {
+      view: 'workspace',
+      mode: 'speed',
+      isProtected: true,
+      label: 'Kho Chữ & Thuật Ngữ'
+    };
+  }
+  if (clean === '/academic-topics' || clean === '/chuyen-de') {
+    return {
+      view: 'workspace',
+      mode: 'context',
+      isProtected: true,
+      label: 'Chuyên Đề Học Thuật'
+    };
+  }
+  if (clean === '/structures' || clean === '/quy-chuan-hanh-van') {
+    return {
+      view: 'workspace',
+      mode: 'structures',
+      isProtected: true,
+      label: 'Quy Chuẩn Hành Văn'
+    };
+  }
+  if (clean === '/collocations' || clean === '/phoi-ngu') {
+    return {
+      view: 'workspace',
+      mode: 'collocations',
+      isProtected: true,
+      label: 'Phối Ngữ & Mạch Văn'
+    };
+  }
+  if (clean === '/distinctions' || clean === '/tham-dinh-ngu-nghia') {
+    return {
+      view: 'workspace',
+      mode: 'distinctions',
+      isProtected: true,
+      label: 'Thẩm Định Ngữ Nghĩa'
+    };
+  }
+  if (clean === '/node-matching' || clean === '/so-do-lien-doi') {
+    return {
+      view: 'workspace',
+      mode: 'matching',
+      isProtected: true,
+      label: 'Sơ Đồ Liên Đới'
+    };
+  }
+  if (clean === '/mistakes' || clean === '/ban-dinh-chinh') {
+    return {
+      view: 'workspace',
+      mode: 'mistakes',
+      isProtected: true,
+      label: 'Bản Đính Chính'
+    };
+  }
+  if (clean === '/analytics' || clean === '/schedule' || clean === '/report') {
     return {
       view: 'analytics',
       mode: 'dashboard',
@@ -234,11 +306,35 @@ function resolveRouteFromPath(pathname: string): ResolvedRoute {
 function getPathForState(view: AppView, mode: WorkspaceMode): string {
   if (view === 'home') return '/';
   if (view === 'analytics') return '/analytics';
-  if (mode === 'challenge-60') return '/ielts-60-day';
-  if (mode === 'directory') return '/dictionary';
-  if (mode === 'flashcards') return '/the-ho-so';
-  if (mode === 'translation-desk') return '/ban-bien-dich';
-  return '/dashboard';
+  switch (mode) {
+    case 'challenge-60':
+      return '/ielts-60-day';
+    case 'directory':
+      return '/dictionary';
+    case 'flashcards':
+      return '/the-ho-so';
+    case 'translation-desk':
+      return '/ban-bien-dich';
+    case 'speed':
+      return '/speed-quiz';
+    case 'context':
+      return '/academic-topics';
+    case 'structures':
+    case 'structure':
+    case 'example-library':
+      return '/structures';
+    case 'collocations':
+      return '/collocations';
+    case 'distinctions':
+      return '/distinctions';
+    case 'matching':
+    case 'node-matching':
+      return '/node-matching';
+    case 'mistakes':
+      return '/mistakes';
+    default:
+      return '/dashboard';
+  }
 }
 
 function AppContent() {
@@ -494,9 +590,18 @@ function AppContent() {
     }
 
     if (isAuthenticated) {
-      // User is already logged in on F5 -> unlock and render their requested route directly
+      // User is already logged in on F5 -> unlock and render their requested route directly,
+      // and ensure URL is canonical without spaces (e.g. /ielts-60-day)
       setActiveView(initialRoute.view);
       setWorkspaceMode(initialRoute.mode);
+      const canonicalPath = getPathForState(initialRoute.view, initialRoute.mode);
+      if (window.location.pathname !== canonicalPath) {
+        window.history.replaceState(
+          { view: initialRoute.view, mode: initialRoute.mode },
+          '',
+          canonicalPath
+        );
+      }
     } else {
       // User is NOT logged in and tried to access /dashboard, /dictionary, /ielts-60-day, or /analytics
       // Keep them on TRANG BÌA, save their intent, replace URL to '/', and open the Auth Modal
@@ -520,6 +625,22 @@ function AppContent() {
       }
     }
   }, [isAuthReady, isAuthenticated, activeView]);
+
+  // Prewarm primary workspace & analytics chunks in idle time after login so tab switches take < 16ms
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const warmChunks = () => {
+      void import('./components/WarmLightWorkspace');
+      void import('./components/DarkSaaSAnalytics');
+      void import('./components/UserProfileDrawer');
+      void import('./components/challenge/IeltsChallengePage');
+      void import('./pages/TranslationDeskPage');
+      void import('./components/VocabDirectory');
+      void import('./components/ExpandedExamplesLibrary');
+    };
+    const timer = window.setTimeout(warmChunks, 180);
+    return () => window.clearTimeout(timer);
+  }, [isAuthenticated]);
 
   // 4. Protected Navigation & Auth Interception
   const navigateApp = useCallback(
@@ -885,20 +1006,22 @@ function AppContent() {
             fallbackTitle="Không thể tải Không Gian Học Tập"
             onReset={() => navigateApp('home')}
           >
-            <Suspense fallback={<EditorialRouteFallback label="Đang mở bàn làm việc tòa soạn..." />}>
-              <WarmLightWorkspace
-                initialMode={workspaceMode}
-                onModeChange={(mode) => {
-                  setWorkspaceMode(mode);
-                  const targetPath = getPathForState('workspace', mode);
-                  if (window.location.pathname !== targetPath) {
-                    window.history.pushState({ view: 'workspace', mode }, '', targetPath);
-                  }
-                }}
-                onOpenAnalytics={() => navigateApp('analytics')}
-                onOpenProfile={handleProtectedOpenProfile}
-                onOpenTutor={(data) => handleProtectedOpenAiTutor(data)}
-              />
+            <Suspense fallback={<EditorialRouteFallback />}>
+              <div className="editorial-screen-enter">
+                <WarmLightWorkspace
+                  initialMode={workspaceMode}
+                  onModeChange={(mode) => {
+                    setWorkspaceMode(mode);
+                    const targetPath = getPathForState('workspace', mode);
+                    if (window.location.pathname !== targetPath) {
+                      window.history.pushState({ view: 'workspace', mode }, '', targetPath);
+                    }
+                  }}
+                  onOpenAnalytics={() => navigateApp('analytics')}
+                  onOpenProfile={handleProtectedOpenProfile}
+                  onOpenTutor={(data) => handleProtectedOpenAiTutor(data)}
+                />
+              </div>
             </Suspense>
           </AppErrorBoundary>
         )}
@@ -909,12 +1032,14 @@ function AppContent() {
             fallbackTitle="Không thể tải Báo Cáo Tòa Soạn"
             onReset={() => navigateApp('workspace', 'dashboard')}
           >
-            <Suspense fallback={<EditorialRouteFallback label="Đang tổng hợp số liệu báo cáo..." />}>
-              <DarkSaaSAnalytics
-                onStartPractice={() => {
-                  navigateApp('workspace', 'dashboard');
-                }}
-              />
+            <Suspense fallback={<EditorialRouteFallback />}>
+              <div className="editorial-screen-enter">
+                <DarkSaaSAnalytics
+                  onStartPractice={() => {
+                    navigateApp('workspace', 'dashboard');
+                  }}
+                />
+              </div>
             </Suspense>
           </AppErrorBoundary>
         )}

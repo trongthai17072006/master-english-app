@@ -44,6 +44,11 @@ import {
   VINTAGE_EDITORIAL_ASSETS,
   VintageEngravingFrame
 } from '../VintageNewspaperIllustrations';
+import { dataRepository } from '../../services/dataRepository';
+import {
+  AUTO_SAVE_DEBOUNCE_MS,
+  registerImmediateUnloadFlush
+} from '../../utils/dataPreservationEngine';
 
 interface ChallengeWritingTabProps {
   day: number;
@@ -66,6 +71,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
 }) => {
   const [essayText, setEssayText] = useState<string>('');
   const [lastSavedTime, setLastSavedTime] = useState<string>('');
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<'synced' | 'pending' | 'syncing'>('pending');
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
   const [currentFeedback, setCurrentFeedback] = useState<WritingEvaluationResult | null>(null);
@@ -164,7 +170,8 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
     [essayText, dayVocabList, writingTask.keyVocabulary]
   );
 
-  // Keep latest draft in ref for unmount flush
+  // Keep latest draft in ref for unmount / unload flush
+  const isDirtyRef = useRef<boolean>(false);
   const latestDraftRef = useRef<{ day: number; text: string; vocab: string[] }>({
     day,
     text: '',
@@ -174,10 +181,34 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
     latestDraftRef.current = { day, text: essayText, vocab: usedTargetVocab };
   }, [day, essayText, usedTargetVocab]);
 
-  // Load draft & history on day switch, reset open accordions
+  // Subscribe to real Supabase sync status so UI only shows "Đã đồng bộ" on real HTTP 2xx success
   useEffect(() => {
+    const unsub = dataRepository.subscribe((snap) => {
+      if (snap.syncStatus === 'syncing') {
+        setCloudSyncStatus('syncing');
+      } else if (snap.authState === 'authenticated' && snap.syncStatus === 'synced') {
+        setCloudSyncStatus('synced');
+      } else {
+        setCloudSyncStatus('pending');
+      }
+    });
+    return unsub;
+  }, []);
+
+  // Load draft & history on day switch, flushing any pending edit on previous day first
+  useEffect(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    if (isDirtyRef.current && latestDraftRef.current.day !== day) {
+      const prev = latestDraftRef.current;
+      saveWritingDraft(prev.day, prev.text, prev.vocab);
+      isDirtyRef.current = false;
+    }
     const saved = getWritingDraft(day);
     setEssayText(saved);
+    isDirtyRef.current = false;
     const hist = getWritingHistory(day);
     setHistoryList(hist);
     setAllLogsList(
@@ -195,6 +226,24 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
     setOpenMaterialSection(null);
     setOpenParagraphIdx(null);
     setOpenOutlineSectionIdx(null);
+  }, [day]);
+
+  // Refresh from localStorage after safe cloud merge if user hasn't typed unsaved edits
+  useEffect(() => {
+    const handleCloudSynced = () => {
+      if (!isDirtyRef.current) {
+        const synced = getWritingDraft(day);
+        if (synced && synced.trim().length > 0) {
+          setEssayText(synced);
+        }
+      }
+      setHistoryList(getWritingHistory(day));
+      setAllLogsList(
+        getAllUserWritingLogs().filter(r => !r.taskType || !r.taskType.startsWith('speaking'))
+      );
+    };
+    window.addEventListener('master-english-cloud-synced', handleCloudSynced);
+    return () => window.removeEventListener('master-english-cloud-synced', handleCloudSynced);
   }, [day]);
 
   // Timer countdown
@@ -223,40 +272,44 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
   const words = essayText.trim() ? essayText.trim().split(/\s+/).filter(Boolean) : [];
   const wordCount = words.length;
 
-  // Auto-save draft with 1000ms debounce
+  // Auto-save draft immediately to localStorage with 300ms debounce
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleTextValueChange = (val: string) => {
     setEssayText(val);
+    isDirtyRef.current = true;
+    const matchedVocab = computeUsedTargetVocab(val);
+    latestDraftRef.current = { day, text: val, vocab: matchedVocab };
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
-      const matchedVocab = computeUsedTargetVocab(val);
       saveWritingDraft(day, val, matchedVocab);
+      isDirtyRef.current = false;
       const timeStr = new Date().toLocaleTimeString('vi-VN', {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit'
       });
       setLastSavedTime(timeStr);
-    }, 1000);
+    }, AUTO_SAVE_DEBOUNCE_MS);
   };
 
-  // Flush pending auto-save on unmount or beforeunload
+  // Flush pending auto-save synchronously on unmount, beforeunload, pagehide, or visibilitychange
   useEffect(() => {
-    const handleBeforeUnload = () => {
-      const cur = latestDraftRef.current;
-      if (cur.text.trim()) {
-        saveWritingDraft(cur.day, cur.text, cur.vocab);
-      }
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
+    const flushImmediate = () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      if (isDirtyRef.current) {
         const cur = latestDraftRef.current;
         saveWritingDraft(cur.day, cur.text, cur.vocab);
+        isDirtyRef.current = false;
       }
+    };
+    const unregister = registerImmediateUnloadFlush(flushImmediate);
+    return () => {
+      unregister();
+      flushImmediate();
     };
   }, []);
 
@@ -1029,7 +1082,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
         <RubyWritingBox
           value={essayText}
           onChange={handleTextValueChange}
-          placeholder="Nhập bài luận IELTS Writing Task 2 của bạn tại đây (tối thiểu 250 từ). Hệ thống tự động lưu nháp sau mỗi 1000ms..."
+          placeholder="Nhập bài luận IELTS Writing Task 2 của bạn tại đây (tối thiểu 250 từ). Hệ thống tự động lưu tức thì sau 300ms..."
           minHeight={isFocusMode ? 360 : 270}
           renderToolbar={({
             soundOn,
@@ -1099,8 +1152,16 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
                   </div>
 
                   {lastSavedTime && (
-                    <span className="text-[#2E5A36] font-semibold tabular-nums text-[11.5px]">
-                      ✓ Đã lưu {lastSavedTime}
+                    <span
+                      className={`font-semibold tabular-nums text-[11.5px] ${
+                        cloudSyncStatus === 'synced' ? 'text-[#2E5A36]' : 'text-[#8C6426]'
+                      }`}
+                    >
+                      {cloudSyncStatus === 'synced'
+                        ? `✓ Đã đồng bộ (${lastSavedTime})`
+                        : cloudSyncStatus === 'syncing'
+                          ? `Đang đồng bộ... (${lastSavedTime})`
+                          : `✓ Đã lưu trên máy (Chờ đồng bộ) • ${lastSavedTime}`}
                     </span>
                   )}
                 </div>

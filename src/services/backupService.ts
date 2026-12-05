@@ -26,6 +26,15 @@ export const ALL_BACKUP_STORAGE_KEYS = {
   ACTIVE_CHALLENGE_DAY_V1: 'master_english_active_challenge_day_v1',
   USER_WRITING_LOGS_V1: 'user_writing_logs_v1',
   VSTEP_PDF_BANK_PROGRESS_V1: 'master_english_vstep_pdf_bank_progress_v1',
+  TRANSLATION_DESK_V1: 'master_english_translation_desk_v1',
+  TRANSLATION_BOOKMARKS_V1: 'master_english_translation_bookmarks_v1',
+  MILESTONE_STORE_V1: 'master_english_milestone_store_v1',
+  READING_LISTENING_60_V1: 'ielts_challenge_60_reading_listening_v1',
+  PDF_LIB_DRAFTS_V1: 'master_english_pdf_lib_drafts_v1',
+  USER_DOCUMENTS_V1: 'master_english_user_documents_v1',
+  WORKSHOP_SUBMISSIONS_V1: 'master_english_workshop_submissions_v1',
+  CORRECTION_ITEMS_V1: 'master_english_correction_items_v1',
+  ARCHIVE_RECORD_CARDS_V1: 'master_english_archive_record_cards_v1',
 } as const;
 
 export const BACKUP_META_STORAGE_KEY = 'master_english_last_backup_meta_v1';
@@ -58,6 +67,7 @@ export interface BackupDataSummary {
   challengeWritingDraftsCount: number;
   challengeWritingSubmissionsCount: number;
   challengeMasteredVocabCount: number;
+  translationDraftsCount?: number;
   workspaceTodosCount: number;
   pdfStructuresLearnedCount: number;
   pdfStructuresSavedCount: number;
@@ -96,6 +106,15 @@ export interface MasterEnglishBackupPayload {
     master_english_pdf_lib_notes_v1?: PdfCustomSentenceNote[];
     user_writing_logs_v1?: WritingSubmissionRecord[];
     master_english_vstep_pdf_bank_progress_v1?: Record<string, any> | null;
+    master_english_translation_desk_v1?: Record<string, any> | null;
+    master_english_translation_bookmarks_v1?: number[];
+    master_english_milestone_store_v1?: Record<string, any> | null;
+    ielts_challenge_60_reading_listening_v1?: Record<string, any> | null;
+    master_english_pdf_lib_drafts_v1?: Record<string, any> | null;
+    master_english_user_documents_v1?: Record<string, any> | null;
+    master_english_workshop_submissions_v1?: any[];
+    master_english_correction_items_v1?: any[];
+    master_english_archive_record_cards_v1?: Record<string, any> | null;
   };
   rawStorageSnapshot: Record<string, string | null>;
 }
@@ -206,6 +225,13 @@ export function computeSummaryFromData(data: MasterEnglishBackupPayload['data'])
     ? data.master_english_pdf_lib_notes_v1
     : [];
   const pdfActive = data.master_english_pdf_lib_active_v2 || 'pdf-item-1';
+  const translationDeskObj =
+    data.master_english_translation_desk_v1 && typeof data.master_english_translation_desk_v1 === 'object'
+      ? data.master_english_translation_desk_v1
+      : {};
+  const translationDraftsCount = Object.values(translationDeskObj).filter(
+    (rec: any) => rec && typeof rec.text === 'string' && rec.text.trim().length > 0
+  ).length;
 
   return {
     completedSessionsCount: sessions.length,
@@ -217,9 +243,10 @@ export function computeSummaryFromData(data: MasterEnglishBackupPayload['data'])
     mistakesCount: mistakes.length,
     quizzesTaken,
     challengeCompletedDaysCount,
-    challengeWritingDraftsCount,
+    challengeWritingDraftsCount: challengeWritingDraftsCount + translationDraftsCount,
     challengeWritingSubmissionsCount,
     challengeMasteredVocabCount,
+    translationDraftsCount,
     workspaceTodosCount: todos.length,
     pdfStructuresLearnedCount: pdfLearned.length,
     pdfStructuresSavedCount: pdfSaved.length,
@@ -312,6 +339,42 @@ export function collectCurrentLocalData(): {
     master_english_vstep_pdf_bank_progress_v1: safeParseJson<Record<string, any> | null>(
       rawStorageSnapshot[ALL_BACKUP_STORAGE_KEYS.VSTEP_PDF_BANK_PROGRESS_V1],
       null
+    ),
+    master_english_translation_desk_v1: safeParseJson<Record<string, any> | null>(
+      rawStorageSnapshot[ALL_BACKUP_STORAGE_KEYS.TRANSLATION_DESK_V1],
+      {}
+    ),
+    master_english_translation_bookmarks_v1: safeParseJson<number[]>(
+      rawStorageSnapshot[ALL_BACKUP_STORAGE_KEYS.TRANSLATION_BOOKMARKS_V1],
+      []
+    ),
+    master_english_milestone_store_v1: safeParseJson<Record<string, any> | null>(
+      rawStorageSnapshot[ALL_BACKUP_STORAGE_KEYS.MILESTONE_STORE_V1],
+      null
+    ),
+    ielts_challenge_60_reading_listening_v1: safeParseJson<Record<string, any> | null>(
+      rawStorageSnapshot[ALL_BACKUP_STORAGE_KEYS.READING_LISTENING_60_V1],
+      null
+    ),
+    master_english_pdf_lib_drafts_v1: safeParseJson<Record<string, any> | null>(
+      rawStorageSnapshot[ALL_BACKUP_STORAGE_KEYS.PDF_LIB_DRAFTS_V1],
+      {}
+    ),
+    master_english_user_documents_v1: safeParseJson<Record<string, any> | null>(
+      rawStorageSnapshot[ALL_BACKUP_STORAGE_KEYS.USER_DOCUMENTS_V1],
+      {}
+    ),
+    master_english_workshop_submissions_v1: safeParseJson<any[]>(
+      rawStorageSnapshot[ALL_BACKUP_STORAGE_KEYS.WORKSHOP_SUBMISSIONS_V1],
+      []
+    ),
+    master_english_correction_items_v1: safeParseJson<any[]>(
+      rawStorageSnapshot[ALL_BACKUP_STORAGE_KEYS.CORRECTION_ITEMS_V1],
+      []
+    ),
+    master_english_archive_record_cards_v1: safeParseJson<Record<string, any> | null>(
+      rawStorageSnapshot[ALL_BACKUP_STORAGE_KEYS.ARCHIVE_RECORD_CARDS_V1],
+      {}
     ),
   };
 
@@ -475,6 +538,34 @@ export function validateBackupJson(rawText: string): BackupValidationResult {
       ? data.user_writing_logs_v1
       : [],
     master_english_vstep_pdf_bank_progress_v1: data.master_english_vstep_pdf_bank_progress_v1 || null,
+    master_english_translation_desk_v1:
+      data.master_english_translation_desk_v1 && typeof data.master_english_translation_desk_v1 === 'object'
+        ? data.master_english_translation_desk_v1
+        : {},
+    master_english_translation_bookmarks_v1: Array.isArray(data.master_english_translation_bookmarks_v1)
+      ? data.master_english_translation_bookmarks_v1
+      : [],
+    master_english_milestone_store_v1: data.master_english_milestone_store_v1 || null,
+    ielts_challenge_60_reading_listening_v1: data.ielts_challenge_60_reading_listening_v1 || null,
+    master_english_pdf_lib_drafts_v1:
+      data.master_english_pdf_lib_drafts_v1 && typeof data.master_english_pdf_lib_drafts_v1 === 'object'
+        ? data.master_english_pdf_lib_drafts_v1
+        : {},
+    master_english_user_documents_v1:
+      data.master_english_user_documents_v1 && typeof data.master_english_user_documents_v1 === 'object'
+        ? data.master_english_user_documents_v1
+        : {},
+    master_english_workshop_submissions_v1: Array.isArray(data.master_english_workshop_submissions_v1)
+      ? data.master_english_workshop_submissions_v1
+      : [],
+    master_english_correction_items_v1: Array.isArray(data.master_english_correction_items_v1)
+      ? data.master_english_correction_items_v1
+      : [],
+    master_english_archive_record_cards_v1:
+      data.master_english_archive_record_cards_v1 &&
+      typeof data.master_english_archive_record_cards_v1 === 'object'
+        ? data.master_english_archive_record_cards_v1
+        : {},
   };
 
   const recomputedChecksum = computeChecksum(JSON.stringify(data));
@@ -616,6 +707,36 @@ export function restoreFromBackupPayload(
         localStorage.setItem(
           ALL_BACKUP_STORAGE_KEYS.VSTEP_PDF_BANK_PROGRESS_V1,
           JSON.stringify(incoming.master_english_vstep_pdf_bank_progress_v1)
+        );
+      }
+      if (incoming.master_english_translation_desk_v1) {
+        localStorage.setItem(
+          ALL_BACKUP_STORAGE_KEYS.TRANSLATION_DESK_V1,
+          JSON.stringify(incoming.master_english_translation_desk_v1)
+        );
+      }
+      if (incoming.master_english_translation_bookmarks_v1) {
+        localStorage.setItem(
+          ALL_BACKUP_STORAGE_KEYS.TRANSLATION_BOOKMARKS_V1,
+          JSON.stringify(incoming.master_english_translation_bookmarks_v1)
+        );
+      }
+      if (incoming.master_english_milestone_store_v1) {
+        localStorage.setItem(
+          ALL_BACKUP_STORAGE_KEYS.MILESTONE_STORE_V1,
+          JSON.stringify(incoming.master_english_milestone_store_v1)
+        );
+      }
+      if (incoming.ielts_challenge_60_reading_listening_v1) {
+        localStorage.setItem(
+          ALL_BACKUP_STORAGE_KEYS.READING_LISTENING_60_V1,
+          JSON.stringify(incoming.ielts_challenge_60_reading_listening_v1)
+        );
+      }
+      if (incoming.master_english_pdf_lib_drafts_v1) {
+        localStorage.setItem(
+          ALL_BACKUP_STORAGE_KEYS.PDF_LIB_DRAFTS_V1,
+          JSON.stringify(incoming.master_english_pdf_lib_drafts_v1)
         );
       }
     } else {
@@ -770,7 +891,13 @@ export function restoreFromBackupPayload(
         Object.entries(cChal?.writingDrafts || {}).forEach(([dayStr, draft]) => {
           const d = Number(dayStr);
           const existingDraft = mergedDrafts[d];
-          if (!existingDraft || (draft?.text?.length || 0) >= (existingDraft?.text?.length || 0)) {
+          const curSaved = Number(draft?.lastSaved || 0);
+          const incSaved = Number(existingDraft?.lastSaved || 0);
+          if (
+            !existingDraft ||
+            (curSaved >= incSaved && (draft?.text?.trim()?.length || 0) > 0) ||
+            !(existingDraft?.text?.trim()?.length > 0)
+          ) {
             mergedDrafts[d] = draft;
           }
         });
@@ -918,6 +1045,71 @@ export function restoreFromBackupPayload(
         ALL_BACKUP_STORAGE_KEYS.PDF_LIB_NOTES_V1,
         JSON.stringify(Array.from(noteMap.values()))
       );
+
+      // 12. Merge Translation Desk Manuscripts (`master_english_translation_desk_v1`) by updatedAt
+      const mergedTranslationDesk: Record<string, any> = {
+        ...(incoming.master_english_translation_desk_v1 || {}),
+      };
+      Object.entries(current.master_english_translation_desk_v1 || {}).forEach(([storyId, curRec]) => {
+        if (!curRec) return;
+        const incRec = mergedTranslationDesk[storyId];
+        if (!incRec) {
+          mergedTranslationDesk[storyId] = curRec;
+        } else {
+          const curTs =
+            typeof curRec.updatedAt === 'number'
+              ? curRec.updatedAt
+              : Date.parse(String(curRec.updatedAt || '')) || 0;
+          const incTs =
+            typeof incRec.updatedAt === 'number'
+              ? incRec.updatedAt
+              : Date.parse(String(incRec.updatedAt || '')) || 0;
+          const curHasText = Boolean((curRec.text || '').trim());
+          const incHasText = Boolean((incRec.text || '').trim());
+          if ((curHasText && !incHasText) || curTs >= incTs) {
+            mergedTranslationDesk[storyId] = {
+              ...incRec,
+              ...curRec,
+              completed: Boolean(curRec.completed || incRec.completed),
+            };
+          }
+        }
+      });
+      if (Object.keys(mergedTranslationDesk).length > 0) {
+        localStorage.setItem(
+          ALL_BACKUP_STORAGE_KEYS.TRANSLATION_DESK_V1,
+          JSON.stringify(mergedTranslationDesk)
+        );
+      }
+
+      const mergedBookmarks = Array.from(
+        new Set([
+          ...(current.master_english_translation_bookmarks_v1 || []),
+          ...(incoming.master_english_translation_bookmarks_v1 || []),
+        ])
+      );
+      if (mergedBookmarks.length > 0) {
+        localStorage.setItem(
+          ALL_BACKUP_STORAGE_KEYS.TRANSLATION_BOOKMARKS_V1,
+          JSON.stringify(mergedBookmarks)
+        );
+      }
+
+      if (current.master_english_pdf_lib_drafts_v1 || incoming.master_english_pdf_lib_drafts_v1) {
+        const mergedPdfDrafts: Record<string, any> = {
+          ...(incoming.master_english_pdf_lib_drafts_v1 || {}),
+        };
+        Object.entries(current.master_english_pdf_lib_drafts_v1 || {}).forEach(([sid, curD]) => {
+          const incD = mergedPdfDrafts[sid];
+          if (!incD || Number(curD?.updatedAt || 0) >= Number(incD?.updatedAt || 0)) {
+            mergedPdfDrafts[sid] = curD;
+          }
+        });
+        localStorage.setItem(
+          ALL_BACKUP_STORAGE_KEYS.PDF_LIB_DRAFTS_V1,
+          JSON.stringify(mergedPdfDrafts)
+        );
+      }
     }
 
     if (typeof window !== 'undefined') {

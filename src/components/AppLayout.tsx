@@ -305,7 +305,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           onBlur={handleHideTooltip}
           title={item.label}
           aria-label={item.label}
-          className={`relative w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[2px] transition-all cursor-pointer ${
+          className={`relative w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[2px] active:scale-[0.98] transition-all duration-150 ease-out cursor-pointer ${
             isItemActive
               ? 'bg-[#B32624] text-[#F1E7D3] font-bold shadow-[2px_2px_0px_#000000] border border-[#181513]'
               : 'text-[#F1E7D3]/90 hover:bg-[#51483D]/40 hover:text-[#F1E7D3] font-medium border border-transparent'
@@ -340,7 +340,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         key={item.id}
         type="button"
         onClick={() => handleSidebarItemClick(item)}
-        className={`w-full flex items-center justify-between rounded-[2px] transition-all cursor-pointer text-left ${
+        className={`w-full flex items-center justify-between rounded-[2px] active:scale-[0.98] transition-all duration-150 ease-out cursor-pointer text-left ${
           compactSubItem ? 'px-2 py-[6px] text-[12.5px]' : 'px-2.5 py-[7px] text-[13px]'
         } ${
           isItemActive
@@ -467,7 +467,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                 aria-label="Xưởng Chuyên Sâu"
                 aria-expanded={Boolean(slimFlyoutPos)}
                 aria-haspopup="menu"
-                className={`relative w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[2px] transition-all cursor-pointer ${
+                className={`relative w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[2px] active:scale-[0.98] transition-all duration-150 ease-out cursor-pointer ${
                   isDeepStudyActive
                     ? 'bg-[#B32624] text-[#F1E7D3] font-bold shadow-[2px_2px_0px_#000000] border border-[#181513]'
                     : slimFlyoutPos

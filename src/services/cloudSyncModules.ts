@@ -183,6 +183,15 @@ export interface ExtendedSyncSummary {
   correctionsSynced: number;
   archiveCardsSynced: number;
   aiMessagesSynced: number;
+  allSucceeded: boolean;
+}
+
+function isSupabaseHttp2xx(res: { error: any; status?: number }): boolean {
+  if (res.error) return false;
+  if (typeof res.status === 'number' && (res.status < 200 || res.status >= 300)) {
+    return false;
+  }
+  return true;
 }
 
 // ============================================================================
@@ -283,7 +292,7 @@ export async function syncTranslationProgressRecord(params: {
     if (!articleIdStr) return false;
 
     const nowIso = new Date().toISOString();
-    const { error } = await auth.client.from('translation_progress').upsert(
+    const res = await auth.client.from('translation_progress').upsert(
       {
         user_id: auth.userId,
         article_id: articleIdStr,
@@ -300,7 +309,7 @@ export async function syncTranslationProgressRecord(params: {
       },
       { onConflict: 'user_id,article_id' }
     );
-    return !error;
+    return isSupabaseHttp2xx(res);
   } catch {
     return false;
   }
@@ -309,13 +318,14 @@ export async function syncTranslationProgressRecord(params: {
 export async function pullAndMergeTranslationProgress(
   client: SupabaseClient,
   userId: string
-): Promise<number> {
+): Promise<{ count: number; ok: boolean }> {
   try {
-    const { data, error } = await client
+    const selRes = await client
       .from('translation_progress')
       .select('*')
       .eq('user_id', userId);
-    if (error) return 0;
+    if (!isSupabaseHttp2xx(selRes)) return { count: 0, ok: false };
+    const data = selRes.data;
 
     const localDesk = safeReadJson<Record<string, TranslationProgressLocalRecord>>(
       EXTENDED_STORAGE_KEYS.TRANSLATION_DESK,
@@ -349,20 +359,22 @@ export async function pullAndMergeTranslationProgress(
       const cloudRow = cloudMap.get(articleId);
       const numericId = Number(articleId);
 
-      const localUpdatedAt = localRec?.updatedAt || 0;
+      const localUpdatedAt = toEpochMs(localRec?.updatedAt);
       const cloudUpdatedAt = toEpochMs(cloudRow?.updated_at);
+      const localHasText = Boolean(localRec?.text && localRec.text.trim().length > 0);
+      const cloudHasText = Boolean(
+        typeof cloudRow?.user_draft === 'string' && cloudRow.user_draft.trim().length > 0
+      );
 
-      if (cloudRow && (!localRec || cloudUpdatedAt >= localUpdatedAt)) {
-        // Cloud wins or fills missing local
-        const savedChunks = Array.isArray(cloudRow.saved_chunks)
+      // Strict Safe Sync: Cloud ONLY updates local when cloud is strictly newer (`cloudUpdatedAt > localUpdatedAt`)
+      // AND never overwrites a non-empty local manuscript with an empty cloud draft.
+      if (cloudRow && (!localRec || (cloudUpdatedAt > localUpdatedAt && (cloudHasText || !localHasText)))) {
+        const savedChunks = Array.isArray(cloudRow.saved_chunks) && cloudRow.saved_chunks.length > 0
           ? cloudRow.saved_chunks
           : localRec?.savedChunks || [];
         const mergedCompleted =
           cloudRow.status === 'completed' || Boolean(localRec?.completed);
-        const mergedDraft =
-          typeof cloudRow.user_draft === 'string' && cloudRow.user_draft.length > 0
-            ? cloudRow.user_draft
-            : localRec?.text || '';
+        const mergedDraft = cloudHasText ? cloudRow.user_draft : localRec?.text || '';
 
         mergedDesk[articleId] = {
           text: mergedDraft,
@@ -372,7 +384,7 @@ export async function pullAndMergeTranslationProgress(
           score: typeof cloudRow.score === 'number' ? cloudRow.score : (localRec?.score ?? null),
           category: cloudRow.category || localRec?.category,
           level: cloudRow.level || localRec?.level,
-          updatedAt: Math.max(cloudUpdatedAt, localUpdatedAt, Date.now()),
+          updatedAt: Math.max(cloudUpdatedAt, localUpdatedAt) || Date.now(),
           aiReview: cloudRow.ai_feedback ?? localRec?.aiReview ?? null
         };
 
@@ -426,15 +438,17 @@ export async function pullAndMergeTranslationProgress(
     safeWriteJson(EXTENDED_STORAGE_KEYS.TRANSLATION_DESK, mergedDesk);
     safeWriteJson(EXTENDED_STORAGE_KEYS.TRANSLATION_BOOKMARKS, Array.from(mergedBookmarks));
 
+    let upsertOk = true;
     if (toUpsert.length > 0) {
-      await client
+      const upRes = await client
         .from('translation_progress')
         .upsert(toUpsert, { onConflict: 'user_id,article_id' });
+      upsertOk = isSupabaseHttp2xx(upRes);
     }
 
-    return allArticleIds.size;
+    return { count: allArticleIds.size, ok: upsertOk };
   } catch {
-    return 0;
+    return { count: 0, ok: false };
   }
 }
 
@@ -478,14 +492,14 @@ export async function syncUserDocumentRecord(
   if (!auth) return false;
 
   try {
-    const { error } = await auth.client.from('user_documents').upsert(
+    const res = await auth.client.from('user_documents').upsert(
       {
         user_id: auth.userId,
         ...normalized
       },
       { onConflict: 'user_id,doc_key' }
     );
-    return !error;
+    return isSupabaseHttp2xx(res);
   } catch {
     return false;
   }
@@ -494,13 +508,14 @@ export async function syncUserDocumentRecord(
 export async function pullAndMergeUserDocuments(
   client: SupabaseClient,
   userId: string
-): Promise<number> {
+): Promise<{ count: number; ok: boolean }> {
   try {
-    const { data, error } = await client
+    const selRes = await client
       .from('user_documents')
       .select('*')
       .eq('user_id', userId);
-    if (error) return 0;
+    if (!isSupabaseHttp2xx(selRes)) return { count: 0, ok: false };
+    const data = selRes.data;
 
     const localDocs = loadLocalUserDocuments();
 
@@ -560,15 +575,21 @@ export async function pullAndMergeUserDocuments(
       const localTs = toEpochMs(localRec?.updated_at);
       const cloudTs = toEpochMs(cloudRow?.updated_at);
 
-      if (cloudRow && (!localRec || cloudTs >= localTs)) {
+      if (cloudRow && (!localRec || cloudTs > localTs)) {
         merged[key] = {
           doc_key: key,
           title: cloudRow.title || localRec?.title || key,
           category: cloudRow.category || localRec?.category || 'general',
-          content: cloudRow.content ?? localRec?.content ?? '',
-          notes: cloudRow.notes ?? localRec?.notes ?? '',
-          is_bookmarked: Boolean(cloudRow.is_bookmarked),
-          is_read: Boolean(cloudRow.is_read),
+          content:
+            typeof cloudRow.content === 'string' && cloudRow.content.length > 0
+              ? cloudRow.content
+              : localRec?.content ?? '',
+          notes:
+            typeof cloudRow.notes === 'string' && cloudRow.notes.length > 0
+              ? cloudRow.notes
+              : localRec?.notes ?? '',
+          is_bookmarked: Boolean(cloudRow.is_bookmarked || localRec?.is_bookmarked),
+          is_read: Boolean(cloudRow.is_read || localRec?.is_read),
           metadata: cloudRow.metadata && typeof cloudRow.metadata === 'object' ? cloudRow.metadata : {},
           updated_at: toIsoString(cloudRow.updated_at)
         };
@@ -614,13 +635,17 @@ export async function pullAndMergeUserDocuments(
     safeWriteJson(EXTENDED_STORAGE_KEYS.PDF_LIB_LEARNED, Array.from(syncedLearned));
     safeWriteJson(EXTENDED_STORAGE_KEYS.PDF_LIB_NOTES, Array.from(syncedNotesMap.values()));
 
+    let upsertOk = true;
     if (toUpsert.length > 0) {
-      await client.from('user_documents').upsert(toUpsert, { onConflict: 'user_id,doc_key' });
+      const upRes = await client
+        .from('user_documents')
+        .upsert(toUpsert, { onConflict: 'user_id,doc_key' });
+      upsertOk = isSupabaseHttp2xx(upRes);
     }
 
-    return allKeys.size;
+    return { count: allKeys.size, ok: upsertOk };
   } catch {
-    return 0;
+    return { count: 0, ok: false };
   }
 }
 
@@ -738,14 +763,15 @@ export async function syncWorkshopSubmission(params: {
 export async function pullAndMergeWorkshopSubmissions(
   client: SupabaseClient,
   userId: string
-): Promise<number> {
+): Promise<{ count: number; ok: boolean }> {
   try {
-    const { data, error } = await client
+    const selRes = await client
       .from('workshop_submissions')
       .select('*')
       .eq('user_id', userId)
       .order('updated_at', { ascending: false });
-    if (error) return 0;
+    if (!isSupabaseHttp2xx(selRes)) return { count: 0, ok: false };
+    const data = selRes.data;
 
     const localList = loadLocalWorkshopSubmissions();
     const mapKey = (w: { workshop_type: string; item_id: string }) =>
@@ -798,9 +824,15 @@ export async function pullAndMergeWorkshopSubmissions(
           created_at: toIsoString(localItem.created_at),
           updated_at: toIsoString(localItem.updated_at)
         });
-      } else if (toEpochMs(localItem.updated_at) > toEpochMs(cloudRow.updated_at)) {
+      } else if (
+        toEpochMs(localItem.updated_at) >= toEpochMs(cloudRow.updated_at) ||
+        (Boolean(localItem.user_content?.trim()) && !cloudRow.user_content?.trim())
+      ) {
         mergedMap.set(k, { ...localItem, id: cloudRow.id ? String(cloudRow.id) : undefined });
-        if (cloudRow.id != null) {
+        if (
+          cloudRow.id != null &&
+          toEpochMs(localItem.updated_at) > toEpochMs(cloudRow.updated_at)
+        ) {
           await client
             .from('workshop_submissions')
             .update({
@@ -819,17 +851,19 @@ export async function pullAndMergeWorkshopSubmissions(
       }
     }
 
+    let insertOk = true;
     if (toInsert.length > 0) {
-      await client.from('workshop_submissions').insert(toInsert);
+      const insRes = await client.from('workshop_submissions').insert(toInsert);
+      insertOk = isSupabaseHttp2xx(insRes);
     }
 
     const finalList = Array.from(mergedMap.values()).sort(
       (a, b) => toEpochMs(b.updated_at) - toEpochMs(a.updated_at)
     );
     safeWriteJson(EXTENDED_STORAGE_KEYS.WORKSHOP_SUBMISSIONS, finalList.slice(0, 300));
-    return finalList.length;
+    return { count: finalList.length, ok: insertOk };
   } catch {
-    return 0;
+    return { count: 0, ok: false };
   }
 }
 
@@ -898,15 +932,16 @@ export async function logStudyActivity(params: {
 export async function pullAndMergeStudyActivityLogs(
   client: SupabaseClient,
   userId: string
-): Promise<number> {
+): Promise<{ count: number; ok: boolean }> {
   try {
-    const { data, error } = await client
+    const selRes = await client
       .from('study_activity_logs')
       .select('*')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(500);
-    if (error) return 0;
+    if (!isSupabaseHttp2xx(selRes)) return { count: 0, ok: false };
+    const data = selRes.data;
 
     const localLogs = getLocalStudyActivityLogs();
     const seenClientIds = new Set<string>();
@@ -949,15 +984,17 @@ export async function pullAndMergeStudyActivityLogs(
       });
     }
 
+    let insertOk = true;
     if (toInsert.length > 0) {
-      await client.from('study_activity_logs').insert(toInsert.slice(0, 200));
+      const insRes = await client.from('study_activity_logs').insert(toInsert.slice(0, 200));
+      insertOk = isSupabaseHttp2xx(insRes);
     }
 
     merged.sort((a, b) => toEpochMs(b.created_at) - toEpochMs(a.created_at));
     safeWriteJson(EXTENDED_STORAGE_KEYS.STUDY_ACTIVITY_LOGS, merged.slice(0, 500));
-    return merged.length;
+    return { count: merged.length, ok: insertOk };
   } catch {
-    return 0;
+    return { count: 0, ok: false };
   }
 }
 
@@ -1141,14 +1178,15 @@ export async function resolveAllCorrectionItemsCloud(): Promise<boolean> {
 export async function pullAndMergeCorrectionItems(
   client: SupabaseClient,
   userId: string
-): Promise<number> {
+): Promise<{ count: number; ok: boolean }> {
   try {
-    const { data, error } = await client
+    const selRes = await client
       .from('correction_items')
       .select('*')
       .eq('user_id', userId)
       .order('updated_at', { ascending: false });
-    if (error) return 0;
+    if (!isSupabaseHttp2xx(selRes)) return { count: 0, ok: false };
+    const data = selRes.data;
 
     const localCorrections = loadLocalCorrectionItems();
     const legacyMistakes = safeReadJson<any[]>(EXTENDED_STORAGE_KEYS.LEGACY_MISTAKES, []);
@@ -1191,7 +1229,7 @@ export async function pullAndMergeCorrectionItems(
       const localTs = toEpochMs(localRec?.updated_at);
       const cloudTs = toEpochMs(cloudRow?.updated_at);
 
-      if (cloudRow && (!localRec || cloudTs >= localTs)) {
+      if (cloudRow && (!localRec || cloudTs > localTs)) {
         mergedMap.set(refId, {
           source_ref_id: refId,
           source_module: cloudRow.source_module || 'Quiz',
@@ -1234,8 +1272,10 @@ export async function pullAndMergeCorrectionItems(
       }
     }
 
+    let insertOk = true;
     if (toInsert.length > 0) {
-      await client.from('correction_items').insert(toInsert);
+      const insRes = await client.from('correction_items').insert(toInsert);
+      insertOk = isSupabaseHttp2xx(insRes);
     }
 
     const finalCorrections = Array.from(mergedMap.values()).sort(
@@ -1267,9 +1307,9 @@ export async function pullAndMergeCorrectionItems(
     }
     safeWriteJson(EXTENDED_STORAGE_KEYS.LEGACY_MISTAKES, rebuiltMistakes.slice(0, 150));
 
-    return finalCorrections.length;
+    return { count: finalCorrections.length, ok: insertOk };
   } catch {
-    return 0;
+    return { count: 0, ok: false };
   }
 }
 
@@ -1383,14 +1423,14 @@ export async function syncArchiveRecordCard(params: {
   if (!auth) return false;
 
   try {
-    const { error } = await auth.client.from('archive_record_cards').upsert(
+    const res = await auth.client.from('archive_record_cards').upsert(
       {
         user_id: auth.userId,
         ...record
       },
       { onConflict: 'user_id,card_key' }
     );
-    return !error;
+    return isSupabaseHttp2xx(res);
   } catch {
     return false;
   }
@@ -1399,13 +1439,14 @@ export async function syncArchiveRecordCard(params: {
 export async function pullAndMergeArchiveRecordCards(
   client: SupabaseClient,
   userId: string
-): Promise<number> {
+): Promise<{ count: number; ok: boolean }> {
   try {
-    const { data, error } = await client
+    const selRes = await client
       .from('archive_record_cards')
       .select('*')
       .eq('user_id', userId);
-    if (error) return 0;
+    if (!isSupabaseHttp2xx(selRes)) return { count: 0, ok: false };
+    const data = selRes.data;
 
     const WORD_PROGRESS_KEY = 'master_english_word_progress_v2';
     const MASTERED_WORDS_KEY = 'leximaster_mastered_words_v1';
@@ -1486,7 +1527,7 @@ export async function pullAndMergeArchiveRecordCards(
       const localTs = toEpochMs(localRec?.updated_at);
       const cloudTs = toEpochMs(cloudRow?.updated_at);
 
-      if (cloudRow && (!localRec || cloudTs >= localTs)) {
+      if (cloudRow && (!localRec || cloudTs > localTs)) {
         const mergedMeta = {
           ...(localRec?.metadata || {}),
           ...(cloudRow.metadata && typeof cloudRow.metadata === 'object' ? cloudRow.metadata : {})
@@ -1530,7 +1571,7 @@ export async function pullAndMergeArchiveRecordCards(
         card.metadata?.status ||
         (card.is_archived ? 'mastered' : card.review_count > 0 ? 'learning' : 'unlearned');
 
-      if (!existingWord || cardTs >= existingTs) {
+      if (!existingWord || cardTs > existingTs) {
         const mergedHistoryMap = new Map<string, any>();
         for (const h of [
           ...(Array.isArray(existingWord?.history) ? existingWord.history : []),
@@ -1568,15 +1609,17 @@ export async function pullAndMergeArchiveRecordCards(
     const mergedMasteredIds = Array.from(new Set([...localMasteredIds, ...srsMasteredIds]));
     safeWriteJson(MASTERED_WORDS_KEY, mergedMasteredIds);
 
+    let upsertOk = true;
     if (toUpsert.length > 0) {
-      await client
+      const upRes = await client
         .from('archive_record_cards')
         .upsert(toUpsert, { onConflict: 'user_id,card_key' });
+      upsertOk = isSupabaseHttp2xx(upRes);
     }
 
-    return allKeys.size;
+    return { count: allKeys.size, ok: upsertOk };
   } catch {
-    return 0;
+    return { count: 0, ok: false };
   }
 }
 
@@ -1663,15 +1706,16 @@ export async function appendEditorialAiMessage(params: {
 export async function pullAndMergeEditorialAiMessages(
   client: SupabaseClient,
   userId: string
-): Promise<number> {
+): Promise<{ count: number; ok: boolean }> {
   try {
-    const { data, error } = await client
+    const selRes = await client
       .from('editorial_ai_messages')
       .select('*')
       .eq('user_id', userId)
       .order('created_at', { ascending: true })
       .limit(200);
-    if (error) return 0;
+    if (!isSupabaseHttp2xx(selRes)) return { count: 0, ok: false };
+    const data = selRes.data;
 
     const localMsgs = loadLocalEditorialAiMessages();
     const seenIds = new Set<string>();
@@ -1712,15 +1756,17 @@ export async function pullAndMergeEditorialAiMessages(
       });
     }
 
+    let insertOk = true;
     if (toInsert.length > 0) {
-      await client.from('editorial_ai_messages').insert(toInsert.slice(0, 100));
+      const insRes = await client.from('editorial_ai_messages').insert(toInsert.slice(0, 100));
+      insertOk = isSupabaseHttp2xx(insRes);
     }
 
     merged.sort((a, b) => toEpochMs(a.created_at) - toEpochMs(b.created_at));
     safeWriteJson(EXTENDED_STORAGE_KEYS.EDITORIAL_AI_MESSAGES, merged.slice(-200));
-    return merged.length;
+    return { count: merged.length, ok: insertOk };
   } catch {
-    return 0;
+    return { count: 0, ok: false };
   }
 }
 
@@ -1734,13 +1780,13 @@ export async function syncAllExtendedCloudTables(
   userId: string
 ): Promise<ExtendedSyncSummary> {
   const [
-    translationSynced,
-    documentsSynced,
-    workshopsSynced,
-    activityLogsSynced,
-    correctionsSynced,
-    archiveCardsSynced,
-    aiMessagesSynced
+    translationRes,
+    documentsRes,
+    workshopsRes,
+    activityLogsRes,
+    correctionsRes,
+    archiveCardsRes,
+    aiMessagesRes
   ] = await Promise.all([
     pullAndMergeTranslationProgress(client, userId),
     pullAndMergeUserDocuments(client, userId),
@@ -1752,12 +1798,20 @@ export async function syncAllExtendedCloudTables(
   ]);
 
   return {
-    translationSynced,
-    documentsSynced,
-    workshopsSynced,
-    activityLogsSynced,
-    correctionsSynced,
-    archiveCardsSynced,
-    aiMessagesSynced
+    translationSynced: translationRes.count,
+    documentsSynced: documentsRes.count,
+    workshopsSynced: workshopsRes.count,
+    activityLogsSynced: activityLogsRes.count,
+    correctionsSynced: correctionsRes.count,
+    archiveCardsSynced: archiveCardsRes.count,
+    aiMessagesSynced: aiMessagesRes.count,
+    allSucceeded:
+      translationRes.ok &&
+      documentsRes.ok &&
+      workshopsRes.ok &&
+      activityLogsRes.ok &&
+      correctionsRes.ok &&
+      archiveCardsRes.ok &&
+      aiMessagesRes.ok
   };
 }

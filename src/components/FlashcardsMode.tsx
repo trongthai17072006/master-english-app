@@ -5,8 +5,14 @@ import {
   CheckCircle2, Languages, Loader2
 } from 'lucide-react';
 import { triggerMiniBurst } from '../utils/celebration';
-import vocabDatabaseRaw from '../data/vocabDatabase.json';
-import { VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
+import {
+  VOCAB_DATABASE,
+  VocabItem,
+  RAW_VOCAB_EXTRA_MAP as RAW_DB_EXTRA_MAP,
+  ensureVocabDatabaseLoaded,
+  getVocabDatabaseVersion,
+  VOCAB_DB_LOADED_EVENT
+} from '../data/vocabularyData';
 import {
   getMergedVocabularyPool,
   getSixCollocationsForWord,
@@ -37,38 +43,6 @@ interface FlashcardsModeProps {
   onMasteryChange?: () => void;
   onBackToDashboard?: () => void;
 }
-
-interface RawVocabExtra {
-  topic?: string;
-  synonyms?: string[];
-  antonyms?: string[];
-}
-
-const RAW_DB_EXTRA_MAP: Map<string, RawVocabExtra> = (() => {
-  const map = new Map<string, RawVocabExtra>();
-  const list = Array.isArray(vocabDatabaseRaw) ? (vocabDatabaseRaw as any[]) : [];
-  for (const entry of list) {
-    if (!entry || typeof entry.word !== 'string') continue;
-    const key = entry.word.trim().toLowerCase();
-    if (!key) continue;
-    const cleanSyns = Array.isArray(entry.synonyms)
-      ? entry.synonyms
-          .map((s: any) => String(s || '').trim())
-          .filter((s: string) => /^[a-zA-Z][a-zA-Z\s-]{1,40}$/.test(s) && s.toLowerCase() !== key && s.toLowerCase() !== 'one')
-      : [];
-    const cleanAnts = Array.isArray(entry.antonyms)
-      ? entry.antonyms
-          .map((a: any) => String(a || '').trim())
-          .filter((a: string) => /^[a-zA-Z][a-zA-Z\s-]{1,40}$/.test(a) && a.toLowerCase() !== key)
-      : [];
-    map.set(key, {
-      topic: typeof entry.topic === 'string' && entry.topic.trim() ? entry.topic.trim() : undefined,
-      synonyms: cleanSyns,
-      antonyms: cleanAnts
-    });
-  }
-  return map;
-})();
 
 const TOPICS = [
   { id: 'all', label: 'Tất cả chủ đề' },
@@ -122,6 +96,14 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
   const [collocViCache, setCollocViCache] = useState<Record<string, string>>(() => loadCollocViCache());
   const [isTranslatingCollocs, setIsTranslatingCollocs] = useState<boolean>(false);
   const [collocTranslateError, setCollocTranslateError] = useState<string>('');
+  const [vocabDbVer, setVocabDbVer] = useState<number>(() => getVocabDatabaseVersion());
+
+  useEffect(() => {
+    void ensureVocabDatabaseLoaded();
+    const onDbLoaded = () => setVocabDbVer(getVocabDatabaseVersion());
+    window.addEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
+    return () => window.removeEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
+  }, []);
 
   const allVocab = useMemo<VocabItem[]>(() => {
     const basePool = getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
@@ -141,7 +123,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
     });
 
     return extraGrammar.length > 0 ? [...basePool, ...extraGrammar] : basePool;
-  }, [customVocab]);
+  }, [customVocab, vocabDbVer]);
 
   const refreshMastered = useCallback(() => {
     setMasteredIds(getMasteredWordIds());

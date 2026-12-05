@@ -17,7 +17,13 @@ import {
 import { AppLayout, WorkspaceMode as LayoutWorkspaceMode } from './AppLayout';
 import type { TutorExplanationData } from './LiveAiTutorModal';
 import { CHALLENGE_60_DAYS } from '../data/challenge60Data';
-import { VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
+import {
+  VOCAB_DATABASE,
+  VocabItem,
+  ensureVocabDatabaseLoaded,
+  getVocabDatabaseVersion,
+  VOCAB_DB_LOADED_EVENT
+} from '../data/vocabularyData';
 import { getOxford30AsVocabItems } from '../data/academicLexiconEnrichment';
 import { loadCustomContentStore, CUSTOM_CONTENT_EVENT } from '../services/customContentStore';
 import { speakWord } from '../utils/soundAndSpeech';
@@ -58,19 +64,14 @@ const TranslationDeskPage = lazyWithRetry(() =>
   import('../pages/TranslationDeskPage').then((m) => ({ default: m.TranslationDeskPage }))
 );
 
-function WorkspaceModuleLoader({ label = 'Đang mở chuyên mục...' }: { label?: string }) {
+function WorkspaceModuleLoader() {
   return (
-    <div className="w-full min-h-[320px] flex items-center justify-center p-6">
-      <div className="newspaper-card border-2 border-[#181614] rounded-none shadow-[3px_3px_0px_#181614] p-1.5 w-full max-w-sm">
-        <div className="border border-[#493B2D] bg-[#F9F5EC] px-5 py-4 text-center space-y-2">
-          <span className="inline-block px-2 py-0.5 bg-[#181614] text-[#F1E7D3] font-mono text-[10px] font-bold uppercase tracking-widest">
-            TÒA SOẠN ĐANG NẠP DỮ LIỆU
-          </span>
-          <p className="font-serif font-bold text-sm text-[#181614]">{label}</p>
-          <div className="w-full h-1.5 bg-[#DCC9A8] border border-[#493B2D] overflow-hidden">
-            <div className="h-full w-1/2 bg-[#C92532] animate-pulse" />
-          </div>
-        </div>
+    <div className="w-full min-h-[360px] bg-[#F4EFE6] border border-[#1C1917]/20 p-5 space-y-4 animate-pulse">
+      <div className="h-7 w-48 bg-[#EAE2D1] border border-[#1C1917]/15 rounded-none" />
+      <div className="h-24 w-full bg-[#EAE2D1] border border-[#1C1917]/15 rounded-none" />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="h-36 bg-[#EAE2D1] border border-[#1C1917]/15 rounded-none" />
+        <div className="h-36 bg-[#EAE2D1] border border-[#1C1917]/15 rounded-none" />
       </div>
     </div>
   );
@@ -925,14 +926,28 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const masteredDashoffset = masteredCircumference * (1 - masteredPercent / 100);
 
   const [globalSearchQuery, setGlobalSearchQuery] = useState<string>('');
-  const deferredGlobalSearchQuery = React.useDeferredValue(globalSearchQuery);
+  const [debouncedGlobalSearchQuery, setDebouncedGlobalSearchQuery] = useState<string>('');
   const [directorySearchSeed, setDirectorySearchSeed] = useState<string>('');
   const [customVocab, setCustomVocab] = useState<VocabItem[]>(() => loadCustomContentStore().customVocab);
+  const [vocabDbVersion, setVocabDbVersion] = useState<number>(() => getVocabDatabaseVersion());
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedGlobalSearchQuery(globalSearchQuery);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [globalSearchQuery]);
+
+  useEffect(() => {
+    void ensureVocabDatabaseLoaded();
+    const onVocabLoaded = () => setVocabDbVersion(getVocabDatabaseVersion());
     const refreshCustom = () => setCustomVocab(loadCustomContentStore().customVocab);
+    window.addEventListener(VOCAB_DB_LOADED_EVENT, onVocabLoaded);
     window.addEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
-    return () => window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
+    return () => {
+      window.removeEventListener(VOCAB_DB_LOADED_EVENT, onVocabLoaded);
+      window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
+    };
   }, []);
 
   const allVocabPool = useMemo(() => {
@@ -947,10 +962,10 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
       }
     }
     return combined;
-  }, [customVocab]);
+  }, [customVocab, vocabDbVersion]);
 
   const globalSearchResults = useMemo(() => {
-    const raw = deferredGlobalSearchQuery.trim().toLowerCase();
+    const raw = debouncedGlobalSearchQuery.trim().toLowerCase();
     if (!raw) return [];
     const norm = removeVietnameseTones(raw);
     const results: VocabItem[] = [];
@@ -972,7 +987,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
       }
     }
     return results;
-  }, [deferredGlobalSearchQuery, allVocabPool]);
+  }, [debouncedGlobalSearchQuery, allVocabPool]);
 
   const handleTriggerGlobalSearch = useCallback((queryText?: string) => {
     const q = (queryText !== undefined ? queryText : globalSearchQuery).trim();

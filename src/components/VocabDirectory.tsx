@@ -5,10 +5,18 @@ import {
   Search, Volume2, 
   Lightbulb, RotateCcw,
   X, Check, ArrowRight,
-  Undo2, Star, Shuffle, ChevronDown, BookOpen, Plus,
+  Undo2, Star, Shuffle, ChevronLeft, BookOpen, Plus,
   Globe, LayoutGrid, Sparkles, Languages, Loader2
 } from 'lucide-react';
-import { VOCAB_DATABASE, GRAMMAR_TIPS, VocabItem } from '../data/vocabularyData';
+import {
+  VOCAB_DATABASE,
+  GRAMMAR_TIPS,
+  VocabItem,
+  ensureVocabDatabaseLoaded,
+  isVocabDatabaseLoaded,
+  getVocabDatabaseVersion,
+  VOCAB_DB_LOADED_EVENT
+} from '../data/vocabularyData';
 import { VocabGlobe3D } from './VocabGlobe3D';
 import {
   getMergedVocabularyPool,
@@ -51,7 +59,7 @@ interface VocabDirectoryProps {
 
 export type DirectoryTab = 'unlearned' | 'mastered' | 'all' | 'grammar';
 
-const INITIAL_BATCH_SIZE = 24;
+const CARDS_PER_PAGE = 40;
 
 const TOPICS = [
   { id: 'all', label: 'Tất cả chủ đề' },
@@ -169,17 +177,41 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
   const [activeTab, setActiveTab] = useState<DirectoryTab>('unlearned');
   const [searchTerm, setSearchTerm] = useState<string>(initialSearchQuery);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState<string>(initialSearchQuery);
+  const [vocabDbVer, setVocabDbVer] = useState<number>(() => getVocabDatabaseVersion());
+  const [isVocabLoading, setIsVocabLoading] = useState<boolean>(() => !isVocabDatabaseLoaded());
+
+  useEffect(() => {
+    let mounted = true;
+    if (!isVocabDatabaseLoaded()) {
+      setIsVocabLoading(true);
+      void ensureVocabDatabaseLoaded().then(() => {
+        if (mounted) {
+          setVocabDbVer(getVocabDatabaseVersion());
+          setIsVocabLoading(false);
+        }
+      });
+    }
+    const onDbLoaded = () => {
+      setVocabDbVer(getVocabDatabaseVersion());
+      setIsVocabLoading(false);
+    };
+    window.addEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
+    return () => {
+      mounted = false;
+      window.removeEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
+    };
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearchTerm(searchTerm);
-    }, 180);
+    }, 150);
     return () => window.clearTimeout(timer);
   }, [searchTerm]);
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
   const [selectedPos, setSelectedPos] = useState<string>('all');
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
-  const [visibleCount, setVisibleCount] = useState<number>(INITIAL_BATCH_SIZE);
+  const [currentPage, setCurrentPage] = useState<number>(1);
   const [shuffleSeed, setShuffleSeed] = useState<number>(() => Date.now());
   const [masteredIds, setMasteredIds] = useState<string[]>(() => getMasteredWordIds());
   const [playingWord, setPlayingWord] = useState<string | null>(null);
@@ -188,9 +220,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
   const [isImporterOpen, setIsImporterOpen] = useState<boolean>(false);
   const [recallMode, setRecallMode] = useState<'none' | 'redact-meaning' | 'redact-word'>('none');
   const [revealedCardIds, setRevealedCardIds] = useState<Record<string, boolean>>({});
-  const [viewMode, setViewMode] = useState<'globe' | 'grid'>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'grid' : 'globe'
-  );
+  const [viewMode, setViewMode] = useState<'globe' | 'grid'>('grid');
   const [selectedGlobeWord, setSelectedGlobeWord] = useState<VocabItem | null>(null);
   const [seedFiveTrigger, setSeedFiveTrigger] = useState<number>(0);
   const [globePinCount, setGlobePinCount] = useState<number>(0);
@@ -232,7 +262,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
       if (customEvent.detail?.query !== undefined) {
         setSearchTerm(customEvent.detail.query);
         setActiveTab('all');
-        setVisibleCount(INITIAL_BATCH_SIZE);
+        setCurrentPage(1);
       }
     };
     window.addEventListener('open-vocab-directory-search', handleGlobalDictSearch);
@@ -242,7 +272,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
   useEffect(() => {
     const refreshCustom = () => {
       setCustomVocab(loadCustomContentStore().customVocab);
-      setVisibleCount((prev) => Math.max(prev, INITIAL_BATCH_SIZE));
+      setCurrentPage(1);
     };
     const refreshMasterySync = () => {
       setMasteredIds(getMasteredWordIds());
@@ -298,7 +328,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
 
   const allVocabDatabase = useMemo<VocabItem[]>(() => {
     return getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
-  }, [customVocab]);
+  }, [customVocab, vocabDbVer]);
 
   const vocabByIdMap = useMemo(() => {
     const map = new Map<string, VocabItem>();
@@ -512,18 +542,27 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     });
   }, [debouncedSearchTerm, selectedPos, selectedLevel, selectedTopic, activeTab, masteredSet, allVocabDatabase, shuffledDatabase]);
 
-  // Reset visible count whenever filters or tab changes
+  // Reset page to 1 whenever filters or tab changes
   useEffect(() => {
-    setVisibleCount(INITIAL_BATCH_SIZE);
+    setCurrentPage(1);
   }, [debouncedSearchTerm, selectedPos, selectedLevel, selectedTopic, activeTab, shuffleSeed]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredWords.length / CARDS_PER_PAGE));
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const pageStartIndex = (currentPage - 1) * CARDS_PER_PAGE;
   const visibleWords = useMemo(() => {
-    return filteredWords.slice(0, visibleCount);
-  }, [filteredWords, visibleCount]);
+    return filteredWords.slice(pageStartIndex, pageStartIndex + CARDS_PER_PAGE);
+  }, [filteredWords, pageStartIndex]);
 
   const handleShuffleWords = useCallback(() => {
     setShuffleSeed(Date.now() + Math.random());
-    setVisibleCount(INITIAL_BATCH_SIZE);
+    setCurrentPage(1);
   }, []);
 
   const handleResetFilters = useCallback(() => {
@@ -532,7 +571,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
     setSelectedPos('all');
     setSelectedLevel('all');
     setShuffleSeed(Date.now() + Math.random());
-    setVisibleCount(INITIAL_BATCH_SIZE);
+    setCurrentPage(1);
   }, []);
 
   const totalVocab = allVocabDatabase.length;
@@ -1076,7 +1115,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                   if (searchTerm.trim()) {
                     setActiveTab('all');
                   }
-                  setVisibleCount(INITIAL_BATCH_SIZE);
+                  setCurrentPage(1);
                 }}
                 className="px-6 sm:px-8 bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] font-dm font-extrabold text-sm sm:text-base border-l-2 border-[#493B2D] transition-colors cursor-pointer shrink-0"
                 style={{ backgroundImage: 'var(--grain)' }}
@@ -1291,7 +1330,8 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                   </>
                 ) : (
                   <>
-                    Đang hiện <strong className="text-[#181614]">{visibleWords.length.toLocaleString('vi-VN')}</strong> /{' '}
+                    Trang <strong className="text-[#181614]">{currentPage}</strong>/{totalPages} • Hiện{' '}
+                    <strong className="text-[#181614]">{visibleWords.length.toLocaleString('vi-VN')}</strong> /{' '}
                     <strong className="text-[#181614]">{filteredWords.length.toLocaleString('vi-VN')}</strong> từ
                   </>
                 )}
@@ -1346,7 +1386,20 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
          ===================================================================== */}
       {activeTab !== 'grammar' && (
         <div className="space-y-4">
-          {filteredWords.length === 0 ? (
+          {isVocabLoading && allVocabDatabase.length < 1000 ? (
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 animate-pulse">
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-44 bg-[#F4EFE6] border border-[#1C1917]/25 p-5 space-y-3 rounded-none"
+                >
+                  <div className="h-6 w-40 bg-[#EAE2D1]" />
+                  <div className="h-4 w-3/4 bg-[#EAE2D1]" />
+                  <div className="h-14 w-full bg-[#EAE2D1]" />
+                </div>
+              ))}
+            </div>
+          ) : filteredWords.length === 0 ? (
             <div className="newspaper-card p-10 text-center space-y-3">
               <h3 className="font-oswald font-bold text-lg uppercase text-[#181614]">
                 {activeTab === 'mastered' && masteredCount === 0
@@ -1452,45 +1505,66 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
             ) : (
             <>
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
-                {visibleWords.map((item, index) => renderVocabCard(item, index + 1, true))}
+                {visibleWords.map((item, index) =>
+                  renderVocabCard(item, pageStartIndex + index + 1, false)
+                )}
               </div>
 
-              {/* Load More & Dynamic Shuffle Footer (Replaces Numbered Pagination 1, 2, 3, 4) */}
+              {/* 40-Cards-Per-Page Editorial Pagination Bar (Guarantees 60fps DOM size) */}
               <div className="newspaper-card p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="text-xs font-dm text-[#51483D]">
-                  Đang hiển thị{' '}
+                  Hiển thị từ{' '}
                   <strong className="text-[#181614]">
-                    {visibleWords.length.toLocaleString('vi-VN')}
+                    {(pageStartIndex + 1).toLocaleString('vi-VN')}–
+                    {Math.min(pageStartIndex + CARDS_PER_PAGE, filteredWords.length).toLocaleString('vi-VN')}
                   </strong>{' '}
                   trên tổng số{' '}
                   <strong className="text-[#181614]">
                     {filteredWords.length.toLocaleString('vi-VN')}
                   </strong>{' '}
-                  từ vựng
+                  từ vựng ({CARDS_PER_PAGE} thẻ/trang)
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     data-sound="major"
                     onClick={handleShuffleWords}
-                    className="btn-newspaper-secondary px-4 py-2 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                    className="btn-newspaper-secondary px-3.5 py-2 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 active:scale-[0.98] transition-all duration-150 ease-out"
                   >
                     <Shuffle className="w-3.5 h-3.5 text-[#C92532]" />
-                    <span>Đổi bộ từ ngẫu nhiên</span>
+                    <span>Xáo trộn</span>
                   </button>
 
-                  {visibleCount < filteredWords.length && (
-                    <button
-                      type="button"
-                      data-sound="major"
-                      onClick={() => setVisibleCount(prev => prev + INITIAL_BATCH_SIZE)}
-                      className="btn-newspaper-red px-5 py-2 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
-                    >
-                      <ChevronDown className="w-4 h-4" />
-                      <span>Tải thêm từ vựng (+{Math.min(INITIAL_BATCH_SIZE, filteredWords.length - visibleCount)} từ)</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={currentPage <= 1}
+                    onClick={() => {
+                      setCurrentPage((p) => Math.max(1, p - 1));
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="btn-newspaper-secondary px-3.5 py-2 text-xs font-bold disabled:opacity-45 cursor-pointer inline-flex items-center gap-1 active:scale-[0.98] transition-all duration-150 ease-out"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Trang trước</span>
+                  </button>
+
+                  <span className="px-3 py-2 bg-[#F4EFE6] border border-[#1C1917] font-mono text-xs font-bold text-[#1C1917] tabular-nums">
+                    {currentPage} / {totalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => {
+                      setCurrentPage((p) => Math.min(totalPages, p + 1));
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="btn-newspaper-red px-4 py-2 text-xs font-bold disabled:opacity-45 cursor-pointer inline-flex items-center gap-1 active:scale-[0.98] transition-all duration-150 ease-out"
+                  >
+                    <span>Trang sau</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             </>

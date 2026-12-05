@@ -118,10 +118,10 @@ export const AcademicWordDetailModal: React.FC<AcademicWordDetailModalProps> = (
         onClick={onClose}
       >
         <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 12 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 12 }}
-          transition={{ duration: 0.2, ease: 'easeOut' }}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 8 }}
+          transition={{ duration: 0.15, ease: 'easeOut' }}
           onClick={(e) => e.stopPropagation()}
           className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-[#F1E7D3] text-[#181614] border-[3px] border-[#181614] shadow-[8px_8px_0px_#181614] rounded-[2px]"
           style={{ backgroundImage: 'var(--fiber), var(--grain)' }}

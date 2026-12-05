@@ -34,6 +34,10 @@ import { speakWord } from '../../utils/soundAndSpeech';
 import { renderTextWithHighlightedVocab } from '../../utils/highlightTargetWords';
 import { RubyWritingBox } from '../RubyWritingBox';
 import { VINTAGE_EDITORIAL_ASSETS, VintageEngravingFrame } from '../VintageNewspaperIllustrations';
+import {
+  AUTO_SAVE_DEBOUNCE_MS,
+  registerImmediateUnloadFlush
+} from '../../utils/dataPreservationEngine';
 
 interface ChallengeSpeakingTabProps {
   day: number;
@@ -114,6 +118,22 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
   }, [part1Script, part2Script, part3Script]);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isDirtyRef = useRef<boolean>(false);
+  const latestSpeakingRef = useRef<{
+    day: number;
+    p1: string;
+    p2: string;
+    p3: string;
+    opt: 'A' | 'B' | 'C';
+    vocab: string[];
+  }>({
+    day,
+    p1: '',
+    p2: '',
+    p3: '',
+    opt: 'A',
+    vocab: []
+  });
 
   const triggerSpeakingAutoSave = (
     nextP1: string,
@@ -121,9 +141,18 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
     nextP3: string,
     nextOpt: 'A' | 'B' | 'C'
   ) => {
+    const vocabUsed = computeUsedVocab(nextP1, nextP2, nextP3);
+    isDirtyRef.current = true;
+    latestSpeakingRef.current = {
+      day,
+      p1: nextP1,
+      p2: nextP2,
+      p3: nextP3,
+      opt: nextOpt,
+      vocab: vocabUsed
+    };
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      const vocabUsed = computeUsedVocab(nextP1, nextP2, nextP3);
       saveSpeakingDraft(day, {
         part1Text: nextP1,
         part2Text: nextP2,
@@ -131,21 +160,76 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
         selectedOption: nextOpt,
         usedTargetVocab: vocabUsed
       });
+      isDirtyRef.current = false;
       const timeStr = new Date().toLocaleTimeString('vi-VN', {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit'
       });
       setLastSavedTime(timeStr);
-    }, 1000);
+    }, AUTO_SAVE_DEBOUNCE_MS);
   };
 
+  // Flush pending Speaking scripts synchronously on unmount, beforeunload, pagehide, or visibilitychange
   useEffect(() => {
+    const flushImmediate = () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+      if (isDirtyRef.current) {
+        const cur = latestSpeakingRef.current;
+        saveSpeakingDraft(cur.day, {
+          part1Text: cur.p1,
+          part2Text: cur.p2,
+          part3Text: cur.p3,
+          selectedOption: cur.opt,
+          usedTargetVocab: cur.vocab
+        });
+        isDirtyRef.current = false;
+      }
+    };
+    const unregister = registerImmediateUnloadFlush(flushImmediate);
+    return () => {
+      unregister();
+      flushImmediate();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    if (isDirtyRef.current && latestSpeakingRef.current.day !== day) {
+      const prev = latestSpeakingRef.current;
+      saveSpeakingDraft(prev.day, {
+        part1Text: prev.p1,
+        part2Text: prev.p2,
+        part3Text: prev.p3,
+        selectedOption: prev.opt,
+        usedTargetVocab: prev.vocab
+      });
+      isDirtyRef.current = false;
+    }
     const draft = getSpeakingDraft(day);
-    setPart1Script(draft.part1Text || '');
-    setPart2Script(draft.part2Text || '');
-    setPart3Script(draft.part3Text || '');
-    setSelectedOption(draft.selectedOption || 'A');
+    const p1 = draft.part1Text || '';
+    const p2 = draft.part2Text || '';
+    const p3 = draft.part3Text || '';
+    const opt = draft.selectedOption || 'A';
+    setPart1Script(p1);
+    setPart2Script(p2);
+    setPart3Script(p3);
+    setSelectedOption(opt);
+    isDirtyRef.current = false;
+    latestSpeakingRef.current = {
+      day,
+      p1,
+      p2,
+      p3,
+      opt,
+      vocab: computeUsedVocab(p1, p2, p3)
+    };
     setSpeakingHistory(getSpeakingHistory(day));
     setAllSpeakingLogs(
       getAllUserWritingLogs().filter(r => r.taskType && r.taskType.startsWith('speaking'))
@@ -156,6 +240,26 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
     setOpenPart2RowKey(null);
     setOpenPart3RowKey(null);
     setOpenFollowUpIdx(null);
+  }, [day]);
+
+  useEffect(() => {
+    const handleCloudSynced = () => {
+      if (!isDirtyRef.current) {
+        const draft = getSpeakingDraft(day);
+        if (draft.part1Text || draft.part2Text || draft.part3Text) {
+          setPart1Script(draft.part1Text || '');
+          setPart2Script(draft.part2Text || '');
+          setPart3Script(draft.part3Text || '');
+          setSelectedOption(draft.selectedOption || 'A');
+        }
+      }
+      setSpeakingHistory(getSpeakingHistory(day));
+      setAllSpeakingLogs(
+        getAllUserWritingLogs().filter(r => r.taskType && r.taskType.startsWith('speaking'))
+      );
+    };
+    window.addEventListener('master-english-cloud-synced', handleCloudSynced);
+    return () => window.removeEventListener('master-english-cloud-synced', handleCloudSynced);
   }, [day]);
 
   useEffect(() => {
