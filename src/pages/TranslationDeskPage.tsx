@@ -1416,7 +1416,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
             </div>
 
             {/* PENCIL PAPER MANUSCRIPT */}
-<div ref={paperAreaRef} onFocusCapture={(e) => { if (isTypingDeskOpen && e.target instanceof HTMLTextAreaElement) alignPaperAboveKeyboard(); }} className={isTypingDeskOpen ? 'scroll-mt-24 [&_div]:min-h-0! [&_textarea]:h-[220px]! [&_textarea]:min-h-0! [&_textarea]:max-h-[220px]! [&_textarea]:overflow-y-auto!' : undefined}>
+<div ref={paperAreaRef} onFocusCapture={(e) => { if (isTypingDeskOpen && e.target instanceof HTMLTextAreaElement) alignPaperAboveKeyboard(); }} className={isTypingDeskOpen ? 'scroll-mt-24 [&_div]:min-h-0! [&_textarea]:h-[195px]! [&_textarea]:min-h-0! [&_textarea]:max-h-[195px]! [&_textarea]:overflow-y-auto!' : undefined}>
             <PencilPaper
               key={activeStory.id}
               ref={paperRef}
@@ -1442,7 +1442,8 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
             />
 </div>
 
-            {/* ENCOURAGING CLIENT-SIDE OPTIONAL PHRASE BONUS TRACKER */}
+            {isTypingDeskOpen && (<div className="w-full overflow-hidden border-2 border-[#2b2418] bg-[#F4EFE6] shadow-[3px_3px_0px_#2b2418]"><div className="w-full [zoom:0.76] xl:[zoom:0.82]"><TypingDeskStage ref={typingDeskRef} /></div></div>)}
+{/* ENCOURAGING CLIENT-SIDE OPTIONAL PHRASE BONUS TRACKER */}
             <div className="border-[1.5px] border-[#2b2418] bg-[#F4EFE6] px-4 py-3 shadow-[3px_3px_0px_#2b2418]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -1692,7 +1693,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
           </section>
         </div>
 
-        {isTypingDeskOpen && (<div className="sticky bottom-2 z-30 w-full border-2 border-[#2b2418] bg-[#F4EFE6] shadow-2xl"><div className="[@media(max-height:800px)]:[zoom:0.85]"><TypingDeskStage ref={typingDeskRef} /></div></div>)}
+        
       </div>
     );
   }
