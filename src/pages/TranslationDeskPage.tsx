@@ -1442,7 +1442,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
             />
 </div>
 
-            {isTypingDeskOpen && (<div className="w-full overflow-hidden border-2 border-[#2b2418] bg-[#F4EFE6] shadow-[3px_3px_0px_#2b2418]"><div className="w-full [zoom:0.76] xl:[zoom:0.82]"><TypingDeskStage ref={typingDeskRef} /></div></div>)}
+            
 {/* ENCOURAGING CLIENT-SIDE OPTIONAL PHRASE BONUS TRACKER */}
             <div className="border-[1.5px] border-[#2b2418] bg-[#F4EFE6] px-4 py-3 shadow-[3px_3px_0px_#2b2418]">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1549,7 +1549,8 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
               )}
             </div>
 
-            {/* AI ERROR MESSAGE */}
+            {isTypingDeskOpen && (<div className="w-full overflow-hidden border-2 border-[#2b2418] bg-[#F4EFE6] shadow-[3px_3px_0px_#2b2418]"><div className="w-full [zoom:0.76] xl:[zoom:0.82]"><TypingDeskStage ref={typingDeskRef} /></div></div>)}
+{/* AI ERROR MESSAGE */}
             {aiError && (
               <div className="border-[1.5px] border-[#B32624] bg-[#fdf3f2] px-4 py-3 text-xs sm:text-sm font-dm text-[#7f1d1d] flex items-start justify-between gap-3">
                 <p>{aiError}</p>
