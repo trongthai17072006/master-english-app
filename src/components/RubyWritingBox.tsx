@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { AUDIO_B64 } from '../data/rubyTypingAudioB64';
 
 export interface RubyWritingToolbarControls {
@@ -10,7 +10,17 @@ export interface RubyWritingToolbarControls {
   triggerUploadMp3: () => void;
 }
 
+/** Điều khiển bàn phím ảo từ bên ngoài (dùng cho trang Bàn biên dịch). */
+export interface TypingDeskStageHandle {
+  handleKeyDown: (e: KeyboardEvent) => void;
+  handleKeyUp: (e: KeyboardEvent) => void;
+  handleCharInput: (char: string) => void;
+  refreshLayout: () => void;
+}
+
 interface RubyWritingBoxProps {
+  /** Chỉ hiển thị sân khấu bàn phím + linh vật, không có khung viết (ô nhập do trang khác cung cấp). */
+  stageOnly?: boolean;
   value: string;
   onChange: (newValue: string) => void;
   placeholder?: string;
@@ -93,13 +103,14 @@ function b64ToBuf(b: string): ArrayBuffer {
   return u.buffer;
 }
 
-export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
+export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxProps>(({
+  stageOnly = false,
   value,
   onChange,
   placeholder = 'Bắt đầu viết tại đây…',
   minHeight = 230,
   renderToolbar
-}) => {
+}, handleRef) => {
   const paperRef = useRef<HTMLDivElement>(null);
   const displayRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -677,6 +688,24 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
     }
   }, [value]);
 
+  useImperativeHandle(handleRef, () => ({
+    handleKeyDown: (e: KeyboardEvent) => {
+      taRef.current?.dispatchEvent(
+        new KeyboardEvent('keydown', { code: e.code, key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey })
+      );
+    },
+    handleKeyUp: (e: KeyboardEvent) => {
+      taRef.current?.dispatchEvent(new KeyboardEvent('keyup', { code: e.code, key: e.key }));
+    },
+    handleCharInput: (char: string) => {
+      if (!char) return;
+      taRef.current?.dispatchEvent(new InputEvent('input', { data: char, inputType: 'insertText' }));
+    },
+    refreshLayout: () => {
+      layoutFnRef.current?.();
+    }
+  }), []);
+
   useEffect(() => {
     if (showStage) {
       requestAnimationFrame(() => {
@@ -687,7 +716,7 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
   }, [showStage]);
 
   return (
-    <section className="writing-studio-scope">
+    <section className="writing-studio-scope notranslate" translate="no">
       <style>{`
         .writing-studio-scope {
           --paper:#E9DCC2; --paper-2:#F1E7D3; --aged:#DCC9A8; --aged-dk:#C9B38E;
@@ -707,7 +736,7 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
           box-shadow:0 0 0 3px rgba(201,37,50,.14),4px 4px 0 rgba(24,22,20,.2);
         }
         .writing-studio-scope .field {
-          font-family:'Playfair Display',Georgia,serif;font-size:clamp(19px,2.6vw,24px);line-height:1.75;
+          font-family:var(--font-body,'DM Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:clamp(15px,1.05vw,16px);line-height:1.625;
           padding:26px 30px;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;
           letter-spacing:0;margin:0;min-height:${minHeight}px;
         }
@@ -725,7 +754,7 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
           70% {opacity:1;color:#D2495A}
           100%{opacity:1;color:#C92532}
         }
-        .writing-studio-scope .ph { color:var(--ink-3);font-style:italic;opacity:.75; }
+        .writing-studio-scope .ph { color:var(--ink-3);font-size:14px;font-style:normal;font-weight:400;line-height:1.625;opacity:.8; }
         .writing-studio-scope .m { display:inline; }
 
         .writing-studio-scope .caret {
@@ -826,7 +855,7 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
         .writing-studio-scope #body .eyes-blink { display:none; }
 
         .writing-studio-scope .hint {
-          margin:20px 4px 0;font:italic 400 14px 'Playfair Display',serif;color:var(--ink-3);text-align:center;
+          margin:20px 4px 0;font-family:var(--font-body,'DM Sans'),sans-serif;font-style:normal;font-weight:400;font-size:12.5px;color:var(--ink-3);text-align:center;
         }
         @media (max-width:620px){
           .writing-studio-scope .stage::after,.writing-studio-scope .stamp{display:none}
@@ -838,7 +867,7 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
         }
       `}</style>
 
-      <div className="paper" id="paper" ref={paperRef}>
+      <div className="paper" id="paper" ref={paperRef} style={stageOnly ? { display: 'none' } : undefined}>
         <div className="field" id="display" ref={displayRef} aria-hidden="true" />
         <textarea
           className="field"
@@ -851,7 +880,7 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
         <div className="caret" id="caret" ref={caretRef} />
       </div>
 
-      {renderToolbar ? (
+      {stageOnly ? null : renderToolbar ? (
         <div className="my-3">
           {renderToolbar({
             soundOn,
@@ -879,13 +908,13 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
         </div>
       )}
 
-      <div style={{ display: showStage ? 'block' : 'none' }}>
-        <div className="masthead">
+      <div className="notranslate" translate="no" style={{ display: showStage ? 'block' : 'none' }}>
+        <div className="masthead notranslate" translate="no">
           <b>The Typing Desk</b>
           <span>Keyboard Edition · Nº 01</span>
         </div>
-        <div className="stage" id="stage" ref={stageRef}>
-          <div className="stamp">Practice</div>
+        <div className="stage notranslate" translate="no" id="stage" ref={stageRef}>
+          <div className="stamp notranslate" translate="no">Practice</div>
           <svg id="fx" ref={svgRef} xmlns="http://www.w3.org/2000/svg">
             <g id="armL" ref={armLRef}>
               <path className="ao" fill="none" stroke="#181614" strokeWidth="21" strokeLinecap="round" />
@@ -995,7 +1024,8 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
                       byCodeRef.current[d.code] = el;
                       if (d.ch) byCharRef.current[d.ch] = el;
                     }}
-                    className={`key ${d.cls || ''}${!d.ch ? ' mod' : ''}`}
+                    translate="no"
+                    className={`key notranslate ${d.cls || ''}${!d.ch ? ' mod' : ''}`}
                     data-code={d.code}
                     style={d.w ? ({ '--w': d.w } as React.CSSProperties) : undefined}
                   >
@@ -1010,4 +1040,13 @@ export const RubyWritingBox: React.FC<RubyWritingBoxProps> = ({
       </div>
     </section>
   );
-};
+});
+RubyWritingBox.displayName = 'RubyWritingBox';
+
+const noopChange = () => {};
+
+/** S\u00e2n kh\u1ea5u b\u00e0n ph\u00edm \u1ea3o "The Typing Desk" t\u00e1i s\u1eed d\u1ee5ng nguy\u00ean logic c\u1ee7a RubyWritingBox (kh\u00f4ng nh\u00e2n \u0111\u00f4i m\u00e3). */
+export const TypingDeskStage = forwardRef<TypingDeskStageHandle, Record<string, never>>((_props, ref) => (
+  <RubyWritingBox ref={ref} stageOnly value="" onChange={noopChange} />
+));
+TypingDeskStage.displayName = 'TypingDeskStage';

@@ -737,7 +737,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                   key={d.day}
                   type="button"
                   onClick={() => handleSelectDay(d.day)}
-                  className={`p-3 rounded-[10px] border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                  className={`p-3 rounded-[10px] border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 h-full min-h-[108px] ${
                     isSelected
                       ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-[2px_2px_0px_#181614]'
                       : 'newspaper-card text-[#181614] hover:border-[#C92532]'
@@ -765,13 +765,22 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                       {isDone ? 'Xong' : isPartial ? 'Đang học' : 'Mở'}
                     </span>
                   </div>
-                  <p
-                    className={`text-xs font-bold line-clamp-2 min-h-[2.4rem] leading-snug ${
-                      isSelected ? 'text-[#F1E7D3]' : 'text-[#181614]'
-                    }`}
-                  >
-                    {d.themeEn} ({d.title || d.themeVi})
-                  </p>
+                  <div className="flex flex-col gap-0.5 min-h-[3.6rem]">
+                    <p
+                      className={`font-dm font-bold text-[13px] leading-snug line-clamp-2 ${
+                        isSelected ? 'text-[#F1E7D3]' : 'text-[#181614]'
+                      }`}
+                    >
+                      {d.themeEn}
+                    </p>
+                    <p
+                      className={`font-dm font-normal text-[11.5px] leading-snug line-clamp-2 ${
+                        isSelected ? 'text-[#F1E7D3]/85' : 'text-[#5C5549]'
+                      }`}
+                    >
+                      {d.title || d.themeVi}
+                    </p>
+                  </div>
                 </button>
               );
             })}

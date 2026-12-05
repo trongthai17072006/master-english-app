@@ -22,6 +22,8 @@ import {
   X
 } from 'lucide-react';
 import { PencilPaper, PencilPaperHandle } from '../components/PencilPaper';
+import { TypingDeskStage, TypingDeskStageHandle } from '../components/RubyWritingBox';
+import { getActiveAuthUser, OWNER_EMAIL } from '../utils/userStorageScope';
 import { triggerCompletionFireworks } from '../utils/celebration';
 import {
   syncTranslationProgressRecord,
@@ -416,6 +418,58 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
   const [currentWordCount, setCurrentWordCount] = useState<number>(0);
   const [saveStatus, setSaveStatus] = useState<'saving' | 'saved_pending' | 'synced'>('saved_pending');
   const [isMuted, setIsMuted] = useState<boolean>(() => loadMutedPreference());
+
+  // Bàn phím ảo riêng tư: mặc định tắt, chỉ chủ tài khoản mới bật được (Alt+Shift+K hoặc nhấn 3 lần lọ mực)
+  const isSecretKbOwner =
+    (getActiveAuthUser()?.email || '').trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
+  const [showSecretTypingDesk, setShowSecretTypingDesk] = useState<boolean>(() => {
+    try {
+      return (
+        (getActiveAuthUser()?.email || '').trim().toLowerCase() === OWNER_EMAIL.toLowerCase() &&
+        localStorage.getItem('me_secret_trans_kb') === 'true'
+      );
+    } catch {
+      return false;
+    }
+  });
+  const typingDeskRef = useRef<TypingDeskStageHandle | null>(null);
+  const inkClickTimesRef = useRef<number[]>([]);
+
+  const toggleSecretTypingDesk = useCallback(() => {
+    setShowSecretTypingDesk((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('me_secret_trans_kb', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isSecretKbOwner) return;
+    const onHotkey = (e: KeyboardEvent) => {
+      if (e.altKey && e.shiftKey && e.code === 'KeyK') {
+        e.preventDefault();
+        toggleSecretTypingDesk();
+      }
+    };
+    window.addEventListener('keydown', onHotkey);
+    return () => window.removeEventListener('keydown', onHotkey);
+  }, [isSecretKbOwner, toggleSecretTypingDesk]);
+
+  const handleSecretInkwellClick = useCallback(() => {
+    const now = Date.now();
+    const times = inkClickTimesRef.current.filter((t) => now - t <= 800);
+    times.push(now);
+    if (times.length >= 3) {
+      inkClickTimesRef.current = [];
+      toggleSecretTypingDesk();
+    } else {
+      inkClickTimesRef.current = times;
+    }
+  }, [toggleSecretTypingDesk]);
 
   // Listen for two-way cloud sync events to reload drafts & bookmarks cleanly
   useEffect(() => {
@@ -1372,6 +1426,17 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
               initialValue={activeRecord?.text || ''}
               muted={isMuted}
               onChange={handlePaperChange}
+              onKeyDown={
+                isSecretKbOwner && showSecretTypingDesk
+                  ? (e) => typingDeskRef.current?.handleKeyDown(e.nativeEvent)
+                  : undefined
+              }
+              onKeyUp={
+                isSecretKbOwner && showSecretTypingDesk
+                  ? (e) => typingDeskRef.current?.handleKeyUp(e.nativeEvent)
+                  : undefined
+              }
+              onInkwellClick={isSecretKbOwner ? handleSecretInkwellClick : undefined}
             />
 
             {/* ENCOURAGING CLIENT-SIDE OPTIONAL PHRASE BONUS TRACKER */}
@@ -1623,6 +1688,12 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
             )}
           </section>
         </div>
+
+        {isSecretKbOwner && showSecretTypingDesk && (
+          <div className="w-full pt-4">
+            <TypingDeskStage ref={typingDeskRef} />
+          </div>
+        )}
       </div>
     );
   }

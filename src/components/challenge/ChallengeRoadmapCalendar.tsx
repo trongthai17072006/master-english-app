@@ -128,7 +128,7 @@ export const ChallengeRoadmapCalendar: React.FC<ChallengeRoadmapCalendarProps> =
               </div>
 
               {/* Theme snippet */}
-              <div className="text-[11px] font-semibold text-[#505460] line-clamp-2 leading-tight">
+              <div className="font-dm text-[11px] font-semibold text-[#505460] line-clamp-2 leading-tight">
                 {item.themeEn}
               </div>
 

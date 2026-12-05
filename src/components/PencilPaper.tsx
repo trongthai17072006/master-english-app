@@ -23,6 +23,10 @@ export interface PencilPaperProps {
   initialValue?: string;
   muted?: boolean;
   onChange?: (text: string, wordCount: number) => void;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  onKeyUp?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  /** Nếu truyền, lọ mực góc dưới phải nhận click (không đổi giao diện). */
+  onInkwellClick?: () => void;
   className?: string;
 }
 
@@ -278,6 +282,9 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
       initialValue = '',
       muted = false,
       onChange,
+      onKeyDown,
+      onKeyUp,
+      onInkwellClick,
       className = ''
     },
     ref
@@ -1086,7 +1093,12 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
           </div>
 
           {/* Synchronized Vintage Editorial Glass Inkwell (Bottom-Right, Unclipped, Live Level) */}
-          <div className="pp-ink" aria-hidden="true">
+          <div
+            className="pp-ink"
+            aria-hidden="true"
+            style={onInkwellClick ? { pointerEvents: 'auto', zIndex: 6, cursor: 'default' } : undefined}
+            onClick={onInkwellClick}
+          >
             <svg viewBox="0 0 48 58" fill="none" xmlns="http://www.w3.org/2000/svg">
               <defs>
                 <linearGradient id={`${uid}-ink-cap`} x1="15" y1="10" x2="33" y2="10" gradientUnits="userSpaceOnUse">
@@ -1223,6 +1235,8 @@ export const PencilPaper = forwardRef<PencilPaperHandle, PencilPaperProps>(
           <textarea
             ref={taRef}
             className="pp-ta"
+            onKeyDown={onKeyDown}
+            onKeyUp={onKeyUp}
             spellCheck={false}
             aria-label={headerTitle}
           />

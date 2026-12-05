@@ -1082,7 +1082,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
         <RubyWritingBox
           value={essayText}
           onChange={handleTextValueChange}
-          placeholder="Nhập bài luận IELTS Writing Task 2 của bạn tại đây (tối thiểu 250 từ). Hệ thống tự động lưu tức thì sau 300ms..."
+          placeholder="Nhập bài luận IELTS Writing Task 2 tại đây (tối thiểu 250 từ). Hệ thống tự động lưu nháp khi bạn gõ."
           minHeight={isFocusMode ? 360 : 270}
           renderToolbar={({
             soundOn,
