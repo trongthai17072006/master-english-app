@@ -160,6 +160,9 @@ const PENCIL_PAPER_STYLES = `
     repeating-linear-gradient(to bottom, transparent 0 35px, #d8ccb0 35px 36px);
   background-position:0 0, 0 54px;
 }
+.pp.pp-compact .pp-surface{
+  background-position:0 0, 0 42px;
+}
 .pp-surface::before{
   content:"";
   position:absolute;
@@ -237,9 +240,10 @@ const PENCIL_PAPER_STYLES = `
   padding:42px 26px 48px 74px;
   will-change:transform;
 }
-.pp-out span.c{animation:pp-wipe .18s ease-out both,pp-dry 2.4s ease-out forwards}
+.pp-out span.c-fresh{animation:pp-wipe .14s ease-out both,pp-dry 2.4s ease-out forwards}
+.pp-out span.c-dry{animation:pp-dry 2.4s ease-out forwards}
 .pp-out .ph{color:#b4a588;font-weight:500}
-.pp-tip{display:inline-block;width:0;height:1em;vertical-align:baseline}
+.pp-tip{display:inline;font-style:normal;letter-spacing:0;pointer-events:none}
 @keyframes pp-wipe{from{clip-path:inset(-8px 100% -8px -2px)}to{clip-path:inset(-8px -2px -8px -2px)}}
 @keyframes pp-dry{from{color:#111116}to{color:#404046}}
 /* Unclipped floating pencil layer (always 100% visible even on line 1) */
@@ -365,13 +369,16 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       px: 0,
       py: 0,
       first: true,
-      lift: 0,
-      tilt: REST_TILT_DEG,
+      lift: 11,
+      tilt: REST_TILT_DEG + 3,
+      strokeAmp: 0,
       lastKey: 0,
       rub: false,
       muted: Boolean(muted),
       want: 0,
       idleT: null as ReturnType<typeof setTimeout> | null,
+      pauseAudioT: null as ReturnType<typeof setTimeout> | null,
+      seededAudioOffset: false,
       prev: '',
       snd: null as HTMLAudioElement | null,
       triedFallback: false,
@@ -406,16 +413,34 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
     const placeTip = (tipEl?: Element | null) => {
       const root = rootRef.current;
       const out = outRef.current;
+      const ta = taRef.current;
       if (!root || !out) return;
       const tip = tipEl || tipElRef.current || out.querySelector('.pp-tip');
       if (!tip || !tip.isConnected) return;
-      const a = tip.getBoundingClientRect();
       const b = root.getBoundingClientRect();
       if (b.width === 0) return;
+
+      let a = tip.getBoundingClientRect();
+      const maxH = compactMaxHeightRef.current;
+
+      // Keep active handwriting line comfortably visible inside compact scrollable sheet
+      if (maxH && ta) {
+        const relBottom = a.bottom - b.top;
+        const relTop = a.top - b.top;
+        if (relBottom > maxH - 24) {
+          ta.scrollTop += relBottom - (maxH - 34);
+          syncScrollTransform();
+          a = tip.getBoundingClientRect();
+        } else if (relTop < 32 && ta.scrollTop > 0) {
+          ta.scrollTop = Math.max(0, ta.scrollTop - (36 - relTop));
+          syncScrollTransform();
+          a = tip.getBoundingClientRect();
+        }
+      }
+
       const st = engineRef.current;
       st.tx = a.left - b.left;
-      const rawTy = a.bottom - b.top - 2.5;
-      const maxH = compactMaxHeightRef.current;
+      const rawTy = a.bottom - b.top - 3;
       st.ty = maxH ? Math.max(28, Math.min(maxH - 14, rawTy)) : rawTy;
       if (st.first) {
         st.px = st.tx;
@@ -525,6 +550,10 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         clearTimeout(st.idleT);
         st.idleT = null;
       }
+      if (st.pauseAudioT) {
+        clearTimeout(st.pauseAudioT);
+        st.pauseAudioT = null;
+      }
       if (st.gainNode && st.audioCtx) {
         try {
           const now = st.audioCtx.currentTime;
@@ -564,14 +593,15 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       let tipEl: HTMLElement | null = null;
 
       if (!v) {
+        tipEl = document.createElement('i');
+        tipEl.className = 'pp-tip';
+        tipEl.textContent = '\u200B';
+        frag.appendChild(tipEl);
+
         const ph = document.createElement('span');
         ph.className = 'ph';
         ph.textContent = placeholderRef.current;
         frag.appendChild(ph);
-
-        tipEl = document.createElement('i');
-        tipEl.className = 'pp-tip';
-        frag.insertBefore(tipEl, ph);
       } else {
         const isFocused = document.activeElement === ta;
         const caretPos =
@@ -592,6 +622,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             flushDried();
             tipEl = document.createElement('i');
             tipEl.className = 'pp-tip';
+            tipEl.textContent = '\u200B';
             frag.appendChild(tipEl);
           }
 
@@ -599,9 +630,13 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           if (age < DRY_DURATION_MS) {
             flushDried();
             const span = document.createElement('span');
-            span.className = 'c';
+            if (age < 36) {
+              span.className = 'c-fresh';
+            } else {
+              span.className = 'c-dry';
+              span.style.animationDelay = `${-Math.round(age)}ms`;
+            }
             span.textContent = v[i];
-            span.style.animationDelay = `${-age}ms`;
             frag.appendChild(span);
           } else {
             driedBuf += v[i];
@@ -613,6 +648,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         if (!tipEl) {
           tipEl = document.createElement('i');
           tipEl.className = 'pp-tip';
+          tipEl.textContent = '\u200B';
           frag.appendChild(tipEl);
         }
       }
@@ -642,31 +678,41 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       ensureAudioGraph();
       st.want = 1;
 
+      if (st.pauseAudioT) {
+        clearTimeout(st.pauseAudioT);
+        st.pauseAudioT = null;
+      }
+
       if (st.gainNode && st.audioCtx) {
         try {
           const now = st.audioCtx.currentTime;
           st.gainNode.gain.cancelScheduledValues(now);
-          // Ultra-fast 16ms attack for zero-latency feel during rapid typing
-          st.gainNode.gain.setTargetAtTime(PENCIL_GAIN_BOOST, now, 0.016);
+          // 14ms attack on WebAudio thread — zero main-thread blocking during 100+ WPM typing
+          st.gainNode.gain.setTargetAtTime(PENCIL_GAIN_BOOST, now, 0.014);
           st.currentGain = PENCIL_GAIN_BOOST;
         } catch {
           // Ignore AudioParam scheduling error
         }
+      } else {
+        st.snd.volume = 1;
       }
 
       if (st.snd.paused) {
-        try {
-          const duration =
-            Number.isFinite(st.snd.duration) && st.snd.duration > 1 ? st.snd.duration : 40;
-          st.snd.currentTime = Math.random() * Math.min(40, duration);
-        } catch {
-          // Ignore seek errors before audio metadata loads
+        if (!st.seededAudioOffset) {
+          st.seededAudioOffset = true;
+          try {
+            const duration =
+              Number.isFinite(st.snd.duration) && st.snd.duration > 2 ? st.snd.duration : 0;
+            if (duration > 2) {
+              st.snd.currentTime = Math.random() * Math.min(30, duration - 1);
+            }
+          } catch {
+            // Ignore seek errors before metadata loads
+          }
         }
         const playPromise = st.snd.play();
         if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch(() => {
-            // Autoplay or audio decode blocked silently
-          });
+          playPromise.catch(() => {});
         }
       }
 
@@ -678,12 +724,21 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           try {
             const now = cur.audioCtx.currentTime;
             cur.gainNode.gain.cancelScheduledValues(now);
-            cur.gainNode.gain.setTargetAtTime(0, now, 0.055);
+            cur.gainNode.gain.setTargetAtTime(0, now, 0.045);
+            cur.currentGain = 0;
           } catch {
             // Ignore AudioParam error
           }
         }
-      }, 230);
+        cur.pauseAudioT = setTimeout(() => {
+          const latest = engineRef.current;
+          if (!latest.want && latest.snd && !latest.snd.paused) {
+            try {
+              latest.snd.pause();
+            } catch {}
+          }
+        }, 520);
+      }, 240);
     };
 
     // Sync muted prop reactively
@@ -749,83 +804,99 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       renderManuscript(false);
 
       let rafId = 0;
+      let lastFrameTime = performance.now();
       let disposed = false;
 
-      const loop = () => {
+      const loop = (frameNow: number) => {
         if (disposed || document.hidden) {
           rafId = 0;
           return;
         }
 
-        const now = performance.now();
-        const idle = now - st.lastKey > 900;
-        const vx = st.tx - st.px;
-        const vy = st.ty - st.py;
-        st.px += vx * 0.22;
-        st.py += vy * 0.22;
+        const now = frameNow || performance.now();
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
 
-        const targetLift = idle ? 15 : 0;
-        st.lift += (targetLift - st.lift) * 0.11;
+        // Active writing window (~250ms after last keystroke), then smooth exponential settle to rest
+        const activeWriting = now - st.lastKey <= 250;
 
-        // Subtle organic writing stroke micro-vibration while typing
-        const j =
-          idle || st.reducedMotion
-            ? 0
-            : (Math.sin(now / 19) * 0.8 + Math.cos(now / 31) * 0.4) * (st.rub ? 2.3 : 1);
+        const alphaPos = 1 - Math.exp(-28 * dt);
+        const alphaLift = 1 - Math.exp(-15 * dt);
+        const alphaTilt = 1 - Math.exp(-20 * dt);
+        const alphaStroke = 1 - Math.exp(-18 * dt);
 
-        const targetTilt = REST_TILT_DEG + Math.max(-6, Math.min(8, vx * 0.45));
-        st.tilt += (targetTilt - st.tilt) * 0.18;
+        const dx = st.tx - st.px;
+        const dy = st.ty - st.py;
 
-        const penX = st.px + (st.rub ? j * 1.8 : 0);
-        const penY = st.py - st.lift + (idle ? 0 : j * 0.35);
+        // Prevent giant sweep if caret jumped across multiple paragraphs; otherwise glide smoothly
+        if (Math.hypot(dx, dy) > 420) {
+          st.px += dx * 0.55;
+          st.py += dy * 0.55;
+        } else {
+          st.px += dx * alphaPos;
+          st.py += dy * alphaPos;
+        }
+
+        const targetLift = activeWriting ? 0 : 11;
+        st.lift += (targetLift - st.lift) * alphaLift;
+
+        const targetStrokeAmp =
+          activeWriting && !st.reducedMotion ? (st.rub ? 1.85 : 1.0) : 0;
+        st.strokeAmp += (targetStrokeAmp - st.strokeAmp) * alphaStroke;
+
+        // Natural subtle graphite nib rhythm while actively writing, smoothly damped to 0 on rest
+        const rawWave = Math.sin(now * 0.046) * 0.62 + Math.cos(now * 0.029) * 0.34;
+        const j = rawWave * st.strokeAmp;
+
+        const targetTilt = activeWriting
+          ? REST_TILT_DEG + Math.max(-5, Math.min(7.5, dx * 0.36))
+          : REST_TILT_DEG + 2.5;
+        st.tilt += (targetTilt - st.tilt) * alphaTilt;
+
+        const penX = st.px + (st.rub ? j * 1.45 : j * 0.22);
+        const penY = st.py - st.lift + j * 0.32;
 
         pen.style.transform = `translate3d(${penX.toFixed(2)}px,${penY.toFixed(2)}px,0)`;
-        svg.style.transform = `rotate(${(st.tilt + j * 0.85).toFixed(2)}deg)`;
+        svg.style.transform = `translate3d(0,0,0) rotate(${(st.tilt + j * 0.72).toFixed(2)}deg)`;
 
         if (shadow) {
-          const shadowDx = st.lift * 0.55;
-          const shadowDy = st.lift * 0.45 + st.lift;
-          const shadowScaleX = 1 + st.lift * 0.015;
-          const shadowScaleY = 1 + st.lift * 0.018;
-          const shadowOpacity = Math.max(0.28, 0.92 - st.lift * 0.032);
+          const shadowDx = st.lift * 0.52;
+          const shadowDy = st.lift * 1.38;
+          const shadowScaleX = 1 + st.lift * 0.014;
+          const shadowScaleY = 1 + st.lift * 0.016;
+          const shadowOpacity = Math.max(0.3, 0.9 - st.lift * 0.03);
           shadow.style.transform = `translate3d(${shadowDx.toFixed(2)}px,${shadowDy.toFixed(
             2
           )}px,0) rotate(-14deg) scale(${shadowScaleX.toFixed(3)},${shadowScaleY.toFixed(3)})`;
           shadow.style.opacity = shadowOpacity.toFixed(2);
         }
 
-        // Audio envelope tracking & clean pause after release settles
-        if (st.snd) {
-          if (st.gainNode && st.audioCtx) {
-            const targetG = st.want && !st.muted ? PENCIL_GAIN_BOOST : 0;
-            st.currentGain += (targetG - st.currentGain) * 0.2;
-            if (!st.want && st.currentGain < 0.04 && !st.snd.paused) {
-              st.snd.pause();
-            }
-          } else {
-            // Native fallback when AudioContext is unavailable
-            const targetVol = st.want && !st.muted ? 1 : 0;
-            st.snd.volume = Math.max(
-              0,
-              Math.min(1, st.snd.volume + (targetVol - st.snd.volume) * 0.22)
-            );
-            if (!st.want && st.snd.volume < 0.02 && !st.snd.paused) {
-              st.snd.pause();
-            }
+        // Fallback volume ramp only when WebAudio GainNode is unavailable
+        if (st.snd && !st.gainNode) {
+          const targetVol = st.want && !st.muted ? 1 : 0;
+          const alphaVol = 1 - Math.exp(-16 * dt);
+          st.snd.volume = Math.max(
+            0,
+            Math.min(1, st.snd.volume + (targetVol - st.snd.volume) * alphaVol)
+          );
+          if (!st.want && st.snd.volume < 0.02 && !st.snd.paused) {
+            st.snd.pause();
           }
         }
 
-        // Auto-sleep RAF once idle, audio paused, and pencil settled (zero idle CPU)
+        // Auto-sleep RAF once >250ms idle and all springs/dampers have settled (zero idle CPU)
         const settled =
-          idle &&
+          !activeWriting &&
           !st.want &&
-          (!st.snd || st.snd.paused) &&
-          Math.abs(st.tx - st.px) < 0.08 &&
-          Math.abs(st.ty - st.py) < 0.08 &&
-          Math.abs(targetLift - st.lift) < 0.08 &&
-          Math.abs(targetTilt - st.tilt) < 0.08;
+          st.strokeAmp < 0.02 &&
+          Math.abs(st.tx - st.px) < 0.06 &&
+          Math.abs(st.ty - st.py) < 0.06 &&
+          Math.abs(targetLift - st.lift) < 0.06 &&
+          Math.abs(targetTilt - st.tilt) < 0.06;
 
         if (settled) {
+          pen.style.transform = `translate3d(${st.tx.toFixed(2)}px,${(st.ty - targetLift).toFixed(2)}px,0)`;
+          svg.style.transform = `translate3d(0,0,0) rotate(${targetTilt.toFixed(2)}deg)`;
           rafId = 0;
           return;
         }
@@ -835,6 +906,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
       const ensureLoopRunning = () => {
         if (disposed || document.hidden || rafId !== 0) return;
+        lastFrameTime = performance.now();
         rafId = requestAnimationFrame(loop);
       };
       wakeLoopRef.current = ensureLoopRunning;
@@ -914,6 +986,10 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         if (st.idleT) {
           clearTimeout(st.idleT);
           st.idleT = null;
+        }
+        if (st.pauseAudioT) {
+          clearTimeout(st.pauseAudioT);
+          st.pauseAudioT = null;
         }
         if (tipMeasureRafRef.current) {
           cancelAnimationFrame(tipMeasureRafRef.current);

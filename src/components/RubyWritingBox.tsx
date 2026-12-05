@@ -105,6 +105,48 @@ function b64ToBuf(b: string): ArrayBuffer {
   return u.buffer;
 }
 
+interface KeyCapProps {
+  def: KeyDef;
+  onRegister: (def: KeyDef, el: HTMLDivElement | null) => void;
+}
+
+const KeyCap = React.memo<KeyCapProps>(({ def, onRegister }) => {
+  const bindRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      onRegister(def, el);
+    },
+    [def, onRegister]
+  );
+
+  return (
+    <div
+      ref={bindRef}
+      translate="no"
+      className={`key notranslate ${def.cls || ''}${!def.ch ? ' mod' : ''}`}
+      data-code={def.code}
+      style={def.w ? ({ '--w': def.w } as React.CSSProperties) : undefined}
+    >
+      {def.label}
+    </div>
+  );
+});
+KeyCap.displayName = 'KeyCap';
+
+const KeyboardGrid = React.memo<{ onRegisterKey: (def: KeyDef, el: HTMLDivElement | null) => void }>(
+  ({ onRegisterKey }) => (
+    <div id="kb">
+      {ROWS.map((r, i) => (
+        <div key={i} className={`row${i === ROWS.length - 1 ? ' last' : ''}`}>
+          {r.map((d) => (
+            <KeyCap key={d.code} def={d} onRegister={onRegisterKey} />
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+);
+KeyboardGrid.displayName = 'KeyboardGrid';
+
 export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxProps>(({
   stageOnly = false,
   compact = false,
@@ -121,6 +163,7 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
   const stageRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const bodyElRef = useRef<SVGGElement>(null);
+  const eyesGazeRef = useRef<SVGGElement>(null);
   const pawLRef = useRef<SVGGElement>(null);
   const pawRRef = useRef<SVGGElement>(null);
   const armLRef = useRef<SVGGElement>(null);
@@ -129,6 +172,10 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
 
   const byCodeRef = useRef<Record<string, HTMLDivElement | null>>({});
   const byCharRef = useRef<Record<string, HTMLDivElement | null>>({});
+  const registerKeyRef = useCallback((d: KeyDef, el: HTMLDivElement | null) => {
+    byCodeRef.current[d.code] = el;
+    if (d.ch) byCharRef.current[d.ch] = el;
+  }, []);
   const onChangeRef = useRef(onChange);
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -228,6 +275,7 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     const stage = stageRef.current;
     const svg = svgRef.current;
     const bodyEl = bodyElRef.current;
+    const eyesGazeEl = eyesGazeRef.current;
     const pawLEl = pawLRef.current;
     const pawREl = pawRRef.current;
     const armLEl = armLRef.current;
@@ -245,20 +293,16 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       clearTimeout(kEl._u);
       kEl._t = performance.now();
       kEl.classList.add('lit');
-      const r = document.createElement('span');
-      r.className = 'rip';
-      kEl.appendChild(r);
-      window.setTimeout(() => r.remove(), 600);
     }
 
     const unlight = (el: HTMLDivElement | null | undefined) => {
       if (!el) return;
       const kEl = el as KeyElementWithTimers;
-      const w = Math.max(30, 110 - (performance.now() - (kEl._t || 0)));
+      const w = Math.max(28, 85 - (performance.now() - (kEl._t || 0)));
       kEl._u = window.setTimeout(() => kEl.classList.remove('lit'), w);
     };
 
-    /* ========== 2. CHUYỂN ĐỘNG LÒ XO: LINH VẬT + CARET ========== */
+    /* ========== 2. CHUYỂN ĐỘNG LÒ XO GPU (80–100 WPM SMOOTH): LINH VẬT + ÁNH MẮT + CARET ========== */
     const paws = (['L', 'R'] as const).map(s => {
       const armEl = s === 'L' ? armLEl : armREl;
       return {
@@ -266,8 +310,8 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         el: s === 'L' ? pawLEl : pawREl,
         arm: armEl,
         armPaths: Array.from(armEl.querySelectorAll('path')),
-        X: new Spring(0, 680, 0.72),
-        Y: new Spring(0, 520, 0.7),
+        X: new Spring(0, 720, 0.88),
+        Y: new Spring(0, 960, 0.84),
         rx: 0,
         ry: 116,
         hy: 116,
@@ -278,12 +322,14 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       };
     });
     const P = { L: paws[0], R: paws[1] };
-    const lean = new Spring(0, 260, 0.68);
-    const rot = new Spring(0, 220, 0.65);
-    const bn = new Spring(0, 850, 0.42);
+    const lean = new Spring(0, 340, 0.82);
+    const rot = new Spring(0, 300, 0.82);
+    const bn = new Spring(0, 780, 0.58);
+    const eyeX = new Spring(0, 760, 0.88);
+    const eyeY = new Spring(0, 760, 0.88);
     const cX = new Spring(0, 1400, 0.85);
     const cY = new Spring(0, 1400, 0.85);
-    const springs = [lean, rot, bn, cX, cY, ...paws.flatMap(p => [p.X, p.Y])];
+    const springs = [lean, rot, bn, eyeX, eyeY, cX, cY, ...paws.flatMap(p => [p.X, p.Y])];
 
     let W = 0;
     let H = 0;
@@ -329,16 +375,16 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       H = r.height;
       cx = W / 2;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      P.L.rx = cx - (compact ? 68 : 80);
-      P.R.rx = cx + (compact ? 68 : 80);
-      P.L.ry = compact ? 84 : 116;
-      P.R.ry = compact ? 84 : 116;
-      P.L.hy = compact ? 84 : 116;
-      P.R.hy = compact ? 84 : 116;
-      P.L.sx = cx - (compact ? 36 : 44);
-      P.R.sx = cx + (compact ? 36 : 44);
-      P.L.sy = compact ? 76 : 104;
-      P.R.sy = compact ? 76 : 104;
+      P.L.rx = cx - (compact ? 62 : 80);
+      P.R.rx = cx + (compact ? 62 : 80);
+      P.L.ry = compact ? 74 : 116;
+      P.R.ry = compact ? 74 : 116;
+      P.L.hy = compact ? 74 : 116;
+      P.R.hy = compact ? 74 : 116;
+      P.L.sx = cx - (compact ? 33 : 44);
+      P.R.sx = cx + (compact ? 33 : 44);
+      P.L.sy = compact ? 66 : 104;
+      P.R.sy = compact ? 66 : 104;
       keyPosCache.clear();
       for (const el of Object.values(byCodeRef.current)) {
         if (!el) continue;
@@ -369,23 +415,27 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     function draw() {
       if (!bodyEl) return;
       const b = bn.x;
-      const bodyTop = compact ? -8 : 12;
-      const baseScale = compact ? 0.78 : 1;
-      bodyEl.setAttribute(
-        'transform',
-        `translate(${(cx + lean.x).toFixed(2)},${(bodyTop + b * 0.6).toFixed(2)}) translate(0,100) rotate(${rot.x.toFixed(2)}) scale(${((1 + b * 0.012) * baseScale).toFixed(3)},${((1 - b * 0.012) * baseScale).toFixed(3)}) translate(0,-100)`
-      );
+      const bodyTop = compact ? -14 : 12;
+      const baseScale = compact ? 0.72 : 1;
+      const sxBody = ((1 + b * 0.01) * baseScale).toFixed(3);
+      const syBody = ((1 - b * 0.01) * baseScale).toFixed(3);
+      bodyEl.style.transform = `translate3d(${(cx + lean.x).toFixed(2)}px,${(bodyTop + b * 0.5).toFixed(2)}px,0) rotate(${rot.x.toFixed(2)}deg) scale(${sxBody},${syBody})`;
+
+      if (eyesGazeEl) {
+        eyesGazeEl.style.transform = `translate3d(${eyeX.x.toFixed(2)}px,${eyeY.x.toFixed(2)}px,0)`;
+      }
+
       paws.forEach(p => {
         const x = p.X.x;
         const y = p.Y.x;
         const dir = p.side === 'L' ? -1 : 1;
-        const sq = Math.max(-0.12, Math.min(0.12, p.Y.v / 4000));
-        p.el.setAttribute('transform', `translate(${x},${y}) scale(${1 - sq},${1 + sq})`);
+        const sq = Math.max(-0.1, Math.min(0.1, p.Y.v / 4200));
+        p.el.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${(1 - sq).toFixed(3)},${(1 + sq).toFixed(3)})`;
         const sx = p.sx + lean.x;
         const len = Math.hypot(x - sx, y - p.sy);
-        const mx = (sx + x) / 2 + dir * Math.min(46, 8 + len * 0.2);
+        const mx = (sx + x) / 2 + dir * Math.min(44, 8 + len * 0.19);
         const my = (p.sy + y) / 2 - Math.min(10, len * 0.08);
-        const d = `M${sx} ${p.sy} Q${mx} ${my} ${x} ${y}`;
+        const d = `M${sx.toFixed(1)} ${p.sy} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
         for (let i = 0; i < p.armPaths.length; i++) {
           p.armPaths[i].setAttribute('d', d);
         }
@@ -425,37 +475,43 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         keyPosCache.set(el, pos);
       }
       const { kx, ktop } = pos;
-      const side = kx < cx - 24 ? 'L' : kx > cx + 24 ? 'R' : (alt = !alt) ? 'L' : 'R';
+      const side = kx < cx - 22 ? 'L' : kx > cx + 22 ? 'R' : (alt = !alt) ? 'L' : 'R';
       const p = P[side];
       const nx = Math.max(-1, Math.min(1, (kx - cx) / (W / 2 || 1)));
-      p.X.set(420, 0.85);
+      const ny = Math.max(0, Math.min(1, (ktop - (compact ? 64 : 96)) / Math.max(1, H - (compact ? 64 : 96))));
+      p.X.set(720, 0.88);
       p.X.t = kx;
-      p.hy = ktop - 24;
-      p.Y.set(1100, 0.75);
-      p.Y.t = ktop - 4;
+      p.hy = ktop - (compact ? 18 : 24);
+      p.Y.set(1050, 0.84);
+      p.Y.t = ktop - 3;
       clearTimeout(p.t);
       p.t = window.setTimeout(() => {
-        p.Y.set(240, 0.8);
+        p.Y.set(340, 0.86);
         p.Y.t = p.hy;
         wake();
-      }, 70);
-      bn.v += 100;
-      lean.t = nx * 7;
-      rot.t = nx * 3.5;
+      }, 65);
+      bn.v = Math.min(130, bn.v + 65);
+      lean.t = nx * (compact ? 5.5 : 6.8);
+      rot.t = nx * (compact ? 2.8 : 3.4);
+      eyeX.t = nx * 4.2;
+      eyeY.t = 1.2 + ny * 2.2;
       clearTimeout(relaxT);
       relaxT = window.setTimeout(() => {
         paws.forEach(q => {
+          q.X.set(320, 0.9);
           q.X.t = q.rx;
-          q.Y.set(120, 0.9);
+          q.Y.set(220, 0.9);
           q.Y.t = q.ry;
         });
         lean.t = 0;
         rot.t = 0;
+        eyeX.t = 0;
+        eyeY.t = 0;
         wake();
-      }, 800);
+      }, 420);
       bodyEl.classList.add('squint');
       clearTimeout(squintT);
-      squintT = window.setTimeout(() => bodyEl.classList.remove('squint'), 130);
+      squintT = window.setTimeout(() => bodyEl.classList.remove('squint'), 95);
       wake();
     }
 
@@ -856,9 +912,13 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         .writing-studio-scope #fx {
           position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible;
         }
-        .writing-studio-scope #body,
+        .writing-studio-scope #body {
+          transform-origin:0px 100px;
+          will-change:transform;
+        }
         .writing-studio-scope #pawL,
-        .writing-studio-scope #pawR {
+        .writing-studio-scope #pawR,
+        .writing-studio-scope .eyes-open {
           will-change:transform;
         }
         .writing-studio-scope #kb {
@@ -872,7 +932,8 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
           font:500 clamp(10px,1.5vw,13px) 'Oswald',sans-serif;letter-spacing:.06em;text-transform:uppercase;
           color:var(--ink);background:var(--grain) 0 0/260px,linear-gradient(#F6EEDC,#EADDC0);
           border:1.5px solid var(--ink);border-radius:3px;box-shadow:0 3px 0 var(--ink);
-          transition:background .7s ease-out,color .7s ease-out,box-shadow .7s ease-out,transform .22s cubic-bezier(.2,.8,.2,1);
+          transform:translate3d(0,0,0);will-change:transform;
+          transition:transform 130ms cubic-bezier(.22,1,.36,1),background-color 140ms ease-out,color 140ms ease-out,box-shadow 130ms cubic-bezier(.22,1,.36,1);
         }
         .writing-studio-scope .key.mod { background:var(--grain) 0 0/260px,#26211D;color:var(--paper-2); }
         .writing-studio-scope .key[data-code="Enter"] { background:var(--grain) 0 0/260px,var(--red);color:#fff; }
@@ -882,15 +943,11 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         }
         .writing-studio-scope .key.lit {
           background:var(--red);color:#fff;border-color:var(--ink);
-          box-shadow:0 0 0 var(--ink),0 0 0 3px rgba(201,37,50,.3);
-          transform:translateY(3px);transition-duration:.05s,.05s,.05s,.05s;
+          box-shadow:0 0 0 var(--ink),0 0 0 2.5px rgba(201,37,50,.28);
+          transform:translate3d(0,3px,0);
+          transition:transform 58ms cubic-bezier(.22,1,.36,1),background-color 55ms ease-out,color 55ms ease-out,box-shadow 55ms ease-out;
         }
         .writing-studio-scope .key.lit.space::after { color:var(--red-lt); }
-        .writing-studio-scope .key .rip {
-          position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;
-          background:rgba(241,231,211,.55);animation:writingStudioRip .55s ease-out forwards;pointer-events:none;
-        }
-        @keyframes writingStudioRip { to{transform:scale(7);opacity:0} }
 
         .writing-studio-scope #body .eyes-hit { display:none; }
         .writing-studio-scope #body.squint .eyes-open,
@@ -902,39 +959,39 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         .writing-studio-scope .hint {
           margin:20px 4px 0;font-family:var(--font-body,'DM Sans'),sans-serif;font-style:normal;font-weight:400;font-size:12.5px;color:var(--ink-3);text-align:center;
         }
-        /* ====== COMPACT STICKY STAGE (FOR TRANSLATION DESK ON LAPTOP) ====== */
+        /* ====== COMPACT STAGE (FOR RIGHT COLUMN OF TRANSLATION DESK — NO CSS ZOOM) ====== */
         .writing-studio-scope.compact-stage .masthead {
-          padding:3px 2px;margin-bottom:5px;border-top-width:3px;font-size:10.5px;
+          padding:2px 2px;margin-bottom:4px;border-top-width:3px;font-size:10px;letter-spacing:.18em;
         }
         .writing-studio-scope.compact-stage .stage {
-          padding:8px 10px 10px;
-          box-shadow:0 0 0 1.5px var(--ink),4px 4px 0 rgba(24,22,20,.85);
+          padding:6px 8px 8px;
+          box-shadow:0 0 0 1.5px var(--ink),3px 3px 0 rgba(24,22,20,.85);
         }
         .writing-studio-scope.compact-stage .stage::before {
-          height:92px;
+          height:80px;
         }
         .writing-studio-scope.compact-stage .stage::after {
-          left:22px;top:20px;font-size:21px;
+          left:18px;top:16px;font-size:18px;
         }
         .writing-studio-scope.compact-stage .stamp {
-          right:20px;top:18px;font-size:12.5px;padding:2px 8px 2px 10px;
+          right:16px;top:14px;font-size:11px;padding:1.5px 7px 1.5px 9px;border-width:2px;
         }
         .writing-studio-scope.compact-stage .mspace {
-          height:84px;
+          height:72px;
         }
         .writing-studio-scope.compact-stage .row {
-          gap:5px;margin-bottom:5px;
+          gap:4px;margin-bottom:4px;
         }
         .writing-studio-scope.compact-stage .row.last {
           margin-bottom:0;
         }
         .writing-studio-scope.compact-stage .key {
-          height:clamp(25px,3.4vh,32px);
-          font-size:clamp(9.5px,1.2vw,11.5px);
+          height:clamp(24px,3vh,29px);
+          font-size:clamp(9px,1.05vw,11px);
           box-shadow:0 2px 0 var(--ink);
         }
         .writing-studio-scope.compact-stage .key.lit {
-          transform:translateY(2px);
+          transform:translate3d(0,2px,0);
         }
         .writing-studio-scope.compact-stage .hint {
           display:none;
@@ -1041,7 +1098,7 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
                 <ellipse cx="0" cy="112" rx="74" ry="30" fill="url(#ht)" opacity=".55" />
               </g>
               <ellipse cx="0" cy="62" rx="62" ry="48" fill="none" stroke="#181614" strokeWidth="3.5" />
-              <g className="eyes-open">
+              <g className="eyes-open" ref={eyesGazeRef}>
                 <circle cx="-23" cy="60" r="6.5" fill="#181614" />
                 <circle cx="23" cy="60" r="6.5" fill="#181614" />
                 <circle cx="-21" cy="58" r="2" fill="#fff" />
@@ -1096,27 +1153,7 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
             </g>
           </svg>
           <div className="mspace" />
-          <div id="kb">
-            {ROWS.map((r, i) => (
-              <div key={i} className={`row${i === ROWS.length - 1 ? ' last' : ''}`}>
-                {r.map(d => (
-                  <div
-                    key={d.code}
-                    ref={el => {
-                      byCodeRef.current[d.code] = el;
-                      if (d.ch) byCharRef.current[d.ch] = el;
-                    }}
-                    translate="no"
-                    className={`key notranslate ${d.cls || ''}${!d.ch ? ' mod' : ''}`}
-                    data-code={d.code}
-                    style={d.w ? ({ '--w': d.w } as React.CSSProperties) : undefined}
-                  >
-                    {d.label}
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
+          <KeyboardGrid onRegisterKey={registerKeyRef} />
         </div>
         <p className="hint">Mẹo: gõ thử Backspace hay Enter để xem linh vật với tay xa thế nào 🙂</p>
       </div>

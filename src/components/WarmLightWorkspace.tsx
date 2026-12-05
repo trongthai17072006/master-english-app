@@ -767,6 +767,52 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const [spotlightIndex, setSpotlightIndex] = useState<number>(0);
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
   const [selectedLibraryPdfItem, setSelectedLibraryPdfItem] = useState<number | null>(null);
+  const [isTranslationStoryOpen, setIsTranslationStoryOpen] = useState<boolean>(false);
+  const [isTranslationSidebarHidden, setIsTranslationSidebarHidden] = useState<boolean>(false);
+
+  const handleTranslationStoryOpenChange = useCallback((isOpen: boolean) => {
+    setIsTranslationStoryOpen(isOpen);
+    setIsTranslationSidebarHidden(isOpen);
+    window.dispatchEvent(
+      new CustomEvent('master-english-focus-mode', {
+        detail: { active: isOpen }
+      })
+    );
+  }, []);
+
+  const handleToggleTranslationSidebar = useCallback(() => {
+    setIsTranslationSidebarHidden((prev) => {
+      const next = !prev;
+      window.dispatchEvent(
+        new CustomEvent('master-english-focus-mode', {
+          detail: { active: next }
+        })
+      );
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (activeMode !== 'translation-desk' && isTranslationStoryOpen) {
+      setIsTranslationStoryOpen(false);
+      setIsTranslationSidebarHidden(false);
+      window.dispatchEvent(
+        new CustomEvent('master-english-focus-mode', {
+          detail: { active: false }
+        })
+      );
+    }
+  }, [activeMode, isTranslationStoryOpen]);
+
+  useEffect(() => {
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('master-english-focus-mode', {
+          detail: { active: false }
+        })
+      );
+    };
+  }, []);
 
   const currentWord = SPOTLIGHT_WORDS[spotlightIndex] || SPOTLIGHT_WORDS[0];
   const isCurrentSpotlightSaved = Boolean(wordProgressMap[currentWord.id]?.status === 'mastered');
@@ -1043,7 +1089,12 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
         <AppErrorBoundary resetKey="translation-desk" onReset={() => handleSelectMode('dashboard')}>
           <Suspense fallback={<WorkspaceModuleLoader label="Đang mở Bàn Biên Dịch..." />}>
             <div key="mode-translation-desk" className="editorial-view-enter">
-              <TranslationDeskPage onBackToDashboard={() => handleSelectMode('dashboard')} />
+              <TranslationDeskPage
+                onBackToDashboard={() => handleSelectMode('dashboard')}
+                onStoryOpenChange={handleTranslationStoryOpenChange}
+                isSidebarHidden={isTranslationStoryOpen && isTranslationSidebarHidden}
+                onToggleSidebar={isTranslationStoryOpen ? handleToggleTranslationSidebar : undefined}
+              />
             </div>
           </Suspense>
         </AppErrorBoundary>

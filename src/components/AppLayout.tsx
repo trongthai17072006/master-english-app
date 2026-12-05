@@ -144,7 +144,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   }, []);
 
   useEffect(() => {
-    if (activeMode !== 'challenge-60') {
+    if (activeMode !== 'challenge-60' && activeMode !== 'translation-desk') {
       setIsWritingFocusHidden(false);
     }
     // Automatically collapse to Slim Mode (68px) on "Tổng Kho Tư Liệu" and "Bàn Biên Dịch", restore 240px elsewhere

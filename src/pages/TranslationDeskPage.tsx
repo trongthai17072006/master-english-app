@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +14,8 @@ import {
   Lightbulb,
   Loader2,
   Newspaper,
+  PanelLeftClose,
+  PanelLeftOpen,
   RotateCcw,
   Search,
   Sparkles,
@@ -107,6 +109,9 @@ type ProgressFilter = 'all' | 'unstarted' | 'draft' | 'completed';
 
 interface TranslationDeskPageProps {
   onBackToDashboard?: () => void;
+  onStoryOpenChange?: (isOpen: boolean) => void;
+  isSidebarHidden?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 const STORAGE_KEY = 'master_english_translation_desk_v1';
@@ -344,15 +349,20 @@ function parseAiReviewResponse(rawText: string): AiEditorialReview {
 }
 
 export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
-  onBackToDashboard
+  onBackToDashboard,
+  onStoryOpenChange,
+  isSidebarHidden = false,
+  onToggleSidebar
 }) => {
   // Dataset state (dynamically fetched at runtime and cached in memory — never inlined)
   const [dataset, setDataset] = useState<TranslationDataset | null>(() => cachedTranslationDataset);
   const [isLoadingData, setIsLoadingData] = useState<boolean>(() => !cachedTranslationDataset);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Persisted drafts & completion map
+  // Persisted drafts & completion map (backed by synchronous ref for race-free cloud sync)
   const [draftStore, setDraftStore] = useState<DraftStoreMap>(() => loadDraftStore());
+  const draftStoreRef = useRef<DraftStoreMap>(draftStore);
+  draftStoreRef.current = draftStore;
 
   // View A filters, pagination & bookmarks
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -481,7 +491,6 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     }
   }, [toggleSecretTypingDesk]);
   const isTypingDeskOpen = isSecretKbOwner && showSecretTypingDesk;
-  const paperAreaRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (isTypingDeskOpen && activeStoryId !== null) {
       window.requestAnimationFrame(() => {
@@ -490,10 +499,15 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     }
   }, [isTypingDeskOpen, activeStoryId]);
 
+  useEffect(() => {
+    onStoryOpenChange?.(activeStoryId !== null);
+  }, [activeStoryId, onStoryOpenChange]);
+
   // Listen for two-way cloud sync events to reload drafts & bookmarks cleanly
   useEffect(() => {
     const handleCloudSynced = () => {
       const reloadedStore = loadDraftStore();
+      draftStoreRef.current = reloadedStore;
       setDraftStore(reloadedStore);
       try {
         const rawBm = localStorage.getItem('master_english_translation_bookmarks_v1');
@@ -607,7 +621,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       }
       const { storyId, text } = latestDraftRef.current;
       if (storyId !== null && isDirtySinceOpenRef.current) {
-        const latest = loadDraftStore();
+        const latest = { ...loadDraftStore(), ...draftStoreRef.current };
         const key = String(storyId);
         const existing = latest[key];
         latest[key] = {
@@ -615,8 +629,14 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
           text,
           updatedAt: Date.now(),
           completed: existing?.completed ?? false,
+          completedAt: existing?.completedAt ?? null,
+          savedChunks: existing?.savedChunks ?? [],
+          score: existing?.score ?? null,
+          category: existing?.category || 'general',
+          level: existing?.level || 'B2',
           aiReview: existing?.aiReview ?? null
         };
+        draftStoreRef.current = latest;
         saveDraftStore(latest);
         isDirtySinceOpenRef.current = false;
       }
@@ -707,7 +727,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     return filteredStories.slice(startIdx, startIdx + ITEMS_PER_PAGE);
   }, [filteredStories, currentPage]);
 
-  // Commit draft immediately to localStorage (and optionally trigger cloud sync)
+  // Commit draft synchronously to localStorage + ref, then safely sync complete record to cloud
   const persistStoryDraft = useCallback(
     (
       storyId: number,
@@ -718,41 +738,49 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       const shouldSyncCloud = options?.syncToCloud !== false;
       const storyMeta = stories.find((s) => s.id === storyId);
       const isBookmarked = bookmarkedIds.includes(storyId);
-      let computedRecord: StoryDraftRecord | null = null;
       const nowMs = Date.now();
       const nowIso = new Date(nowMs).toISOString();
 
-      setDraftStore((prev) => {
-        const key = String(storyId);
-        const current = prev[key];
-        const nextCompleted =
-          patch?.completed !== undefined ? patch.completed : (current?.completed ?? false);
-        const nextAiReview =
-          patch?.aiReview !== undefined ? patch.aiReview : (current?.aiReview ?? null);
-        const nextSavedChunks =
-          patch?.savedChunks !== undefined ? patch.savedChunks : (current?.savedChunks ?? []);
-        const nextScore =
-          patch?.score !== undefined
-            ? patch.score
-            : nextAiReview?.estimatedLevel
-              ? estimateNumericScoreFromLevel(nextAiReview.estimatedLevel)
-              : (current?.score ?? null);
-        const nextRecord: StoryDraftRecord = {
-          text,
-          updatedAt: nowMs,
-          completed: nextCompleted,
-          completedAt: nextCompleted ? (patch?.completedAt || current?.completedAt || nowIso) : null,
-          savedChunks: nextSavedChunks,
-          score: nextScore,
-          category: storyMeta?.group || current?.category || 'general',
-          level: storyMeta?.level || current?.level || 'B2',
-          aiReview: nextAiReview
-        };
-        computedRecord = nextRecord;
-        const nextStore = { ...prev, [key]: nextRecord };
-        saveDraftStore(nextStore);
-        return nextStore;
-      });
+      const key = String(storyId);
+      const prevStore = draftStoreRef.current;
+      const current = prevStore[key];
+      const nextCompleted =
+        patch?.completed !== undefined ? patch.completed : (current?.completed ?? false);
+      const nextAiReview =
+        patch?.aiReview !== undefined ? patch.aiReview : (current?.aiReview ?? null);
+      const nextSavedChunks =
+        patch?.savedChunks !== undefined ? patch.savedChunks : (current?.savedChunks ?? []);
+      const nextScore =
+        patch?.score !== undefined
+          ? patch.score
+          : nextAiReview?.estimatedLevel
+            ? estimateNumericScoreFromLevel(nextAiReview.estimatedLevel)
+            : (current?.score ?? null);
+
+      const nextRecord: StoryDraftRecord = {
+        text,
+        updatedAt: nowMs,
+        completed: nextCompleted,
+        completedAt: nextCompleted ? (patch?.completedAt || current?.completedAt || nowIso) : null,
+        savedChunks: nextSavedChunks,
+        score: nextScore,
+        category: storyMeta?.group || current?.category || 'general',
+        level: storyMeta?.level || current?.level || 'B2',
+        aiReview: nextAiReview
+      };
+
+      const nextStore: DraftStoreMap = { ...prevStore, [key]: nextRecord };
+      draftStoreRef.current = nextStore;
+      saveDraftStore(nextStore);
+
+      // If only auto-saving text while typing, defer store state update so keystrokes stay <16ms
+      if (patch) {
+        setDraftStore(nextStore);
+      } else {
+        React.startTransition(() => {
+          setDraftStore(nextStore);
+        });
+      }
 
       latestDraftRef.current = { storyId, text, updatedAtMs: nowMs };
       isDirtySinceOpenRef.current = false;
@@ -762,8 +790,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
         return;
       }
 
-      const rec = computedRecord as StoryDraftRecord | null;
-      const status: 'not_started' | 'in_progress' | 'completed' = rec?.completed
+      const status: 'not_started' | 'in_progress' | 'completed' = nextRecord.completed
         ? 'completed'
         : text.trim().length > 0
           ? 'in_progress'
@@ -777,15 +804,15 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
         }
         const ok = await syncTranslationProgressRecord({
           articleId: storyId,
-          category: rec?.category || storyMeta?.group || 'general',
-          level: rec?.level || storyMeta?.level || 'B2',
+          category: nextRecord.category || storyMeta?.group || 'general',
+          level: nextRecord.level || storyMeta?.level || 'B2',
           status,
           isBookmarked,
           userDraft: text,
-          aiFeedback: rec?.aiReview ?? null,
-          savedChunks: rec?.savedChunks || [],
-          score: rec?.score ?? null,
-          completedAt: rec?.completedAt ?? null
+          aiFeedback: nextRecord.aiReview ?? null,
+          savedChunks: nextRecord.savedChunks || [],
+          score: nextRecord.score ?? null,
+          completedAt: nextRecord.completedAt ?? null
         });
         setSaveStatus(ok ? 'synced' : 'saved_pending');
       })();
@@ -867,7 +894,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
       isDirtySinceOpenRef.current = true;
       latestDraftRef.current = { storyId: activeStoryId, text, updatedAtMs: Date.now() };
 
-      // Coalesce UI counter & regex phrase checks over 120ms inside startTransition so typing stays 120fps
+      // Coalesce UI counter & phrase checks over 150ms inside startTransition so typing stays <16ms/frame
       if (uiDraftSyncTimerRef.current) clearTimeout(uiDraftSyncTimerRef.current);
       uiDraftSyncTimerRef.current = setTimeout(() => {
         React.startTransition(() => {
@@ -875,7 +902,7 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
           setCurrentWordCount(wordCount);
           setSaveStatus((prev) => (prev === 'saving' ? prev : 'saving'));
         });
-      }, 120);
+      }, 150);
 
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       if (cloudSyncTimerRef.current) clearTimeout(cloudSyncTimerRef.current);
@@ -950,23 +977,34 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     setAiError(null);
   };
 
-  // Client-side optional phrase bonus matcher (safe regex in try/catch — encouraging only)
-  const matchedPhrases = useMemo(() => {
-    if (!activeStory || !currentDraftText.trim()) return new Set<string>();
-    const matched = new Set<string>();
+  const deferredDraftText = useDeferredValue(currentDraftText);
+
+  // Pre-compile phrase RegExps once per activeStory so typing checks never allocate RegExp objects
+  const compiledStoryPhrases = useMemo(() => {
+    if (!activeStory) return [];
+    const list: { en: string; rx: RegExp }[] = [];
     for (const p of activeStory.phrases) {
       if (!p.match) continue;
       try {
-        const rx = new RegExp(p.match, 'i');
-        if (rx.test(currentDraftText)) {
-          matched.add(p.en);
-        }
+        list.push({ en: p.en, rx: new RegExp(p.match, 'i') });
       } catch {
         // Ignore invalid regex patterns safely
       }
     }
+    return list;
+  }, [activeStory]);
+
+  // Client-side optional phrase bonus matcher (runs on deferred text — never blocks keystrokes)
+  const matchedPhrases = useMemo(() => {
+    if (!compiledStoryPhrases.length || !deferredDraftText.trim()) return new Set<string>();
+    const matched = new Set<string>();
+    for (const item of compiledStoryPhrases) {
+      if (item.rx.test(deferredDraftText)) {
+        matched.add(item.en);
+      }
+    }
     return matched;
-  }, [activeStory, currentDraftText]);
+  }, [compiledStoryPhrases, deferredDraftText]);
 
   // Vietnamese Hint Mode highlighted segments
   const viHintSegments = useMemo(() => {
@@ -1148,11 +1186,32 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
 
     return (
       <div className="w-full space-y-4 editorial-view-enter">
-        {/* TOP SLIM EDITORIAL TOOLBAR */}
-        <div className="sticky top-2 z-30 border-2 border-[#2b2418] bg-[#F4EFE6]/95 px-3.5 py-2.5 shadow-[3px_3px_0px_#2b2418]">
+        {/* TOP SLIM EDITORIAL TOOLBAR (SOLID PAPER — NO BACKDROP-BLUR) */}
+        <div className="sticky top-2 z-30 border-2 border-[#2b2418] bg-[#F4EFE6] px-3.5 py-2.5 shadow-[3px_3px_0px_#2b2418]">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Left: Back + Story Title + Level */}
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            {/* Left: Sidebar Toggle + Back + Story Title + Level */}
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              {onToggleSidebar && (
+                <button
+                  type="button"
+                  onClick={onToggleSidebar}
+                  title={isSidebarHidden ? 'Mở thanh menu trái' : 'Thu gọn thanh menu trái để mở rộng bàn dịch'}
+                  className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#1C1917] hover:bg-[#322c27] text-[#F4EFE6] border-[1.5px] border-[#2b2418] font-dm text-xs font-bold shrink-0 cursor-pointer transition-colors"
+                >
+                  {isSidebarHidden ? (
+                    <>
+                      <PanelLeftOpen className="w-3.5 h-3.5 text-[#d9b574]" />
+                      <span>Menu</span>
+                    </>
+                  ) : (
+                    <>
+                      <PanelLeftClose className="w-3.5 h-3.5 text-[#d9b574]" />
+                      <span>Ẩn menu</span>
+                    </>
+                  )}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={handleBackToArchive}
@@ -1422,8 +1481,8 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
             </div>
           </section>
 
-          {/* RIGHT COLUMN (56%): BẢN THẢO PHÓNG VIÊN + PENCIL PAPER */}
-          <section className="w-full lg:w-[56%] space-y-4">
+          {/* RIGHT COLUMN (56%): BẢN THẢO PHÓNG VIÊN + PENCIL PAPER + COMPACT TYPING DESK */}
+          <section className="w-full lg:w-[56%] space-y-3.5">
             {/* Manuscript Header Strip */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div>
@@ -1440,8 +1499,8 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
               </button>
             </div>
 
-            {/* PENCIL PAPER MANUSCRIPT */}
-            <div ref={paperAreaRef} className={isTypingDeskOpen ? 'scroll-mt-20' : undefined}>
+            {/* PENCIL PAPER MANUSCRIPT (210px compact scrollable sheet when Typing Desk is active) */}
+            <div>
               <PencilPaper
                 key={activeStory.id}
                 ref={paperRef}
@@ -1452,7 +1511,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 targetWords={activeStory.en_words}
                 initialValue={activeRecord?.text || ''}
                 muted={isMuted}
-                compactMaxHeight={isTypingDeskOpen ? 235 : undefined}
+                compactMaxHeight={isTypingDeskOpen ? 210 : undefined}
                 onChange={handlePaperChange}
                 onKeyDown={isTypingDeskOpen ? handlePaperKeyDown : undefined}
                 onKeyUp={isTypingDeskOpen ? handlePaperKeyUp : undefined}
@@ -1460,9 +1519,8 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
               />
             </div>
 
-            
-{/* ENCOURAGING CLIENT-SIDE OPTIONAL PHRASE BONUS TRACKER */}
-            <div className="border-[1.5px] border-[#2b2418] bg-[#F4EFE6] px-4 py-3 shadow-[3px_3px_0px_#2b2418]">
+            {/* ENCOURAGING CLIENT-SIDE OPTIONAL PHRASE BONUS TRACKER */}
+            <div className="border-[1.5px] border-[#2b2418] bg-[#F4EFE6] px-3.5 py-2.5 shadow-[3px_3px_0px_#2b2418]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#A67C37]" />
@@ -1566,6 +1624,13 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 </div>
               )}
             </div>
+
+            {/* OWNER-ONLY TYPING DESK PLACED DIRECTLY IN RIGHT COLUMN BELOW ACTION BUTTONS */}
+            {isTypingDeskOpen && (
+              <div className="w-full border-[1.5px] border-[#2b2418] bg-[#F4EFE6] p-2 shadow-[3px_3px_0px_#2b2418] [contain:layout_paint]">
+                <TypingDeskStage compact ref={typingDeskRef} />
+              </div>
+            )}
 
             {/* AI ERROR MESSAGE */}
             {aiError && (
@@ -1710,12 +1775,6 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
             )}
           </section>
         </div>
-
-        {isTypingDeskOpen && (
-          <div className="sticky bottom-2 z-30 w-full border-2 border-[#2b2418] bg-[#F4EFE6] px-2.5 py-1.5 shadow-[4px_4px_0px_#2b2418] [contain:layout_paint]">
-            <TypingDeskStage compact ref={typingDeskRef} />
-          </div>
-        )}
       </div>
     );
   }
