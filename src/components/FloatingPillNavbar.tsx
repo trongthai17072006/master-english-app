@@ -11,7 +11,6 @@ import {
   Clock,
   Award,
   Sparkles,
-  Lock,
   LogIn,
   LogOut,
   Home,
@@ -154,6 +153,12 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setIsDropdownOpen(false);
+    }
+  }, [isAuthenticated]);
+
   const handleSelectAnalytics = React.useCallback(() => {
     onSelectView('analytics');
   }, [onSelectView]);
@@ -163,7 +168,7 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
 
   return (
     <header className="sticky top-0 z-40 w-full bg-[#181614] border-b-2 border-[#493B2D] text-[#F1E7D3] shadow-[0_4px_14px_rgba(24,22,20,0.3)] select-none" style={{ backgroundImage: 'var(--grain)' }}>
-      <div className="max-w-[1680px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
         {/* 1. Brand Masthead Identity */}
         <button
           type="button"
@@ -175,7 +180,7 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
           </div>
           <div className="flex items-baseline gap-2">
             <span
-              className={`font-oswald font-bold text-base sm:text-lg tracking-wider uppercase transition-colors ${
+              className={`font-oswald font-bold text-base sm:text-lg tracking-wider uppercase whitespace-nowrap transition-colors ${
                 activeView === 'home' ? 'text-[#C92532]' : 'text-[#F1E7D3] group-hover:text-[#C92532]'
               }`}
             >
@@ -184,139 +189,135 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
           </div>
         </button>
 
-        {/* 2. Center Editorial Navigation */}
-        <nav className="hidden md:flex items-center gap-1.5 lg:gap-2">
-          {/* Trang Bìa */}
-          <button
-            type="button"
-            onClick={() => onSelectView('home')}
-            className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeView === 'home'
-                ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#000000]'
-                : 'text-[#DCC9A8] hover:text-[#F1E7D3] hover:bg-[#2C2520]'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Trang Bìa</span>
-          </button>
-
-          {/* Workspace Dropdown */}
-          <div className="relative" ref={dropdownRef}>
+        {/* 2. Center Editorial Navigation (Only rendered when authenticated) */}
+        {isAuthenticated && (
+          <nav className="hidden md:flex items-center gap-1.5 lg:gap-2">
+            {/* Trang Bìa */}
             <button
               type="button"
-              onClick={() => setIsDropdownOpen((prev) => !prev)}
-              className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
-                isPracticeActive
+              onClick={() => onSelectView('home')}
+              className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+                activeView === 'home'
                   ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#000000]'
                   : 'text-[#DCC9A8] hover:text-[#F1E7D3] hover:bg-[#2C2520]'
               }`}
             >
-              <BookOpen className="w-3.5 h-3.5" />
-              {!isAuthenticated && <Lock className="w-3 h-3 text-[#C92532] ml-0.5" />}
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                  isDropdownOpen ? 'rotate-180' : ''
-                }`}
-              />
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Trang Bìa</span>
             </button>
 
-            {isDropdownOpen && (
-              <div
-                className="absolute left-0 top-full mt-2 w-72 sm:w-80 rounded-[6px] bg-[#F1E7D3] text-[#181614] border-2 border-[#181614] shadow-[4px_4px_0px_#181614] py-1.5 z-50 overflow-hidden"
-                style={{ backgroundImage: 'var(--grain)' }}
+            {/* Workspace Dropdown */}
+            <div className="relative" ref={dropdownRef}>
+              <button
+                type="button"
+                onClick={() => setIsDropdownOpen((prev) => !prev)}
+                className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
+                  isPracticeActive
+                    ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#000000]'
+                    : 'text-[#DCC9A8] hover:text-[#F1E7D3] hover:bg-[#2C2520]'
+                }`}
               >
-                <div className="px-3.5 py-1.5 border-b border-[#493B2D]/30 flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#C92532]">
-                    CHUYÊN MỤC TÒA SOẠN
-                  </span>
-                  <span className="font-serif italic text-[11px] text-[#51483D]">
-                    IELTS Band 8.0+
-                  </span>
-                </div>
-                <div className="max-h-[390px] overflow-y-auto divide-y divide-[#493B2D]/15">
-                  {PRACTICE_MODULE_ITEMS.map((item) => {
-                    const Icon = item.icon;
-                    const isSelected =
-                      activeView === 'workspace' && activeWorkspaceMode === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setIsDropdownOpen(false);
-                          if (onSelectWorkspaceMode) {
-                            onSelectWorkspaceMode(item.id);
-                          } else {
-                            onSelectView('workspace');
-                          }
-                        }}
-                        className={`w-full px-3.5 py-2 text-left flex items-center gap-3 transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#C92532]/15 text-[#C92532]'
-                            : 'hover:bg-[#E9DCC2] text-[#181614]'
-                        }`}
-                      >
-                        <div
-                          className={`w-7 h-7 rounded-[4px] border flex items-center justify-center shrink-0 ${
+                <BookOpen className="w-3.5 h-3.5" />
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    isDropdownOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {isDropdownOpen && (
+                <div
+                  className="absolute left-0 top-full mt-2 w-72 sm:w-80 rounded-[6px] bg-[#F1E7D3] text-[#181614] border-2 border-[#181614] shadow-[4px_4px_0px_#181614] py-1.5 z-50 overflow-hidden"
+                  style={{ backgroundImage: 'var(--grain)' }}
+                >
+                  <div className="px-3.5 py-1.5 border-b border-[#493B2D]/30 flex items-center justify-between">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#C92532]">
+                      CHUYÊN MỤC TÒA SOẠN
+                    </span>
+                    <span className="font-serif italic text-[11px] text-[#51483D]">
+                      IELTS Band 8.0+
+                    </span>
+                  </div>
+                  <div className="max-h-[390px] overflow-y-auto divide-y divide-[#493B2D]/15">
+                    {PRACTICE_MODULE_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      const isSelected =
+                        activeView === 'workspace' && activeWorkspaceMode === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setIsDropdownOpen(false);
+                            if (onSelectWorkspaceMode) {
+                              onSelectWorkspaceMode(item.id);
+                            } else {
+                              onSelectView('workspace');
+                            }
+                          }}
+                          className={`w-full px-3.5 py-2 text-left flex items-center gap-3 transition-colors cursor-pointer ${
                             isSelected
-                              ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-[1px_1px_0px_#181614]'
-                              : 'bg-[#E9DCC2] text-[#181614] border-[#493B2D]/40'
+                              ? 'bg-[#C92532]/15 text-[#C92532]'
+                              : 'hover:bg-[#E9DCC2] text-[#181614]'
                           }`}
                         >
-                          <Icon className="w-3.5 h-3.5" />
-                        </div>
-                        <div className="min-w-0 flex-1 flex items-center justify-between gap-1">
-                          <span className="font-oswald font-bold text-xs uppercase tracking-wide truncate">
-                            {item.label}
-                          </span>
-                          {!isAuthenticated && (
-                            <Lock className="w-3 h-3 text-[#51483D] shrink-0" />
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
+                          <div
+                            className={`w-7 h-7 rounded-[4px] border flex items-center justify-center shrink-0 ${
+                              isSelected
+                                ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-[1px_1px_0px_#181614]'
+                                : 'bg-[#E9DCC2] text-[#181614] border-[#493B2D]/40'
+                            }`}
+                          >
+                            <Icon className="w-3.5 h-3.5" />
+                          </div>
+                          <div className="min-w-0 flex-1 flex items-center justify-between gap-1">
+                            <span className="font-oswald font-bold text-xs uppercase tracking-wide truncate">
+                              {item.label}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
 
-          {/* Lộ Trình 60 Ngày */}
-          <button
-            type="button"
-            onClick={() => {
-              if (onSelectWorkspaceMode) {
-                onSelectWorkspaceMode('challenge-60');
-              } else {
-                onSelectView('workspace');
-              }
-            }}
-            className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
-              isChallengeActive
-                ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#000000]'
-                : 'text-[#DCC9A8] hover:text-[#F1E7D3] hover:bg-[#2C2520]'
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Lộ Trình 60 Ngày</span>
-            {!isAuthenticated && <Lock className="w-3 h-3 text-[#C92532] ml-0.5" />}
-          </button>
+            {/* Lộ Trình 60 Ngày */}
+            <button
+              type="button"
+              onClick={() => {
+                if (onSelectWorkspaceMode) {
+                  onSelectWorkspaceMode('challenge-60');
+                } else {
+                  onSelectView('workspace');
+                }
+              }}
+              className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+                isChallengeActive
+                  ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#000000]'
+                  : 'text-[#DCC9A8] hover:text-[#F1E7D3] hover:bg-[#2C2520]'
+              }`}
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Lộ Trình 60 Ngày</span>
+            </button>
 
-          {/* Analytics */}
-          <button
-            type="button"
-            onClick={() => onSelectView('analytics')}
-            className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeView === 'analytics'
-                ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#000000]'
-                : 'text-[#DCC9A8] hover:text-[#F1E7D3] hover:bg-[#2C2520]'
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>Analytics</span>
-            {!isAuthenticated && <Lock className="w-3 h-3 text-[#C92532] ml-0.5" />}
-          </button>
-        </nav>
+            {/* Analytics */}
+            <button
+              type="button"
+              onClick={() => onSelectView('analytics')}
+              className={`px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+                activeView === 'analytics'
+                  ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614] shadow-[2px_2px_0px_#000000]'
+                  : 'text-[#DCC9A8] hover:text-[#F1E7D3] hover:bg-[#2C2520]'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Analytics</span>
+            </button>
+          </nav>
+        )}
 
         {/* 3. Right Status & Action Controls */}
         <div className="flex items-center gap-2 shrink-0">
@@ -387,9 +388,9 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
             <button
               type="button"
               onClick={() => onOpenAuthModal?.('Trang Chủ Học Tập (Workspace)')}
-              className="px-4 py-1.5 rounded-[5px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border border-[#181614] text-xs font-oswald font-bold uppercase tracking-wider shadow-[2px_2px_0px_#000000] flex items-center gap-1.5 transition-all cursor-pointer"
+              className="px-4 py-1.5 rounded-[5px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border border-[#181614] text-xs font-oswald font-bold uppercase tracking-wider shadow-[2px_2px_0px_#000000] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer"
             >
-              <LogIn className="w-3.5 h-3.5" />
+              <LogIn className="w-3.5 h-3.5 shrink-0" />
               <span>Đăng Nhập / Ghi Danh</span>
             </button>
           )}

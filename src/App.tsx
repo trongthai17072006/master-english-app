@@ -869,6 +869,7 @@ function AppContent() {
       <main className="flex-grow flex flex-col">
         {effectiveView === 'home' && (
           <CinematicSplashHero
+            isAuthenticated={isAuthenticated}
             onEnterWorkspace={(mode) => {
               navigateApp('workspace', mode || 'dashboard');
             }}

@@ -8,10 +8,12 @@ const ENABLE_COVER_3D_CAT = true;
 interface CinematicSplashHeroProps {
   onEnterWorkspace: (mode?: any) => void;
   onOpenAnalytics?: () => void;
+  isAuthenticated?: boolean;
 }
 
 export const CinematicSplashHero: React.FC<CinematicSplashHeroProps> = ({
-  onEnterWorkspace
+  onEnterWorkspace,
+  isAuthenticated = false
 }) => {
   const [heroSrc, setHeroSrc] = useState<string>(VINTAGE_EDITORIAL_ASSETS.hero.catLaptop);
   const [isAboutOpen, setIsAboutOpen] = useState<boolean>(false);
@@ -27,13 +29,15 @@ export const CinematicSplashHero: React.FC<CinematicSplashHeroProps> = ({
 
   return (
     <section className="relative w-full min-h-[calc(100vh-3.5rem)] newspaper-bg text-[#181614] flex flex-col justify-between overflow-hidden select-none">
-      {/* Top Vintage Publication Dateline Strip */}
-      <div className="w-full border-b-2 border-[#493B2D] bg-[#E9DCC2]/90 px-4 sm:px-8 py-2">
-        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-oswald uppercase tracking-[0.14em] text-[#2C2520] font-bold">
-          <span>VOL. IV — NO. 60 • THE LONDON &amp; HANOI ACADEMIC EDITION</span>
-          <span className="text-[#C92532]">PRICE: DAILY FOCUS &amp; DEDICATION</span>
+      {/* Top Vintage Publication Dateline Strip (Only rendered when authenticated) */}
+      {isAuthenticated && (
+        <div className="w-full border-b-2 border-[#493B2D] bg-[#E9DCC2]/90 px-4 sm:px-8 py-2">
+          <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-oswald uppercase tracking-[0.14em] text-[#2C2520] font-bold">
+            <span>VOL. IV — NO. 60 • THE LONDON &amp; HANOI ACADEMIC EDITION</span>
+            <span className="text-[#C92532]">PRICE: DAILY FOCUS &amp; DEDICATION</span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Exact Approved MASTER ENGLISH Complete Cover Artwork (No duplicate title/mascot/button) */}
       <div className="max-w-[1380px] w-full mx-auto px-3 sm:px-6 lg:px-10 py-4 sm:py-6 flex-1 flex flex-col items-center justify-center gap-5">
@@ -69,24 +73,26 @@ export const CinematicSplashHero: React.FC<CinematicSplashHeroProps> = ({
         </div>
       </div>
 
-      {/* Minimal Logged-Out Editorial Colophon Footer (No personal author identity displayed in UI) */}
-      <footer className="w-full border-t border-[#1c1917]/30 bg-[#E9DCC2]/90 px-4 sm:px-8 py-2.5">
-        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#51483D]">
-          <span className="font-semibold tracking-wide text-[#1c1917]">
-            Master English – The Academic Editorial • Independent EdTech Platform
-          </span>
-          <button
-            type="button"
-            onClick={() => setIsAboutOpen(true)}
-            className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#1c1917] hover:text-[#C8202B] underline underline-offset-4 decoration-[#1c1917]/50 hover:decoration-[#C8202B] transition-colors cursor-pointer"
-          >
-            Về dự án
-          </button>
-        </div>
-      </footer>
+      {/* Editorial Colophon Footer (Only rendered when authenticated) */}
+      {isAuthenticated && (
+        <footer className="w-full border-t border-[#1c1917]/30 bg-[#E9DCC2]/90 px-4 sm:px-8 py-2.5">
+          <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#51483D]">
+            <span className="font-semibold tracking-wide text-[#1c1917]">
+              Master English – The Academic Editorial • Independent EdTech Platform
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsAboutOpen(true)}
+              className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#1c1917] hover:text-[#C8202B] underline underline-offset-4 decoration-[#1c1917]/50 hover:decoration-[#C8202B] transition-colors cursor-pointer"
+            >
+              Về dự án
+            </button>
+          </div>
+        </footer>
+      )}
 
       {/* Concise "Về dự án" Vintage Editorial Modal */}
-      {isAboutOpen && (
+      {isAuthenticated && isAboutOpen && (
         <div
           role="dialog"
           aria-modal="true"
