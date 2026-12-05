@@ -2361,12 +2361,3 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
 };
 
 export default TranslationDeskPage;
-
-
-
-
-
-
-
-
-
