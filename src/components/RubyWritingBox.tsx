@@ -34,6 +34,26 @@ interface RubyWritingBoxProps {
   renderToolbar?: (controls: RubyWritingToolbarControls) => React.ReactNode;
 }
 
+// =========================================================================
+// THAM SỐ CHUYỂN ĐỘNG TAY MÈO (chỉnh tay trực tiếp tại đây)
+// =========================================================================
+const PAW_REACH_STIFFNESS = 380; // pha vươn tới phím (giảm ~47% so với 720 -> êm, tới phím ~150-190ms)
+const PAW_REACH_DAMPING = 0.75; // damping ratio 0.75 -> tới nơi mềm, chỉ nảy rất nhẹ
+const PAW_PRESS_MS = 95; // thời gian ấn xuống ease-out (80-110ms)
+const PAW_HOLD_MIN_MS = 95; // giữ tối thiểu dưới phím kể cả khi keyup rất nhanh (>=90ms)
+const PAW_RELEASE_MS = 190; // thời gian nhấc lên ease-in-out về vị trí nghỉ (160-220ms), không bật ngược
+const PAW_TARGET_SMOOTHING = 14; // hệ số lọc thông thấp theo dt (1/s) làm mượt mục tiêu khi gõ nhanh
+
+function easeOutCubic(u: number): number {
+  const t = Math.max(0, Math.min(1, u));
+  return 1 - (1 - t) * (1 - t) * (1 - t);
+}
+
+function easeInOutCubic(u: number): number {
+  const t = Math.max(0, Math.min(1, u));
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
 // Mốc thời gian (giây) của từng tiếng gõ trong file mp3 – dùng riêng khi RubyWritingBox chạy độc lập (!stageOnly)
 const ONSETS = [
   0.085, 0.285, 0.36, 0.53, 0.67, 0.81, 0.885, 1.05, 1.335, 1.43, 1.515, 1.595,
@@ -518,9 +538,13 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         kEl.classList.remove('lit');
       }
       pressedEls.clear();
+      for (const p of paws) {
+        p.keyReleased = true;
+      }
     };
 
     /* ========== 2. CHUYỂN ĐỘNG LÒ XO GPU (ADAPTIVE dt, ZERO RE-RENDER): LINH VẬT + ÁNH MẮT + CARET ========== */
+    type PawPhase = 'idle' | 'reach' | 'press' | 'hold' | 'release';
     const paws = (['L', 'R'] as const).map(s => {
       const armEl = s === 'L' ? armLEl : armREl;
       return {
@@ -528,26 +552,36 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         el: s === 'L' ? pawLEl : pawREl,
         arm: armEl,
         armPaths: Array.from(armEl.querySelectorAll('path')),
-        X: new Spring(0, 720, 0.88),
-        Y: new Spring(0, 960, 0.84),
+        X: new Spring(0, PAW_REACH_STIFFNESS, PAW_REACH_DAMPING),
+        Y: new Spring(0, PAW_REACH_STIFFNESS, PAW_REACH_DAMPING),
         rx: 0,
         ry: 116,
         hy: 116,
         sx: 0,
         sy: 104,
-        t: 0,
+        phase: 'idle' as PawPhase,
+        phaseStartMs: 0,
+        rawTargetX: 0,
+        rawTargetY: 116,
+        smoothTargetX: 0,
+        smoothTargetY: 116,
+        pressStartY: 116,
+        relStartX: 0,
+        relStartY: 116,
+        activeCode: '',
+        keyReleased: true,
         init: false
       };
     });
     const P = { L: paws[0], R: paws[1] };
-    const lean = new Spring(0, 340, 0.82);
-    const rot = new Spring(0, 300, 0.82);
-    const bn = new Spring(0, 780, 0.58);
-    const eyeX = new Spring(0, 760, 0.88);
-    const eyeY = new Spring(0, 760, 0.88);
+    const lean = new Spring(0, 260, 0.82);
+    const rot = new Spring(0, 240, 0.82);
+    const bn = new Spring(0, 560, 0.65);
+    const eyeX = new Spring(0, 520, 0.86);
+    const eyeY = new Spring(0, 520, 0.86);
     const cX = new Spring(0, 1400, 0.85);
     const cY = new Spring(0, 1400, 0.85);
-    const springs = [lean, rot, bn, eyeX, eyeY, cX, cY, ...paws.flatMap(p => [p.X, p.Y])];
+    const bodySprings = [lean, rot, bn, eyeX, eyeY, cX, cY];
 
     const reducedMotion =
       typeof window !== 'undefined' &&
@@ -562,8 +596,17 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     let lastT = 0;
     let cH = 0;
     let cSnap = true;
-    let relaxT = 0;
     let squintT = 0;
+
+    function relaxBodyIfIdle() {
+      const bothFree = paws.every(q => q.phase === 'idle' || q.phase === 'release');
+      if (bothFree) {
+        lean.t = 0;
+        rot.t = 0;
+        eyeX.t = 0;
+        eyeY.t = 0;
+      }
+    }
 
     function frame(now: number) {
       if (document.hidden) {
@@ -574,15 +617,113 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       lastT = now;
 
       if (reducedMotion) {
-        for (const s of springs) {
+        for (const s of bodySprings) {
           s.x = s.t;
           s.v = 0;
         }
+        for (const p of paws) {
+          if (p.phase !== 'idle') {
+            p.X.x = p.X.t = p.rx;
+            p.Y.x = p.Y.t = p.ry;
+            p.X.v = 0;
+            p.Y.v = 0;
+            p.phase = 'idle';
+            p.activeCode = '';
+          }
+        }
       } else {
-        const n = 2; // 2 sub-steps: rock-solid spring stability across 60/90/120/144Hz
+        const n = 2; // 2 sub-steps: ổn định tuyệt đối ở 60/90/120/144Hz
         const h = dt / n;
         for (let i = 0; i < n; i++) {
-          for (const s of springs) s.step(h);
+          for (const s of bodySprings) s.step(h);
+        }
+
+        const smoothAlpha = 1 - Math.exp(-PAW_TARGET_SMOOTHING * dt);
+        const hoverOffset = compact ? 14 : 20;
+
+        for (const p of paws) {
+          if (p.phase === 'idle') continue;
+
+          // Bộ lọc low-pass theo dt cho mục tiêu khi gõ nhanh (vẫn hội tụ về đúng phím cuối cùng)
+          p.smoothTargetX += (p.rawTargetX - p.smoothTargetX) * smoothAlpha;
+          p.smoothTargetY += (p.rawTargetY - p.smoothTargetY) * smoothAlpha;
+
+          if (p.phase === 'reach') {
+            const hoverY = p.smoothTargetY - hoverOffset;
+            p.X.set(PAW_REACH_STIFFNESS, PAW_REACH_DAMPING);
+            p.Y.set(PAW_REACH_STIFFNESS, PAW_REACH_DAMPING);
+            p.X.t = p.smoothTargetX;
+            p.Y.t = hoverY;
+            for (let i = 0; i < n; i++) {
+              p.X.step(h);
+              p.Y.step(h);
+            }
+            const elapsed = now - p.phaseStartMs;
+            const nearHover =
+              Math.abs(p.X.x - p.smoothTargetX) < 10 && Math.abs(p.Y.x - hoverY) < 8;
+            if ((elapsed >= 75 && nearHover) || elapsed >= 110) {
+              p.phase = 'press';
+              p.phaseStartMs = now;
+              p.pressStartY = p.Y.x;
+            }
+          } else if (p.phase === 'press') {
+            p.X.set(PAW_REACH_STIFFNESS, PAW_REACH_DAMPING);
+            p.X.t = p.smoothTargetX;
+            for (let i = 0; i < n; i++) p.X.step(h);
+
+            const pressTargetY = p.smoothTargetY - 2;
+            const u = (now - p.phaseStartMs) / PAW_PRESS_MS;
+            const nextY = p.pressStartY + (pressTargetY - p.pressStartY) * easeOutCubic(u);
+            p.Y.v = (nextY - p.Y.x) / dt;
+            p.Y.x = nextY;
+            p.Y.t = pressTargetY;
+
+            if (u >= 1) {
+              p.Y.x = pressTargetY;
+              p.Y.v = 0;
+              p.phase = 'hold';
+              p.phaseStartMs = now;
+            }
+          } else if (p.phase === 'hold') {
+            p.X.set(PAW_REACH_STIFFNESS, PAW_REACH_DAMPING);
+            p.X.t = p.smoothTargetX;
+            for (let i = 0; i < n; i++) p.X.step(h);
+
+            const pressTargetY = p.smoothTargetY - 2;
+            p.Y.x = pressTargetY;
+            p.Y.t = pressTargetY;
+            p.Y.v = 0;
+
+            const heldMs = now - p.phaseStartMs;
+            if ((p.keyReleased && heldMs >= PAW_HOLD_MIN_MS) || heldMs >= 900) {
+              p.phase = 'release';
+              p.phaseStartMs = now;
+              p.relStartX = p.X.x;
+              p.relStartY = p.Y.x;
+              relaxBodyIfIdle();
+            }
+          } else if (p.phase === 'release') {
+            const u = (now - p.phaseStartMs) / PAW_RELEASE_MS;
+            const e = easeInOutCubic(u);
+            const nextX = p.relStartX + (p.rx - p.relStartX) * e;
+            const nextY = p.relStartY + (p.ry - p.relStartY) * e;
+            p.X.v = (nextX - p.X.x) / dt;
+            p.Y.v = (nextY - p.Y.x) / dt;
+            p.X.x = nextX;
+            p.Y.x = nextY;
+            p.X.t = p.rx;
+            p.Y.t = p.ry;
+
+            if (u >= 1) {
+              p.X.x = p.X.t = p.rx;
+              p.Y.x = p.Y.t = p.ry;
+              p.X.v = 0;
+              p.Y.v = 0;
+              p.phase = 'idle';
+              p.activeCode = '';
+              relaxBodyIfIdle();
+            }
+          }
         }
       }
 
@@ -590,7 +731,9 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       if (!stageOnly) {
         drawCaret();
       }
-      raf = springs.some(s => !s.rest) ? requestAnimationFrame(frame) : 0;
+      const anyPawActive = paws.some(p => p.phase !== 'idle');
+      const anyBodyMoving = bodySprings.some(s => !s.rest);
+      raf = anyPawActive || anyBodyMoving ? requestAnimationFrame(frame) : 0;
     }
 
     const wake = () => {
@@ -709,7 +852,7 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       caret.style.transform = `translate3d(${cX.x}px,${cY.x}px,0)`;
     }
 
-    function slam(el: HTMLDivElement | null | undefined) {
+    function slam(el: HTMLDivElement | null | undefined, code = '', autoRelease = false) {
       if (!el || !stage || !bodyEl) return;
       let pos = keyPosCache.get(el);
       if (!pos) {
@@ -729,38 +872,37 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       const { kx, ktop } = pos;
       const side = kx < cx - 22 ? 'L' : kx > cx + 22 ? 'R' : (alt = !alt) ? 'L' : 'R';
       const p = P[side];
+      const now = performance.now();
       const nx = Math.max(-1, Math.min(1, (kx - cx) / (W / 2 || 1)));
       const ny = Math.max(0, Math.min(1, (ktop - (compact ? 64 : 96)) / Math.max(1, H - (compact ? 64 : 96))));
-      p.X.set(720, 0.88);
-      p.X.t = kx;
-      p.hy = ktop - (compact ? 18 : 24);
-      p.Y.set(1050, 0.84);
-      p.Y.t = ktop - 3;
-      clearTimeout(p.t);
-      p.t = window.setTimeout(() => {
-        p.Y.set(340, 0.86);
-        p.Y.t = p.hy;
-        wake();
-      }, 65);
-      bn.v = Math.min(130, bn.v + 65);
+
+      p.rawTargetX = kx;
+      p.rawTargetY = ktop;
+      p.activeCode = code || el.dataset.code || '';
+      p.keyReleased = autoRelease;
+
+      if (p.phase === 'idle') {
+        // Bắt đầu từ trạng thái nghỉ -> vươn êm bằng lò xo PAW_REACH_STIFFNESS / PAW_REACH_DAMPING
+        p.smoothTargetX = kx;
+        p.smoothTargetY = ktop;
+        p.phase = 'reach';
+        p.phaseStartMs = now;
+      } else if (p.phase === 'release') {
+        // Đang nhấc về nhưng có phím mới -> chuyển ngược sang vươn mượt từ vị trí hiện tại
+        p.phase = 'reach';
+        p.phaseStartMs = now;
+      } else if (p.phase === 'hold') {
+        // Đang giữ phím trước trong chuỗi gõ nhanh -> nhấp nhẹ xuống phím mới (mục tiêu đã qua low-pass)
+        p.phase = 'press';
+        p.phaseStartMs = now;
+        p.pressStartY = Math.min(p.Y.x, ktop - (compact ? 10 : 14));
+      }
+
+      bn.v = Math.min(95, bn.v + 42);
       lean.t = nx * (compact ? 5.5 : 6.8);
       rot.t = nx * (compact ? 2.8 : 3.4);
       eyeX.t = nx * 4.2;
       eyeY.t = 1.2 + ny * 2.2;
-      clearTimeout(relaxT);
-      relaxT = window.setTimeout(() => {
-        paws.forEach(q => {
-          q.X.set(320, 0.9);
-          q.X.t = q.rx;
-          q.Y.set(220, 0.9);
-          q.Y.t = q.ry;
-        });
-        lean.t = 0;
-        rot.t = 0;
-        eyeX.t = 0;
-        eyeY.t = 0;
-        wake();
-      }, 420);
       bodyEl.classList.add('squint');
       clearTimeout(squintT);
       squintT = window.setTimeout(() => bodyEl.classList.remove('squint'), 95);
@@ -897,7 +1039,7 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         if (el) {
           light(el);
           unlight(el);
-          slam(el);
+          slam(el, el.dataset.code || '', true);
           playClick(el === byCharRef.current[' '] ? 'Space' : el.dataset.code || '');
         }
       }
@@ -912,13 +1054,19 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       if (!el) return;
       light(el);
       if (!e.ctrlKey && !e.metaKey && !e.altKey && !/^(Shift|Control|Alt|Meta|CapsLock)/.test(e.code)) {
-        slam(el);
+        slam(el, e.code, false);
         playClick(e.code);
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       unlight(byCodeRef.current[e.code]);
+      for (const p of paws) {
+        if (p.activeCode === e.code) {
+          p.keyReleased = true;
+          wake();
+        }
+      }
       if (!stageOnly && ta && (ta.value !== lastRenderedVal || (ta.selectionStart || 0) !== lastRenderedSel)) {
         requestAnimationFrame(() => render(true));
       }
@@ -936,7 +1084,7 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         initAudio();
         light(el);
         unlight(el);
-        slam(el);
+        slam(el, el.dataset.code || '', true);
         playClick(el === byCharRef.current[' '] ? 'Space' : el.dataset.code || '');
       }
     };
@@ -990,7 +1138,7 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
           raf = 0;
         }
         clearAllPressedKeys();
-      } else if (springs.some(s => !s.rest)) {
+      } else if (paws.some(p => p.phase !== 'idle') || bodySprings.some(s => !s.rest)) {
         wake();
       }
     };
@@ -1025,9 +1173,7 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       cancelAnimationFrame(layoutRaf);
       clearInterval(blinkInterval);
       clearTimeout(idleT);
-      clearTimeout(relaxT);
       clearTimeout(squintT);
-      for (const p of paws) clearTimeout(p.t);
       clearAllPressedKeys();
       directKeyDownRef.current = null;
       directKeyUpRef.current = null;

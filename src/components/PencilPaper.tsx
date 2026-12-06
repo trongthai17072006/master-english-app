@@ -42,6 +42,37 @@ const DRY_DURATION_MS = 220;
 const PENCIL_GAIN_BOOST = 3.2; // Crisp graphite presence via continuous looping source + GainNode + DynamicsCompressorNode
 const REST_TILT_DEG = 39; // Natural drafting pencil angle (35–45°)
 
+// =========================================================================
+// THAM SỐ ANIMATION CÂY BÚT (chỉnh tay trực tiếp tại đây)
+// =========================================================================
+const PEN_ENTER_MS = 260; // pha hạ bút (lần gõ đầu hoặc gõ lại sau khi nghỉ)
+const PEN_LEAVE_MS = 320; // pha mờ dần khi rời giấy
+const PEN_IDLE_LIFT_MS = 1400; // chờ không có phím trước khi nhấc bút & mờ dần
+const PEN_TILT_MAX_DEG = 4; // góc nghiêng tối đa (±deg) theo vận tốc ngang
+const PEN_PRESS_PX = 1.5; // biên độ ấn nhẹ xuống giấy mỗi ký tự (px)
+const PEN_LINE_LIFT_PX = 6; // độ nhấc bút khi xuống dòng / tự wrap (px)
+
+function evalCubicBezier(
+  p1x: number,
+  p1y: number,
+  p2x: number,
+  p2y: number,
+  x: number
+): number {
+  const u = Math.max(0, Math.min(1, x));
+  if (u <= 0 || u >= 1) return u;
+  let t = u;
+  for (let i = 0; i < 6; i++) {
+    const inv = 1 - t;
+    const cx = 3 * inv * inv * t * p1x + 3 * inv * t * t * p2x + t * t * t;
+    const dcx = 3 * inv * inv * p1x + 6 * inv * t * (p2x - p1x) + 3 * t * t * (1 - p2x);
+    if (Math.abs(dcx) < 1e-5) break;
+    t = Math.max(0, Math.min(1, t - (cx - u) / dcx));
+  }
+  const inv = 1 - t;
+  return 3 * inv * inv * t * p1y + 3 * inv * t * t * p2y + t * t * t;
+}
+
 // Shared caches so /pencil.mp3 is fetched & decoded at most once across mounts
 const rawPencilBytesCache = new Map<string, ArrayBuffer>();
 const pendingBytesCache = new Map<string, Promise<ArrayBuffer | null>>();
@@ -320,7 +351,7 @@ const PENCIL_PAPER_STYLES = `
 }
 .pp-out .ph{color:#b4a588;font-weight:500}
 .pp-tip{display:inline;font-style:normal;letter-spacing:0;pointer-events:none}
-/* Unclipped floating pencil anchor (always 100% visible even on line 1) */
+/* Unclipped floating pencil anchor (ONLY translate3d(X, Y, 0) to track text caret) */
 .pp-pen{
   position:absolute;
   left:0;
@@ -331,6 +362,19 @@ const PENCIL_PAPER_STYLES = `
   pointer-events:none;
   overflow:visible;
   will-change:transform;
+}
+/* Inner FX layer pivoting at exact graphite tip (0, 0 == SVG 17, 158) */
+.pp-pen-fx{
+  position:absolute;
+  left:0;
+  top:0;
+  width:0;
+  height:0;
+  transform-origin:0 0;
+  pointer-events:none;
+  overflow:visible;
+  opacity:0;
+  will-change:transform,opacity;
 }
 .pp-pen-shadow{
   position:absolute;
@@ -448,6 +492,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
     const taRef = useRef<HTMLTextAreaElement | null>(null);
     const outRef = useRef<HTMLDivElement | null>(null);
     const penRef = useRef<HTMLDivElement | null>(null);
+    const penFxRef = useRef<HTMLDivElement | null>(null);
     const svgRef = useRef<SVGSVGElement | null>(null);
     const shadowRef = useRef<HTMLDivElement | null>(null);
     const inkRectRef = useRef<SVGRectElement | null>(null);
@@ -503,9 +548,15 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       px: 78,
       py: 82,
       first: true,
-      lift: 11,
-      hop: 0,
-      tilt: REST_TILT_DEG + 2.5,
+      // Pen FX animation state (isolated inside .pp-pen-fx; .pp-pen stays pure translate3d(X, Y, 0))
+      penPhase: 'hidden' as 'hidden' | 'entering' | 'writing' | 'leaving',
+      enterElapsed: 0,
+      leaveElapsed: 0,
+      lineLift: 0,
+      pressPos: 0,
+      pressVel: 0,
+      dynTilt: 0,
+      dynTiltVel: 0,
       strokeAmp: 0,
       lastKey: 0,
       rub: false,
@@ -543,26 +594,27 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
     const applyImmediateRestTransform = (x: number, y: number) => {
       const pen = penRef.current;
+      const penFx = penFxRef.current;
       const svg = svgRef.current;
       const shadow = shadowRef.current;
       const st = engineRef.current;
-      const penY = y - st.lift;
       if (pen) {
-        pen.style.transform = `translate3d(${x.toFixed(2)}px,${penY.toFixed(2)}px,0)`;
+        pen.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
+      }
+      if (penFx) {
+        if (st.penPhase === 'hidden') {
+          penFx.style.opacity = '0';
+          penFx.style.transform = st.reducedMotion
+            ? 'translate3d(0,0,0)'
+            : 'translate3d(14.00px,-18.00px,0) rotate(12.00deg) scale(0.920)';
+        }
       }
       if (svg) {
-        svg.style.transform = `translate3d(0,0,0) rotate(${st.tilt.toFixed(2)}deg)`;
+        svg.style.transform = `translate3d(0,0,0) rotate(${REST_TILT_DEG.toFixed(2)}deg)`;
       }
       if (shadow) {
-        const shadowDx = st.lift * 0.52;
-        const shadowDy = st.lift * 1.38;
-        const shadowScaleX = 1 + st.lift * 0.014;
-        const shadowScaleY = 1 + st.lift * 0.016;
-        const shadowOpacity = Math.max(0.3, 0.9 - st.lift * 0.03);
-        shadow.style.transform = `translate3d(${shadowDx.toFixed(2)}px,${shadowDy.toFixed(
-          2
-        )}px,0) rotate(-14deg) scale(${shadowScaleX.toFixed(3)},${shadowScaleY.toFixed(3)})`;
-        shadow.style.opacity = shadowOpacity.toFixed(2);
+        shadow.style.transform = 'translate3d(0px,0px,0) rotate(-14deg) scale(1,1)';
+        shadow.style.opacity = '0.88';
       }
     };
 
@@ -617,15 +669,15 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       if (st.first) {
         st.px = newTx;
         st.py = newTy;
-        st.hop = 0;
+        st.lineLift = 0;
         st.first = false;
         applyImmediateRestTransform(newTx, newTy);
       } else if (!st.reducedMotion) {
-        // Subtle natural arc lift when jumping to a new line (Enter or word wrap)
+        // Nhấc nhẹ PEN_LINE_LIFT_PX khi xuống dòng (Enter hoặc tự wrap) rồi lướt sang đầu dòng mới
         const wrappedOrNewline =
           newTy - prevTy >= 14 || (prevTx - newTx > 36 && Math.abs(newTy - prevTy) >= 12);
         if (wrappedOrNewline) {
-          st.hop = Math.min(9.5, st.hop + 5.5);
+          st.lineLift = PEN_LINE_LIFT_PX;
         }
       }
     };
@@ -981,14 +1033,23 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       const ta = taRef.current;
       const root = rootRef.current;
       const pen = penRef.current;
+      const penFx = penFxRef.current;
       const svg = svgRef.current;
       const shadow = shadowRef.current;
-      if (!ta || !root || !pen || !svg) return;
+      if (!ta || !root || !pen || !penFx || !svg) return;
 
       const st = engineRef.current;
       st.disposed = false;
       st.first = true;
       st.isComposing = false;
+      st.penPhase = 'hidden';
+      st.enterElapsed = 0;
+      st.leaveElapsed = 0;
+      st.lineLift = 0;
+      st.pressPos = 0;
+      st.pressVel = 0;
+      st.dynTilt = 0;
+      st.dynTiltVel = 0;
       st.reducedMotion =
         typeof window !== 'undefined' &&
         typeof window.matchMedia === 'function' &&
@@ -1027,28 +1088,23 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         const dt = Math.min(0.032, Math.max(0.001, (now - lastFrameTime) / 1000));
         lastFrameTime = now;
 
-        const activeWriting = now - st.lastKey <= 250;
-        const targetLift = activeWriting ? 0 : 11;
+        const prevPx = st.px;
         const dx = st.tx - st.px;
         const dy = st.ty - st.py;
-        const targetTilt = activeWriting
-          ? REST_TILT_DEG + Math.max(-5, Math.min(7.5, dx * 0.36))
-          : REST_TILT_DEG + 2.5;
 
         if (st.reducedMotion) {
           st.px = st.tx;
           st.py = st.ty;
-          st.lift = targetLift;
-          st.hop = 0;
+          st.lineLift = 0;
+          st.pressPos = 0;
+          st.pressVel = 0;
+          st.dynTilt = 0;
+          st.dynTiltVel = 0;
           st.strokeAmp = 0;
-          st.tilt = targetTilt;
         } else {
-          const alphaPos = 1 - Math.exp(-30 * dt);
-          const alphaLift = 1 - Math.exp(-15 * dt);
-          const alphaHop = 1 - Math.exp(-14 * dt);
-          const alphaTilt = 1 - Math.exp(-20 * dt);
-          const alphaStroke = 1 - Math.exp(-18 * dt);
-
+          // Lướt êm sang đầu dòng mới (chậm nhẹ khi đang lineLift, bám nhanh khi gõ cùng dòng)
+          const posSpeed = st.lineLift > 0.5 ? 22 : 30;
+          const alphaPos = 1 - Math.exp(-posSpeed * dt);
           if (Math.hypot(dx, dy) > 420) {
             st.px += dx * 0.55;
             st.py += dy * 0.55;
@@ -1057,54 +1113,140 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             st.py += dy * alphaPos;
           }
 
-          st.lift += (targetLift - st.lift) * alphaLift;
-          st.hop += (0 - st.hop) * alphaHop;
+          // Hạ dần độ nhấc khi xuống dòng
+          const alphaLineLift = 1 - Math.exp(-9.5 * dt);
+          st.lineLift += (0 - st.lineLift) * alphaLineLift;
+          if (st.lineLift < 0.04) st.lineLift = 0;
 
-          const targetStrokeAmp = activeWriting ? (st.rub ? 1.75 : 1.0) : 0;
+          // Lò xo nghiêng theo vận tốc ngang (tối đa ±PEN_TILT_MAX_DEG)
+          const vx = (st.px - prevPx) / dt;
+          const targetDynTilt = Math.max(
+            -PEN_TILT_MAX_DEG,
+            Math.min(PEN_TILT_MAX_DEG, vx * 0.012)
+          );
+          const tiltK = 220;
+          const tiltD = 2 * 0.78 * Math.sqrt(tiltK);
+          const tiltAcc = -tiltK * (st.dynTilt - targetDynTilt) - tiltD * st.dynTiltVel;
+          st.dynTiltVel += tiltAcc * dt;
+          st.dynTilt += st.dynTiltVel * dt;
+
+          // Lò xo ấn nhẹ PEN_PRESS_PX mỗi ký tự rồi nảy lại
+          const pressK = 500;
+          const pressD = 2 * 0.68 * Math.sqrt(pressK);
+          const pressAcc = -pressK * st.pressPos - pressD * st.pressVel;
+          st.pressVel += pressAcc * dt;
+          st.pressPos = Math.max(-0.35, Math.min(PEN_PRESS_PX, st.pressPos + st.pressVel * dt));
+
+          const activeWriting = now - st.lastKey <= 250;
+          const targetStrokeAmp = activeWriting ? (st.rub ? 1.5 : 0.85) : 0;
+          const alphaStroke = 1 - Math.exp(-18 * dt);
           st.strokeAmp += (targetStrokeAmp - st.strokeAmp) * alphaStroke;
-          st.tilt += (targetTilt - st.tilt) * alphaTilt;
+        }
+
+        // Chuyển pha FX: hidden -> entering -> writing -> leaving -> hidden
+        let fxX = 0;
+        let fxY = 0;
+        let fxRot = 0;
+        let fxScale = 1;
+        let fxOpacity = 0;
+
+        if (st.penPhase === 'entering') {
+          if (st.reducedMotion) {
+            st.penPhase = 'writing';
+            fxOpacity = 1;
+          } else {
+            st.enterElapsed += dt * 1000;
+            const u = Math.min(1, st.enterElapsed / PEN_ENTER_MS);
+            const e = evalCubicBezier(0.34, 1.4, 0.64, 1, u);
+            const opU = Math.min(1, u / 0.85);
+            fxOpacity = 1 - (1 - opU) * (1 - opU);
+            fxX = 14 * (1 - e);
+            fxY = -18 * (1 - e) + st.pressPos - st.lineLift;
+            fxRot = 12 * (1 - e);
+            fxScale = 0.92 + 0.08 * e;
+            if (u >= 1) {
+              st.penPhase = 'writing';
+              fxX = 0;
+              fxY = st.pressPos - st.lineLift;
+              fxRot = 0;
+              fxScale = 1;
+              fxOpacity = 1;
+            }
+          }
+        } else if (st.penPhase === 'writing') {
+          if (now - st.lastKey >= PEN_IDLE_LIFT_MS) {
+            if (st.reducedMotion) {
+              st.penPhase = 'hidden';
+              fxOpacity = 0;
+            } else {
+              st.penPhase = 'leaving';
+              st.leaveElapsed = 0;
+              fxY = st.pressPos - st.lineLift;
+              fxOpacity = 1;
+            }
+          } else {
+            fxY = st.pressPos - st.lineLift;
+            fxOpacity = 1;
+          }
+        } else if (st.penPhase === 'leaving') {
+          st.leaveElapsed += dt * 1000;
+          const u = Math.min(1, st.leaveElapsed / PEN_LEAVE_MS);
+          const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+          fxY = -8 * e - st.lineLift;
+          fxRot = 6 * e;
+          fxScale = 1 - 0.04 * e;
+          fxOpacity = Math.max(0, 1 - e);
+          if (u >= 1) {
+            st.penPhase = 'hidden';
+            fxOpacity = 0;
+          }
         }
 
         const rawWave = Math.sin(now * 0.046) * 0.62 + Math.cos(now * 0.029) * 0.34;
-        const j = rawWave * st.strokeAmp;
-        const totalLift = st.lift + st.hop;
+        const j = st.reducedMotion ? 0 : rawWave * st.strokeAmp;
 
-        const penX = st.px + (st.rub ? j * 1.4 : j * 0.22);
-        const penY = st.py - totalLift + j * 0.32;
+        // 1. .pp-pen: CHỈ ghi translate3d(X, Y, 0) để bám sát chữ (không gắn animation lên đây)
+        pen.style.transform = `translate3d(${st.px.toFixed(2)}px,${st.py.toFixed(2)}px,0)`;
 
-        // Strictly GPU transform/opacity writes only (zero layout reads in rAF)
-        pen.style.transform = `translate3d(${penX.toFixed(2)}px,${penY.toFixed(2)}px,0)`;
-        svg.style.transform = `translate3d(0,0,0) rotate(${(st.tilt + j * 0.72).toFixed(2)}deg)`;
+        // 2. .pp-pen-fx: toàn bộ pha hạ bút / ấn ký tự / nhấc dòng / nhấc nghỉ + mờ dần
+        penFx.style.transform = `translate3d(${fxX.toFixed(2)}px,${fxY.toFixed(2)}px,0) rotate(${fxRot.toFixed(2)}deg) scale(${fxScale.toFixed(3)})`;
+        penFx.style.opacity = fxOpacity.toFixed(3);
+
+        // 3. .pp-pen-svg: góc nghiêng chuẩn + nghiêng động theo vận tốc ngang + rung nét nhẹ
+        const svgDeg = REST_TILT_DEG + st.dynTilt + j * 0.65;
+        svg.style.transform = `translate3d(0,0,0) rotate(${svgDeg.toFixed(2)}deg)`;
 
         if (shadow) {
+          const totalLift = Math.max(0, -fxY);
           const shadowDx = totalLift * 0.52;
-          const shadowDy = totalLift * 1.38;
+          const shadowDy = totalLift * 1.1;
           const shadowScaleX = 1 + totalLift * 0.014;
           const shadowScaleY = 1 + totalLift * 0.016;
-          const shadowOpacity = Math.max(0.28, 0.9 - totalLift * 0.03);
+          const shadowOpacity = Math.max(0.24, 0.88 - totalLift * 0.028);
           shadow.style.transform = `translate3d(${shadowDx.toFixed(2)}px,${shadowDy.toFixed(
             2
           )}px,0) rotate(-14deg) scale(${shadowScaleX.toFixed(3)},${shadowScaleY.toFixed(3)})`;
           shadow.style.opacity = shadowOpacity.toFixed(2);
         }
 
-        const settled =
-          !activeWriting &&
-          st.strokeAmp < 0.02 &&
-          st.hop < 0.04 &&
-          Math.abs(st.tx - st.px) < 0.05 &&
-          Math.abs(st.ty - st.py) < 0.05 &&
-          Math.abs(targetLift - st.lift) < 0.05 &&
-          Math.abs(targetTilt - st.tilt) < 0.05;
+        const posSettled = Math.abs(st.tx - st.px) < 0.05 && Math.abs(st.ty - st.py) < 0.05;
+        const fxSettled =
+          st.penPhase === 'hidden' &&
+          posSettled &&
+          st.lineLift < 0.04 &&
+          Math.abs(st.pressPos) < 0.02 &&
+          Math.abs(st.dynTilt) < 0.04;
 
-        if (settled) {
+        if (fxSettled) {
           st.px = st.tx;
           st.py = st.ty;
-          st.lift = targetLift;
-          st.hop = 0;
-          st.tilt = targetTilt;
-          pen.style.transform = `translate3d(${st.tx.toFixed(2)}px,${(st.ty - targetLift).toFixed(2)}px,0)`;
-          svg.style.transform = `translate3d(0,0,0) rotate(${targetTilt.toFixed(2)}deg)`;
+          st.lineLift = 0;
+          st.pressPos = 0;
+          st.pressVel = 0;
+          st.dynTilt = 0;
+          st.dynTiltVel = 0;
+          pen.style.transform = `translate3d(${st.tx.toFixed(2)}px,${st.ty.toFixed(2)}px,0)`;
+          penFx.style.opacity = '0';
           rafId = 0;
           return;
         }
@@ -1119,16 +1261,32 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       };
       wakeLoopRef.current = ensureLoopRunning;
 
+      const wakePenForTyping = (withPressImpulse: boolean) => {
+        const now = performance.now();
+        st.lastKey = now;
+        if (st.penPhase === 'hidden') {
+          st.penPhase = 'entering';
+          st.enterElapsed = 0;
+        } else if (st.penPhase === 'leaving') {
+          const leaveProg = Math.min(1, st.leaveElapsed / PEN_LEAVE_MS);
+          st.penPhase = 'entering';
+          st.enterElapsed = Math.max(0, (1 - leaveProg) * PEN_ENTER_MS * 0.45);
+        }
+        if (withPressImpulse && !st.reducedMotion) {
+          st.pressVel = Math.min(48, Math.max(24, st.pressVel + 34));
+        }
+        ensureLoopRunning();
+      };
+
       const commitManuscriptFromInput = (emitChange: boolean, allowScrollAdjust: boolean) => {
         const now = performance.now();
         const nextVal = ta.value;
         st.rub = nextVal.length < st.prev.length;
         st.born = updateBornTimestamps(st.prev, nextVal, st.born, now);
         st.prev = nextVal;
-        st.lastKey = now;
+        wakePenForTyping(true);
         renderManuscript(emitChange, allowScrollAdjust);
         triggerScratch();
-        ensureLoopRunning();
       };
 
       const handleCompositionStart = () => {
@@ -1158,6 +1316,14 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
       const handleKeyDownNative = (e: KeyboardEvent) => {
         ensurePencilLoopAudio(true);
+        if (
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          !/^(Shift|Control|Alt|Meta|CapsLock|Tab|Escape)$/.test(e.key)
+        ) {
+          wakePenForTyping(false);
+        }
         onKeyDownRef.current?.(e as unknown as React.KeyboardEvent<HTMLTextAreaElement>);
       };
 
@@ -1393,16 +1559,17 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             <div ref={outRef} className="pp-out" />
           </div>
 
-          {/* Unclipped floating pencil layer (exact tip at 0,0 of .pp-pen) */}
+          {/* Unclipped floating pencil layer (.pp-pen tracks caret ONLY; .pp-pen-fx animates around tip) */}
           <div ref={penRef} className="pp-pen" aria-hidden="true">
-            <div ref={shadowRef} className="pp-pen-shadow" />
-            <svg
-              ref={svgRef}
-              className="pp-pen-svg"
-              viewBox="0 0 34 158"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
+            <div ref={penFxRef} className="pp-pen-fx">
+              <div ref={shadowRef} className="pp-pen-shadow" />
+              <svg
+                ref={svgRef}
+                className="pp-pen-svg"
+                viewBox="0 0 34 158"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
               <defs>
                 {/* Dusty rose / aged cream-pink vintage rubber eraser */}
                 <linearGradient id={`${uid}-eraser`} x1="8" y1="8" x2="26" y2="8" gradientUnits="userSpaceOnUse">
@@ -1563,7 +1730,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
                 strokeLinejoin="round"
               />
               <line x1="15.3" y1="146.4" x2="16.8" y2="155.4" stroke="#9B9BA6" strokeWidth="0.55" opacity="0.55" />
-            </svg>
+              </svg>
+            </div>
           </div>
 
           {/* Synchronized Vintage Editorial Glass Inkwell (Bottom-Right, Unclipped, Live Level) */}
