@@ -16,7 +16,7 @@ export const ENGRAVING_ASSETS = {
     // 3. Chùa Một Cột - Hà Nội (One Pillar Pagoda):
     onePillarPagoda: '/assets/engravings/media_1793811857019_aa8b3c02.jpg',
     // 4. Kho Chữ & Thuật Ngữ (SpeedQuiz): Khuê Văn Các (Văn Miếu Quốc Tử Giám)
-    khueVanCac: '/assets/engravings/media_1793811781405_06f70de0.jpg',
+    khueVanCac: '/assets/engravings/media_1793811781405_06f70de0.webp',
     // 5. Quy Chuẩn Hành Văn (ExpandedExamplesLibrary): Saigon Notre-Dame Cathedral
     saigonNotreDame: '/assets/engravings/media_1793811853284_46df672f.jpg',
     // 6. Phối Ngữ & Mạch Văn (CollocationsQuiz): Eiffel Tower Paris
@@ -34,18 +34,18 @@ export const ENGRAVING_ASSETS = {
     sydneyOperaHouse: '/assets/engravings/media_1793811786405_92512a1a.jpg',
     londonRedTelephoneBooth: '/assets/engravings/media_1793811756011_b1e728ae.jpg',
     fansipanMountainPagoda: '/assets/engravings/media_1793811753703_9c8a0c28.jpg',
-    himalayaMonasteryPilgrimage: '/assets/engravings/media_1793811758027_1241b438.jpg',
+    himalayaMonasteryPilgrimage: '/assets/engravings/media_1793811758027_1241b438.webp',
     pyramidsGiza: '/assets/engravings/pyramids-giza.jpg',
     tajMahal: '/assets/engravings/taj-mahal.jpg',
     tokyoTower: '/assets/engravings/tokyo-tower.jpg',
   },
   scholarCat: {
     // Woodcut Scholar Cat reading open book at desk (Tiêu Điểm Hôm Nay)
-    readingAtDesk: '/assets/engravings/media_1793811812608_a204e6ab.jpg',
+    readingAtDesk: '/assets/engravings/media_1793811812608_a204e6ab.webp',
     // Woodcut Scholar Cat studying in grand library with ladder & magnifying glass (Thẻ Hồ Sơ Lưu Trữ)
-    grandLibrary: '/assets/engravings/media_1793811820951_bf81ab82.jpg',
+    grandLibrary: '/assets/engravings/media_1793811820951_bf81ab82.webp',
     // Woodcut Scholar Cat writing with feather quill by candlelight
-    quillCandlelight: '/assets/engravings/media_1793811814509_8e1a0a56.jpg',
+    quillCandlelight: '/assets/engravings/media_1793811814509_8e1a0a56.webp',
     // Woodcut Scholar Cat holding red sand hourglass
     hourglassKeeper: '/assets/engravings/media_1793811816204_28d89c59.jpg',
     // Woodcut Scholar Cat writing manuscript by warm glowing candle

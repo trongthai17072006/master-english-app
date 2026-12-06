@@ -9,9 +9,7 @@ import {
   VOCAB_DATABASE,
   VocabItem,
   RAW_VOCAB_EXTRA_MAP as RAW_DB_EXTRA_MAP,
-  ensureVocabDatabaseLoaded,
-  getVocabDatabaseVersion,
-  VOCAB_DB_LOADED_EVENT
+  useVocabDatabase
 } from '../data/vocabularyData';
 import {
   getMergedVocabularyPool,
@@ -96,14 +94,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
   const [collocViCache, setCollocViCache] = useState<Record<string, string>>(() => loadCollocViCache());
   const [isTranslatingCollocs, setIsTranslatingCollocs] = useState<boolean>(false);
   const [collocTranslateError, setCollocTranslateError] = useState<string>('');
-  const [vocabDbVer, setVocabDbVer] = useState<number>(() => getVocabDatabaseVersion());
-
-  useEffect(() => {
-    void ensureVocabDatabaseLoaded();
-    const onDbLoaded = () => setVocabDbVer(getVocabDatabaseVersion());
-    window.addEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
-    return () => window.removeEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
-  }, []);
+  const { isLoading: isVocabLoading, version: vocabDbVer } = useVocabDatabase();
 
   const allVocab = useMemo<VocabItem[]>(() => {
     const basePool = getMergedVocabularyPool(VOCAB_DATABASE, customVocab);
@@ -242,6 +233,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
   const handleNext = useCallback(
     (e?: React.MouseEvent) => {
       e?.stopPropagation();
+      if (items.length === 0) return;
       playTier3PageFlip();
       setIsFlipped(false);
       setCurrentIndex(prev => (prev + 1) % items.length);
@@ -252,6 +244,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
   const handlePrev = useCallback(
     (e?: React.MouseEvent) => {
       e?.stopPropagation();
+      if (items.length === 0) return;
       playTier3PageFlip();
       setIsFlipped(false);
       setCurrentIndex(prev => (prev - 1 + items.length) % items.length);
@@ -381,7 +374,14 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
   }, [currentItem, allVocab, topicTag]);
 
   if (!currentItem) {
-    return null;
+    return (
+      <div className="newspaper-card border-2 border-[#181614] p-8 text-center shadow-[4px_4px_0px_#181614] bg-[#F4EFE6]">
+        <div className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[#51483D]">
+          {isVocabLoading && <Loader2 className="w-4 h-4 animate-spin text-[#C92532]" />}
+          <span>{isVocabLoading ? 'Đang nạp kho thẻ từ vựng học thuật...' : 'Không có thẻ từ vựng phù hợp bộ lọc.'}</span>
+        </div>
+      </div>
+    );
   }
 
   return (

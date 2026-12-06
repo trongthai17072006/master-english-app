@@ -2188,7 +2188,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
         >
           {/* Full-Bleed Vintage Editorial Sydney Opera House Banner */}
           <img
-            src="/images/sydney-editorial-banner.png"
+            src="/images/sydney-editorial-banner.webp"
             alt="Nhà hát Con Sò, Sydney"
             loading="eager"
             fetchPriority="high"

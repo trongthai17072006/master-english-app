@@ -20,9 +20,7 @@ import { CHALLENGE_60_DAYS } from '../data/challenge60Data';
 import {
   VOCAB_DATABASE,
   VocabItem,
-  ensureVocabDatabaseLoaded,
-  getVocabDatabaseVersion,
-  VOCAB_DB_LOADED_EVENT
+  useVocabDatabase
 } from '../data/vocabularyData';
 import { getOxford30AsVocabItems } from '../data/academicLexiconEnrichment';
 import { loadCustomContentStore, CUSTOM_CONTENT_EVENT } from '../services/customContentStore';
@@ -1012,7 +1010,7 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const [debouncedGlobalSearchQuery, setDebouncedGlobalSearchQuery] = useState<string>('');
   const [directorySearchSeed, setDirectorySearchSeed] = useState<string>('');
   const [customVocab, setCustomVocab] = useState<VocabItem[]>(() => loadCustomContentStore().customVocab);
-  const [vocabDbVersion, setVocabDbVersion] = useState<number>(() => getVocabDatabaseVersion());
+  const { version: vocabDbVersion } = useVocabDatabase();
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -1022,13 +1020,9 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   }, [globalSearchQuery]);
 
   useEffect(() => {
-    void ensureVocabDatabaseLoaded();
-    const onVocabLoaded = () => setVocabDbVersion(getVocabDatabaseVersion());
     const refreshCustom = () => setCustomVocab(loadCustomContentStore().customVocab);
-    window.addEventListener(VOCAB_DB_LOADED_EVENT, onVocabLoaded);
     window.addEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
     return () => {
-      window.removeEventListener(VOCAB_DB_LOADED_EVENT, onVocabLoaded);
       window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
     };
   }, []);

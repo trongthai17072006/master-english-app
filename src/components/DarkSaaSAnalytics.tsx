@@ -63,7 +63,7 @@ import {
   VINTAGE_EDITORIAL_ASSETS,
   VintageEngravingFrame
 } from './VintageNewspaperIllustrations';
-import { VOCAB_DATABASE } from '../data/vocabularyData';
+import { VOCAB_DATABASE, useVocabDatabase } from '../data/vocabularyData';
 import { loadChallengeData } from '../utils/challengeStorage';
 
 interface DarkSaaSAnalyticsProps {
@@ -1168,6 +1168,8 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
     return cells;
   }, [completedSessions, activityLogs]);
 
+  const { vocab: vocabDbItems, version: vocabDbVersion } = useVocabDatabase();
+
   const memoryStats = useMemo(() => {
     const progressList = Object.values(wordProgressMap);
     const masteredList = progressList.filter(p => p.status === 'mastered');
@@ -1186,14 +1188,14 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
     });
 
     const topicMap: Record<string, number> = {};
-    VOCAB_DATABASE.forEach(item => {
+    vocabDbItems.forEach(item => {
       const topic = (item.tags && item.tags[0]) || 'General Academic';
       topicMap[topic] = (topicMap[topic] || 0) + 1;
     });
 
     const topicCoverage = Object.entries(topicMap).map(([topic, total]) => {
       const masteredInTopic = masteredList.filter(p => {
-        const vocab = VOCAB_DATABASE.find(v => v.id === p.wordId);
+        const vocab = vocabDbItems.find(v => v.id === p.wordId);
         return vocab && ((vocab.tags && vocab.tags[0]) || 'General Academic') === topic;
       }).length;
 
@@ -1201,7 +1203,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
         topic,
         mastered: masteredInTopic,
         total,
-        percent: Math.round((masteredInTopic / total) * 100)
+        percent: Math.round((masteredInTopic / Math.max(1, total)) * 100)
       };
     });
 
@@ -1212,7 +1214,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
       freshLearned,
       topicCoverage
     };
-  }, [wordProgressMap, totalUniqueWordsInDatabase]);
+  }, [wordProgressMap, totalUniqueWordsInDatabase, vocabDbItems, vocabDbVersion]);
 
   // ----------------------------------------------------------------------
   // 6. HALL OF FAME — THÀNH TÍCH & KỶ LỤC (PHẦN 8 - 100% REAL DATA)
@@ -1566,7 +1568,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
       style={{
         backgroundColor: '#2B2118',
         backgroundImage:
-          'radial-gradient(ellipse at 50% 42%, rgba(218, 198, 164, 0.92) 42%, rgba(116, 84, 52, 0.78) 82%, rgba(36, 26, 18, 0.96) 100%), url("/assets/05_antique_world_map.png")',
+          'radial-gradient(ellipse at 50% 42%, rgba(218, 198, 164, 0.92) 42%, rgba(116, 84, 52, 0.78) 82%, rgba(36, 26, 18, 0.96) 100%), url("/assets/05_antique_world_map.webp")',
         backgroundSize: 'cover, 520px auto',
         backgroundAttachment: 'fixed',
       }}
@@ -1589,7 +1591,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
         <div
           className="banner-container relative rounded-none border border-[#1C1917] px-4 sm:px-8 py-8 aspect-[16/5] min-h-[300px] md:min-h-[340px] flex items-center justify-center bg-[#231911] overflow-hidden"
           style={{
-            backgroundImage: 'url("/assets/01_newsroom_hero_header.png")',
+            backgroundImage: 'url("/assets/01_newsroom_hero_header.webp")',
             backgroundSize: 'cover',
             backgroundPosition: 'center center',
             backgroundRepeat: 'no-repeat',
@@ -2009,7 +2011,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
               </div>
               <div className="w-20 h-16 aspect-[5/4] -mr-1 -mb-1 shrink-0 select-none pointer-events-none relative z-10">
                 <img
-                  src="/assets/03_daily_news_clipping.png"
+                  src="/assets/03_daily_news_clipping.webp"
                   alt="Daily News Clipping"
                   loading="lazy"
                   decoding="async"

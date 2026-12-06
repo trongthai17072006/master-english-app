@@ -1,14 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { CheckCircle2, XCircle, ArrowLeft, ArrowRight, RotateCcw, Volume2 } from 'lucide-react';
+import { CheckCircle2, XCircle, ArrowLeft, ArrowRight, RotateCcw, Volume2, Loader2 } from 'lucide-react';
 import {
   COLLOCATION_QUESTIONS,
   CollocationQuestion,
   VOCAB_DATABASE,
   VocabItem,
   RAW_VOCAB_EXTRA_MAP,
-  ensureVocabDatabaseLoaded,
-  getVocabDatabaseVersion,
-  VOCAB_DB_LOADED_EVENT
+  useVocabDatabase
 } from '../data/vocabularyData';
 import { EXTRA_COLLOCATION_QUESTIONS } from '../data/doubledWorkspaceData';
 import {
@@ -187,16 +185,13 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
     wordProgressMapRef.current = wordProgressMap;
   }, [wordProgressMap]);
 
-  const [vocabDbVer, setVocabDbVer] = useState<number>(() => getVocabDatabaseVersion());
+  const { isLoading: isVocabLoading, version: vocabDbVer } = useVocabDatabase();
+  const hasInteractedRef = useRef<boolean>(false);
 
   useEffect(() => {
-    void ensureVocabDatabaseLoaded();
-    const onDbLoaded = () => setVocabDbVer(getVocabDatabaseVersion());
     const refreshCustom = () => setCustomVocab(loadCustomContentStore().customVocab);
-    window.addEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
     window.addEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
     return () => {
-      window.removeEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
       window.removeEventListener(CUSTOM_CONTENT_EVENT, refreshCustom);
     };
   }, []);
@@ -239,18 +234,27 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
   const [isFinished, setIsFinished] = useState<boolean>(false);
 
   useEffect(() => {
+    hasInteractedRef.current = false;
     setQuestions(loadFreshQuestions());
     setCurrentIndex(0);
     setSelectedOption(null);
     setIsAnswered(false);
     setScore(0);
     setIsFinished(false);
-  }, [selectedLevel, selectedTopic, loadFreshQuestions]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLevel, selectedTopic]);
+
+  useEffect(() => {
+    if (!hasInteractedRef.current) {
+      setQuestions(loadFreshQuestions());
+    }
+  }, [vocabDbVer, loadFreshQuestions]);
 
   const currentQ = questions[currentIndex];
 
   const handleSelect = useCallback((ans: string, origin?: HTMLElement | null) => {
     if (isAnswered || isFinished || !currentQ) return;
+    hasInteractedRef.current = true;
 
     setSelectedOption(ans);
     setIsAnswered(true);
@@ -326,6 +330,7 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
   }, [currentIndex, questions.length, score, completeTask, currentDayNumber]);
 
   const handleRestart = useCallback(() => {
+    hasInteractedRef.current = false;
     setQuestions(loadFreshQuestions());
     setCurrentIndex(0);
     setSelectedOption(null);
@@ -683,6 +688,13 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      ) : !isFinished ? (
+        <div className="newspaper-card border-2 border-[#181614] p-8 text-center shadow-[5px_5px_0px_#181614] bg-[#F4EFE6]">
+          <div className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-[#51483D]">
+            {isVocabLoading && <Loader2 className="w-4 h-4 animate-spin text-[#C92532]" />}
+            <span>{isVocabLoading ? 'Đang chuẩn bị bộ câu hỏi phối ngữ...' : 'Không có câu hỏi phù hợp bộ lọc.'}</span>
           </div>
         </div>
       ) : (

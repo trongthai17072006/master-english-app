@@ -12,10 +12,7 @@ import {
   VOCAB_DATABASE,
   GRAMMAR_TIPS,
   VocabItem,
-  ensureVocabDatabaseLoaded,
-  isVocabDatabaseLoaded,
-  getVocabDatabaseVersion,
-  VOCAB_DB_LOADED_EVENT
+  useVocabDatabase
 } from '../data/vocabularyData';
 import { VocabGlobe3D } from './VocabGlobe3D';
 import {
@@ -178,30 +175,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
   const [activeTab, setActiveTab] = useState<DirectoryTab>('unlearned');
   const [searchTerm, setSearchTerm] = useState<string>(initialSearchQuery);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState<string>(initialSearchQuery);
-  const [vocabDbVer, setVocabDbVer] = useState<number>(() => getVocabDatabaseVersion());
-  const [isVocabLoading, setIsVocabLoading] = useState<boolean>(() => !isVocabDatabaseLoaded());
-
-  useEffect(() => {
-    let mounted = true;
-    if (!isVocabDatabaseLoaded()) {
-      setIsVocabLoading(true);
-      void ensureVocabDatabaseLoaded().then(() => {
-        if (mounted) {
-          setVocabDbVer(getVocabDatabaseVersion());
-          setIsVocabLoading(false);
-        }
-      });
-    }
-    const onDbLoaded = () => {
-      setVocabDbVer(getVocabDatabaseVersion());
-      setIsVocabLoading(false);
-    };
-    window.addEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
-    return () => {
-      mounted = false;
-      window.removeEventListener(VOCAB_DB_LOADED_EVENT, onDbLoaded);
-    };
-  }, []);
+  const { isLoading: isVocabLoading, version: vocabDbVer } = useVocabDatabase();
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

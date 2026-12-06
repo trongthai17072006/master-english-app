@@ -1,3 +1,5 @@
+import { useState, useEffect } from 'react';
+
 export type BasePosTag = 'noun' | 'verb' | 'adj' | 'adv' | 'prep' | 'phrase' | 'idiom' | 'grammar';
 export type CompositePosTag = `${BasePosTag} / ${BasePosTag}`;
 
@@ -233,6 +235,68 @@ export function ensureVocabDatabaseLoaded(): Promise<VocabItem[]> {
     });
 
   return vocabDbLoadPromise;
+}
+
+export interface UseVocabDatabaseResult {
+  vocab: VocabItem[];
+  items: VocabItem[];
+  isLoading: boolean;
+  isLoaded: boolean;
+  version: number;
+  reload: () => Promise<VocabItem[]>;
+}
+
+/**
+ * React hook subscribing to the singleton dynamic `vocabDatabase.json` loader.
+ * Returns the live merged `VOCAB_DATABASE` array, loading status, and version counter.
+ */
+export function useVocabDatabase(autoLoad = true): UseVocabDatabaseResult {
+  const [version, setVersion] = useState<number>(() => vocabDbVersion);
+  const [isLoaded, setIsLoaded] = useState<boolean>(() => isFullVocabDbLoaded);
+  const [isLoading, setIsLoading] = useState<boolean>(() => autoLoad && !isFullVocabDbLoaded);
+
+  useEffect(() => {
+    let mounted = true;
+    const syncFromSingleton = () => {
+      if (!mounted) return;
+      setVersion(vocabDbVersion);
+      setIsLoaded(isFullVocabDbLoaded);
+      setIsLoading(false);
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener(VOCAB_DB_LOADED_EVENT, syncFromSingleton);
+    }
+
+    if (isFullVocabDbLoaded) {
+      syncFromSingleton();
+    } else if (autoLoad) {
+      setIsLoading(true);
+      void ensureVocabDatabaseLoaded().finally(() => {
+        if (mounted) {
+          setVersion(vocabDbVersion);
+          setIsLoaded(isFullVocabDbLoaded);
+          setIsLoading(false);
+        }
+      });
+    }
+
+    return () => {
+      mounted = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener(VOCAB_DB_LOADED_EVENT, syncFromSingleton);
+      }
+    };
+  }, [autoLoad]);
+
+  return {
+    vocab: VOCAB_DATABASE,
+    items: VOCAB_DATABASE,
+    isLoading,
+    isLoaded,
+    version,
+    reload: ensureVocabDatabaseLoaded
+  };
 }
 
 export const TRICKY_DISTINCTIONS: DistinctionPair[] = [

@@ -35,36 +35,55 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (id.includes('node_modules')) {
+            const normId = id.replace(/\\/g, '/');
+            if (normId.includes('/node_modules/')) {
               if (
-                id.includes('/react/') ||
-                id.includes('/react-dom/') ||
-                id.includes('/scheduler/')
+                normId.includes('/react/') ||
+                normId.includes('/react-dom/') ||
+                normId.includes('/scheduler/')
               ) {
                 return 'vendor-react';
               }
-              if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
-              if (id.includes('@supabase')) return 'vendor-supabase';
-              if (id.includes('firebase') || id.includes('@firebase')) return 'vendor-firebase';
-              if (id.includes('motion') || id.includes('framer-motion')) return 'vendor-motion';
-              if (id.includes('lucide-react')) return 'vendor-icons';
+              if (
+                normId.includes('/recharts/') ||
+                normId.includes('/d3-') ||
+                normId.includes('/victory-vendor/')
+              ) {
+                return 'vendor-charts';
+              }
+              if (normId.includes('/@supabase/')) return 'vendor-supabase';
+              if (normId.includes('/firebase/') || normId.includes('/@firebase/')) {
+                return 'vendor-firebase';
+              }
+              if (
+                normId.includes('/motion/') ||
+                normId.includes('/framer-motion/') ||
+                normId.includes('/motion-dom/') ||
+                normId.includes('/motion-utils/')
+              ) {
+                return 'vendor-motion';
+              }
+              if (normId.includes('/lucide-react/')) return 'vendor-icons';
               return 'vendor';
             }
-            if (
-              id.includes('vocabDatabase.json') ||
-              id.includes('vocabularyData') ||
-              id.includes('academicLexiconEnrichment')
-            ) {
-              return 'data-vocab-db';
+            // Isolate 5.6 MB vocabDatabase.json strictly into its own lazy async chunk
+            if (normId.includes('/src/data/vocabDatabase.json')) {
+              return 'vocab-database';
             }
             if (
-              id.includes('src/data/curriculum/') ||
-              id.includes('vstepPdfKnowledgeBankData') ||
-              id.includes('challenge60Data')
+              normId.includes('/src/data/vocabularyData') ||
+              normId.includes('/src/data/academicLexiconEnrichment')
+            ) {
+              return 'data-lexicon-seed';
+            }
+            if (
+              normId.includes('/src/data/curriculum/') ||
+              normId.includes('vstepPdfKnowledgeBankData') ||
+              normId.includes('challenge60Data')
             ) {
               return 'data-curriculum';
             }
-            if (id.includes('rubyTypingAudioB64')) {
+            if (normId.includes('rubyTypingAudioB64')) {
               return 'data-audio';
             }
           },
