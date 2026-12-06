@@ -1010,7 +1010,14 @@ export const WarmLightWorkspace: React.FC<WarmLightWorkspaceProps> = ({
   const [debouncedGlobalSearchQuery, setDebouncedGlobalSearchQuery] = useState<string>('');
   const [directorySearchSeed, setDirectorySearchSeed] = useState<string>('');
   const [customVocab, setCustomVocab] = useState<VocabItem[]>(() => loadCustomContentStore().customVocab);
-  const { version: vocabDbVersion } = useVocabDatabase();
+  // Only download/parse the 4.7 MB vocab-database chunk for modes that actually need it
+  // (never on /ban-bien-dich or other lightweight screens).
+  const shouldAutoLoadVocab =
+    activeMode === 'directory' ||
+    activeMode === 'flashcards' ||
+    activeMode === 'collocations' ||
+    globalSearchQuery.trim().length > 0;
+  const { version: vocabDbVersion } = useVocabDatabase(shouldAutoLoadVocab);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

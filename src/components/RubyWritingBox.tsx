@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { AUDIO_B64 } from '../data/rubyTypingAudioB64';
 import {
-  FixedStepSpring,
-  sharedMotionTicker,
   getSharedStudioAudioContextIfReady,
-  scheduleSharedStudioAudioContext
+  ensureSharedStudioAudioContextSync
 } from '../utils/motionEngine';
 
 export interface RubyWritingToolbarControls {
@@ -27,7 +25,7 @@ export interface TypingDeskStageHandle {
 interface RubyWritingBoxProps {
   /** Chỉ hiển thị sân khấu bàn phím + linh vật, không có khung viết (ô nhập do trang khác cung cấp). */
   stageOnly?: boolean;
-  /** Phiên bản thu gọn chiều dọc để ghim cố định (sticky bottom) trên màn hình laptop. */
+  /** Phiên bản thu gọn chiều dọc để đặt gọn trong cột phải màn hình laptop. */
   compact?: boolean;
   value: string;
   onChange: (newValue: string) => void;
@@ -36,7 +34,7 @@ interface RubyWritingBoxProps {
   renderToolbar?: (controls: RubyWritingToolbarControls) => React.ReactNode;
 }
 
-// Mốc thời gian (giây) của từng tiếng gõ trong file mp3 – mỗi phím phát một tiếng ngẫu nhiên
+// Mốc thời gian (giây) của từng tiếng gõ trong file mp3 – dùng riêng khi RubyWritingBox chạy độc lập (!stageOnly)
 const ONSETS = [
   0.085, 0.285, 0.36, 0.53, 0.67, 0.81, 0.885, 1.05, 1.335, 1.43, 1.515, 1.595,
   1.77, 1.93, 2.005, 2.23, 2.325, 2.41, 2.56, 2.64, 2.84, 2.99, 3.67, 3.76,
@@ -75,17 +73,228 @@ const ROWS: KeyDef[][] = [
   [{ code: 'Space', label: '', ch: ' ', cls: 'space' }]
 ];
 
-const MAX_KB_VOICES = 5;
-const activeKbVoices: { src: AudioBufferSourceNode; g: GainNode }[] = [];
-let sharedAbuf: AudioBuffer | null = null;
-let sharedRawAudioBytes: ArrayBuffer | null = null;
-let sharedKbDecodeStarted = false;
-
-function getPredecodedAudioBytes(): ArrayBuffer {
-  if (!sharedRawAudioBytes) {
-    sharedRawAudioBytes = b64ToBuf(AUDIO_B64);
+class Spring {
+  x: number;
+  t: number;
+  v: number;
+  k: number;
+  d: number;
+  constructor(x = 0, k = 420, z = 0.78) {
+    this.x = x;
+    this.t = x;
+    this.v = 0;
+    this.k = k;
+    this.d = 2 * z * Math.sqrt(k);
   }
-  return sharedRawAudioBytes.slice(0);
+  set(k: number, z: number) {
+    this.k = k;
+    this.d = 2 * z * Math.sqrt(k);
+  }
+  step(dt: number) {
+    const a = -this.k * (this.x - this.t) - this.d * this.v;
+    this.v += a * dt;
+    this.x += this.v * dt;
+  }
+  get rest() {
+    return Math.abs(this.x - this.t) < 0.08 && Math.abs(this.v) < 0.08;
+  }
+}
+
+let sharedAbuf: AudioBuffer | null = null;
+let sharedKbDecodeStarted = false;
+let rubyStudioStylesInjected = false;
+
+const RUBY_STUDIO_STYLES = `
+  .writing-studio-scope {
+    --paper:#E9DCC2; --paper-2:#F1E7D3; --aged:#DCC9A8; --aged-dk:#C9B38E;
+    --ink:#181614; --ink-2:#51483D; --ink-3:#796B59; --rule:#493B2D;
+    --red:#C92532; --red-dk:#991D27; --red-lt:#E8B7AC;
+    color: var(--ink);
+  }
+  .writing-studio-scope * { box-sizing: border-box; }
+  .writing-studio-scope .paper {
+    position:relative;background:var(--grain) 0 0/260px,var(--paper-2);
+    border:1.5px solid var(--rule);border-radius:3px;min-height:var(--rw-min-h, 230px);cursor:text;
+    box-shadow:4px 4px 0 rgba(24,22,20,.2);
+    transition:border-color 150ms ease-out;
+  }
+  .writing-studio-scope .paper.focus {
+    border-color:var(--red);
+  }
+  .writing-studio-scope .field {
+    font-family:var(--font-body,'DM Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:clamp(15px,1.05vw,16px);line-height:1.625;
+    padding:26px 30px;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;
+    letter-spacing:0;margin:0;min-height:var(--rw-min-h, 230px);
+  }
+  .writing-studio-scope #display { position:relative;color:var(--red); }
+  .writing-studio-scope #ta {
+    position:absolute;inset:0;width:100%;height:100%;border:0;outline:0;background:none;
+    resize:none;color:transparent;caret-color:transparent;overflow:hidden;
+  }
+  .writing-studio-scope .c { color:var(--red); }
+  .writing-studio-scope .c.fresh { animation:writingStudioInk 0.22s ease-out both; }
+  @keyframes writingStudioInk {
+    0%  {opacity:.25}
+    100%{opacity:1}
+  }
+  .writing-studio-scope .ph { color:var(--ink-3);font-size:14px;font-style:normal;font-weight:400;line-height:1.625;opacity:.8; }
+  .writing-studio-scope .m { display:inline; }
+
+  .writing-studio-scope .caret {
+    position:absolute;left:0;top:0;width:3px;border-radius:1px;pointer-events:none;
+    background:var(--red);box-shadow:0 0 6px rgba(201,37,50,.35);opacity:0;will-change:transform;
+    transition:opacity .25s;
+  }
+  .writing-studio-scope .paper.focus .caret { opacity:1; }
+  .writing-studio-scope .paper.focus .caret.idle { animation:writingStudioBlink 1.1s ease-in-out infinite; }
+  @keyframes writingStudioBlink { 0%,100%{opacity:1} 50%{opacity:.1} }
+
+  .writing-studio-scope .meta {
+    display:flex;justify-content:space-between;align-items:center;margin:12px 2px 24px;
+    font-size:13.5px;color:var(--ink-2);
+  }
+  .writing-studio-scope .meta b { color:var(--red);font-weight:700; }
+  .writing-studio-scope .meta button {
+    font:500 12px 'Oswald',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);
+    background:var(--paper-2);border:1.5px solid var(--ink);border-radius:3px;padding:7px 14px;cursor:pointer;
+    box-shadow:2px 2px 0 var(--ink);
+    transition:transform 130ms cubic-bezier(.22,1,.36,1),background-color 140ms ease-out,color 140ms ease-out;
+  }
+  .writing-studio-scope .meta button:hover { background:var(--red);color:#fff; }
+  .writing-studio-scope .meta button:active { transform:translate3d(2px,2px,0);transition-duration:55ms; }
+
+  .writing-studio-scope .masthead {
+    display:flex;justify-content:space-between;align-items:center;padding:6px 2px;margin-bottom:12px;
+    border-top:4px double var(--ink);border-bottom:1px solid var(--ink);
+    font:500 11.5px 'Oswald',sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--ink);
+  }
+  .writing-studio-scope .masthead b { font-weight:600; }
+  .writing-studio-scope .masthead span { color:var(--ink-2); }
+  .writing-studio-scope .stage {
+    position:relative;padding:14px 14px 18px;border-radius:3px;
+    background:var(--fiber) 0 0/520px,var(--grain) 0 0/260px,var(--aged);
+    box-shadow:0 0 0 2px var(--ink),7px 7px 0 rgba(24,22,20,.9);
+    contain:layout style;
+  }
+  .writing-studio-scope .stage::before {
+    content:"";position:absolute;left:0;right:0;top:0;height:134px;border-radius:3px 3px 0 0;
+    background:radial-gradient(rgba(24,22,20,.38) 1.3px,transparent 1.8px) 0 0/6px 6px,var(--red);
+    clip-path:polygon(0 0,100% 0,100% 80%,97% 89%,93% 79%,88% 91%,83% 82%,77% 93%,70% 84%,63% 94%,56% 85%,49% 93%,42% 83%,34% 93%,27% 84%,19% 92%,12% 82%,6% 91%,0 82%);
+  }
+  .writing-studio-scope .stage::after {
+    content:"Keep going";position:absolute;left:28px;top:34px;transform:rotate(-6deg);pointer-events:none;
+    font:italic 500 27px 'Playfair Display',serif;color:var(--paper-2);
+  }
+  .writing-studio-scope .stamp {
+    position:absolute;right:26px;top:30px;transform:rotate(7deg);z-index:1;pointer-events:none;
+    font:600 15px 'Oswald',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--paper-2);
+    border:2.5px solid var(--paper-2);padding:3px 10px 3px 14px;border-radius:3px;opacity:.9;
+  }
+  .writing-studio-scope .mspace { height:128px; }
+  .writing-studio-scope #fx {
+    position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible;
+  }
+  .writing-studio-scope #body {
+    transform-origin:0px 100px;
+    will-change:transform;
+  }
+  .writing-studio-scope #pawL,
+  .writing-studio-scope #pawR,
+  .writing-studio-scope .eyes-open {
+    will-change:transform;
+  }
+  .writing-studio-scope #kb {
+    contain:layout style;
+  }
+  .writing-studio-scope .row { display:flex;gap:6px;margin-bottom:8px; }
+  .writing-studio-scope .row.last { justify-content:center;margin-bottom:0; }
+  .writing-studio-scope .key {
+    flex:var(--w,1) 1 0;min-width:0;height:clamp(30px,5.2vw,42px);
+    display:grid;place-items:center;position:relative;overflow:hidden;user-select:none;
+    font:500 clamp(10px,1.5vw,13px) 'Oswald',sans-serif;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--ink);background:var(--grain) 0 0/260px,linear-gradient(#F6EEDC,#EADDC0);
+    border:1.5px solid var(--ink);border-radius:3px;box-shadow:0 3px 0 var(--ink);
+    transform:translate3d(0,0,0);
+    transition:transform 130ms cubic-bezier(.22,1,.36,1),background-color 130ms ease-out,color 130ms ease-out;
+  }
+  .writing-studio-scope .key.mod { background:var(--grain) 0 0/260px,#26211D;color:var(--paper-2); }
+  .writing-studio-scope .key[data-code="Enter"] { background:var(--grain) 0 0/260px,var(--red);color:#fff; }
+  .writing-studio-scope .key.space { flex:0 0 56%; }
+  .writing-studio-scope .key.space::after {
+    content:"MASTER ENGLISH";font-size:.82em;letter-spacing:.42em;color:var(--ink-3);
+  }
+  .writing-studio-scope .key.lit {
+    background:var(--red);color:#fff;border-color:var(--ink);
+    transform:translate3d(0,3px,0);
+    transition:transform 55ms cubic-bezier(.22,1,.36,1),background-color 50ms ease-out,color 50ms ease-out;
+  }
+  .writing-studio-scope .key.lit.space::after { color:var(--red-lt); }
+
+  .writing-studio-scope #body .eyes-hit { display:none; }
+  .writing-studio-scope #body.squint .eyes-open,
+  .writing-studio-scope #body.blink .eyes-open { display:none; }
+  .writing-studio-scope #body.squint .eyes-hit { display:inline; }
+  .writing-studio-scope #body.blink:not(.squint) .eyes-blink { display:inline; }
+  .writing-studio-scope #body .eyes-blink { display:none; }
+
+  .writing-studio-scope .hint {
+    margin:20px 4px 0;font-family:var(--font-body,'DM Sans'),sans-serif;font-style:normal;font-weight:400;font-size:12.5px;color:var(--ink-3);text-align:center;
+  }
+  .writing-studio-scope.compact-stage .masthead {
+    padding:2px 2px;margin-bottom:4px;border-top-width:3px;font-size:10px;letter-spacing:.18em;
+  }
+  .writing-studio-scope.compact-stage .stage {
+    padding:6px 8px 8px;
+    box-shadow:0 0 0 1.5px var(--ink),3px 3px 0 rgba(24,22,20,.85);
+  }
+  .writing-studio-scope.compact-stage .stage::before {
+    height:80px;
+  }
+  .writing-studio-scope.compact-stage .stage::after {
+    left:18px;top:16px;font-size:18px;
+  }
+  .writing-studio-scope.compact-stage .stamp {
+    right:16px;top:14px;font-size:11px;padding:1.5px 7px 1.5px 9px;border-width:2px;
+  }
+  .writing-studio-scope.compact-stage .mspace {
+    height:72px;
+  }
+  .writing-studio-scope.compact-stage .row {
+    gap:4px;margin-bottom:4px;
+  }
+  .writing-studio-scope.compact-stage .row.last {
+    margin-bottom:0;
+  }
+  .writing-studio-scope.compact-stage .key {
+    height:clamp(24px,3vh,29px);
+    font-size:clamp(9px,1.05vw,11px);
+    box-shadow:0 2px 0 var(--ink);
+  }
+  .writing-studio-scope.compact-stage .key.lit {
+    transform:translate3d(0,2px,0);
+  }
+  .writing-studio-scope.compact-stage .hint {
+    display:none;
+  }
+  @media (max-width:620px){
+    .writing-studio-scope .stage::after,.writing-studio-scope .stamp{display:none}
+    .writing-studio-scope .masthead{letter-spacing:.14em}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .writing-studio-scope .c.fresh{animation-duration:.01s}
+    .writing-studio-scope .caret{transition:none}
+    .writing-studio-scope .key,.writing-studio-scope .key.lit{transition:none}
+  }
+`;
+
+function ensureRubyStudioStyles(): void {
+  if (rubyStudioStylesInjected || typeof document === 'undefined') return;
+  rubyStudioStylesInjected = true;
+  if (document.getElementById('me-ruby-studio-styles')) return;
+  const styleEl = document.createElement('style');
+  styleEl.id = 'me-ruby-studio-styles';
+  styleEl.textContent = RUBY_STUDIO_STYLES;
+  document.head.appendChild(styleEl);
 }
 
 function b64ToBuf(b: string): ArrayBuffer {
@@ -93,6 +302,11 @@ function b64ToBuf(b: string): ArrayBuffer {
   const u = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   return u.buffer;
+}
+
+interface KeyCapProps {
+  def: KeyDef;
+  onRegister: (def: KeyDef, el: HTMLDivElement | null) => void;
 }
 
 const KeyCap = React.memo<KeyCapProps>(({ def, onRegister }) => {
@@ -106,17 +320,12 @@ const KeyCap = React.memo<KeyCapProps>(({ def, onRegister }) => {
   return (
     <div
       ref={bindRef}
-      className={`key-wrap ${def.cls || ''}`}
+      translate="no"
+      className={`key notranslate ${def.cls || ''}${!def.ch ? ' mod' : ''}`}
+      data-code={def.code}
       style={def.w ? ({ '--w': def.w } as React.CSSProperties) : undefined}
     >
-      <span className="key-under" aria-hidden="true" />
-      <div
-        translate="no"
-        className={`key notranslate ${def.cls || ''}${!def.ch ? ' mod' : ''}`}
-        data-code={def.code}
-      >
-        {def.label}
-      </div>
+      {def.label}
     </div>
   );
 });
@@ -136,11 +345,6 @@ const KeyboardGrid = React.memo<{ onRegisterKey: (def: KeyDef, el: HTMLDivElemen
   )
 );
 KeyboardGrid.displayName = 'KeyboardGrid';
-
-interface KeyCapProps {
-  def: KeyDef;
-  onRegister: (def: KeyDef, el: HTMLDivElement | null) => void;
-}
 
 export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxProps>(({
   stageOnly = false,
@@ -165,16 +369,11 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
   const armRRef = useRef<SVGGElement>(null);
   const wcRef = useRef<HTMLElement>(null);
 
-  const keyMapRef = useRef<Map<string, HTMLDivElement>>(new Map());
-  const byCharRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const byCodeRef = useRef<Record<string, HTMLDivElement | null>>({});
+  const byCharRef = useRef<Record<string, HTMLDivElement | null>>({});
   const registerKeyRef = useCallback((d: KeyDef, el: HTMLDivElement | null) => {
-    if (el) {
-      keyMapRef.current.set(d.code, el);
-      if (d.ch) byCharRef.current.set(d.ch, el);
-    } else {
-      keyMapRef.current.delete(d.code);
-      if (d.ch) byCharRef.current.delete(d.ch);
-    }
+    byCodeRef.current[d.code] = el;
+    if (d.ch) byCharRef.current[d.ch] = el;
   }, []);
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -196,59 +395,33 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
   const [showStage, setShowStage] = useState<boolean>(true);
   const lastIdxRef = useRef<number>(-1);
 
-  const ensureAudioWarmedAsync = useCallback(() => {
-    const existingCtx = getSharedStudioAudioContextIfReady();
-    if (existingCtx) {
-      if (existingCtx.state === 'suspended') {
-        existingCtx.resume().catch(() => {});
-      }
-      if (!sharedAbuf && !sharedKbDecodeStarted) {
-        sharedKbDecodeStarted = true;
-        existingCtx
-          .decodeAudioData(getPredecodedAudioBytes())
-          .then(b => {
-            sharedAbuf = b;
-          })
-          .catch(() => {
-            sharedKbDecodeStarted = false;
-          });
-      }
-      return;
-    }
-
-    scheduleSharedStudioAudioContext((ctx) => {
-      if (!sharedAbuf && !sharedKbDecodeStarted) {
-        sharedKbDecodeStarted = true;
-        ctx
-          .decodeAudioData(getPredecodedAudioBytes())
-          .then(b => {
-            sharedAbuf = b;
-          })
-          .catch(() => {
-            sharedKbDecodeStarted = false;
-          });
-      }
-    }, 180);
-  }, []);
-
   const initAudio = useCallback(() => {
-    ensureAudioWarmedAsync();
-  }, [ensureAudioWarmedAsync]);
+    if (stageOnly) return;
+    const ctx = ensureSharedStudioAudioContextSync();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+    if (!sharedAbuf && !sharedKbDecodeStarted) {
+      sharedKbDecodeStarted = true;
+      ctx
+        .decodeAudioData(b64ToBuf(AUDIO_B64))
+        .then(b => {
+          sharedAbuf = b;
+        })
+        .catch(() => {
+          sharedKbDecodeStarted = false;
+        });
+    }
+  }, [stageOnly]);
 
   const playClick = useCallback((code: string) => {
+    // In stageOnly mode (/ban-bien-dich), PencilPaper owns continuous /pencil.mp3 audio via GainNode
+    if (stageOnly || !soundOnRef.current) return;
     const ctx = getSharedStudioAudioContextIfReady();
-    if (!soundOnRef.current || !ctx || !sharedAbuf) return;
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-    const t = ctx.currentTime;
-    while (activeKbVoices.length >= MAX_KB_VOICES) {
-      const oldest = activeKbVoices.shift();
-      if (oldest) {
-        try {
-          oldest.g.gain.cancelScheduledValues(t);
-          oldest.g.gain.setTargetAtTime(0.0001, t, 0.008);
-          oldest.src.stop(t + 0.03);
-        } catch {}
-      }
+    if (!ctx || !sharedAbuf) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
     }
     let i: number;
     do {
@@ -257,30 +430,21 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     lastIdxRef.current = i;
     const st = Math.max(0, ONSETS[i] - 0.012);
     const next = i + 1 < ONSETS.length ? ONSETS[i + 1] : sharedAbuf.duration;
-    const dur = Math.min(0.24, Math.max(0.09, next - ONSETS[i] + 0.012));
+    const dur = Math.min(0.26, Math.max(0.1, next - ONSETS[i] + 0.012));
     const heavy = /^(Space|Enter|Backspace)$/.test(code);
     const src = ctx.createBufferSource();
     src.buffer = sharedAbuf;
-    src.playbackRate.value = (heavy ? 0.86 : 1) * (0.95 + Math.random() * 0.1);
+    src.playbackRate.value = (heavy ? 0.86 : 1) * (0.97 + Math.random() * 0.06);
     const g = ctx.createGain();
-    const v = VOLUME * (0.95 + Math.random() * 0.1);
+    const t = ctx.currentTime;
+    const v = VOLUME * (0.85 + Math.random() * 0.15);
     g.gain.setValueAtTime(v, t);
     g.gain.setValueAtTime(v, t + dur - 0.035);
     g.gain.linearRampToValueAtTime(0.0001, t + dur);
     src.connect(g);
     g.connect(ctx.destination);
-    const entry = { src, g };
-    activeKbVoices.push(entry);
-    src.onended = () => {
-      const idx = activeKbVoices.indexOf(entry);
-      if (idx !== -1) activeKbVoices.splice(idx, 1);
-      try {
-        src.disconnect();
-        g.disconnect();
-      } catch {}
-    };
     src.start(t, st, dur);
-  }, []);
+  }, [stageOnly]);
 
   const toggleSound = useCallback(() => {
     setSoundOn(prev => {
@@ -301,7 +465,6 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     setShowStage(prev => !prev);
   }, []);
 
-  // Store imperative render, layout & direct key handlers so stageOnly avoids synthetic DOM event dispatch
   const syncAndRenderRef = useRef<(() => void) | null>(null);
   const layoutFnRef = useRef<(() => void) | null>(null);
   const directKeyDownRef = useRef<((e: KeyboardEvent) => void) | null>(null);
@@ -327,40 +490,37 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     }
 
     type KeyElementWithTimers = HTMLDivElement & { _u?: number; _t?: number };
-    const pressedCodes = new Set<string>();
+    const pressedEls = new Set<KeyElementWithTimers>();
 
-    function light(code: string, el: HTMLDivElement | null | undefined) {
+    function light(el: HTMLDivElement | null | undefined) {
       if (!el) return;
       const kEl = el as KeyElementWithTimers;
       clearTimeout(kEl._u);
       kEl._t = performance.now();
-      el.classList.add('is-pressed');
-      pressedCodes.add(code);
+      kEl.classList.add('lit');
+      pressedEls.add(kEl);
     }
 
-    const unlight = (code: string, el: HTMLDivElement | null | undefined) => {
+    const unlight = (el: HTMLDivElement | null | undefined) => {
       if (!el) return;
       const kEl = el as KeyElementWithTimers;
-      const w = Math.max(16, 55 - (performance.now() - (kEl._t || 0)));
+      const w = Math.max(24, 78 - (performance.now() - (kEl._t || 0)));
       clearTimeout(kEl._u);
       kEl._u = window.setTimeout(() => {
-        el.classList.remove('is-pressed');
-        pressedCodes.delete(code);
+        kEl.classList.remove('lit');
+        pressedEls.delete(kEl);
       }, w);
     };
 
     const clearAllPressedKeys = () => {
-      for (const code of pressedCodes) {
-        const el = keyMapRef.current.get(code) as KeyElementWithTimers | undefined;
-        if (el) {
-          clearTimeout(el._u);
-          el.classList.remove('is-pressed');
-        }
+      for (const kEl of pressedEls) {
+        clearTimeout(kEl._u);
+        kEl.classList.remove('lit');
       }
-      pressedCodes.clear();
+      pressedEls.clear();
     };
 
-    /* ========== 2. CHUYỂN ĐỘNG LÒ XO 1/240s CHUNG VỚI SHARED TICKER ========== */
+    /* ========== 2. CHUYỂN ĐỘNG LÒ XO GPU (ADAPTIVE dt, ZERO RE-RENDER): LINH VẬT + ÁNH MẮT + CARET ========== */
     const paws = (['L', 'R'] as const).map(s => {
       const armEl = s === 'L' ? armLEl : armREl;
       return {
@@ -368,8 +528,8 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         el: s === 'L' ? pawLEl : pawREl,
         arm: armEl,
         armPaths: Array.from(armEl.querySelectorAll('path')),
-        X: new FixedStepSpring(0, 680, 0.88),
-        Y: new FixedStepSpring(0, 880, 0.86),
+        X: new Spring(0, 720, 0.88),
+        Y: new Spring(0, 960, 0.84),
         rx: 0,
         ry: 116,
         hy: 116,
@@ -380,87 +540,76 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       };
     });
     const P = { L: paws[0], R: paws[1] };
-    const lean = new FixedStepSpring(0, 320, 0.84, 0.02, 0.03);
-    const rot = new FixedStepSpring(0, 290, 0.84, 0.02, 0.03);
-    const bn = new FixedStepSpring(0, 740, 0.62, 0.02, 0.03);
-    const eyeX = new FixedStepSpring(0, 680, 0.88, 0.02, 0.03);
-    const eyeY = new FixedStepSpring(0, 680, 0.88, 0.02, 0.03);
-    const cX = new FixedStepSpring(0, 1300, 0.88);
-    const cY = new FixedStepSpring(0, 1300, 0.88);
+    const lean = new Spring(0, 340, 0.82);
+    const rot = new Spring(0, 300, 0.82);
+    const bn = new Spring(0, 780, 0.58);
+    const eyeX = new Spring(0, 760, 0.88);
+    const eyeY = new Spring(0, 760, 0.88);
+    const cX = new Spring(0, 1400, 0.85);
+    const cY = new Spring(0, 1400, 0.85);
     const springs = [lean, rot, bn, eyeX, eyeY, cX, cY, ...paws.flatMap(p => [p.X, p.Y])];
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let W = 0;
     let H = 0;
     let cx = 0;
     let alt = false;
+    let raf = 0;
+    let lastT = 0;
     let cH = 0;
     let cSnap = true;
     let relaxT = 0;
     let squintT = 0;
 
-    function renderPose(alpha: number, reducedMotion: boolean) {
-      if (!bodyEl) return;
+    function frame(now: number) {
+      if (document.hidden) {
+        raf = 0;
+        return;
+      }
+      const dt = Math.min(Math.max(0.001, (now - lastT) / 1000 || 0.016), 0.032);
+      lastT = now;
+
       if (reducedMotion) {
-        for (const s of springs) s.settleToTarget();
-      }
-      const b = bn.getInterpolated(alpha);
-      const leanVal = lean.getInterpolated(alpha);
-      const rotVal = rot.getInterpolated(alpha);
-      const bodyTop = compact ? -14 : 12;
-      const baseScale = compact ? 0.72 : 1;
-      const sxBody = ((1 + b * 0.01) * baseScale).toFixed(3);
-      const syBody = ((1 - b * 0.01) * baseScale).toFixed(3);
-      bodyEl.style.transform = `translate3d(${(cx + leanVal).toFixed(2)}px,${(bodyTop + b * 0.5).toFixed(2)}px,0) rotate(${rotVal.toFixed(2)}deg) scale(${sxBody},${syBody})`;
-
-      if (eyesGazeEl) {
-        eyesGazeEl.style.transform = `translate3d(${eyeX.getInterpolated(alpha).toFixed(2)}px,${eyeY.getInterpolated(alpha).toFixed(2)}px,0)`;
-      }
-
-      paws.forEach(p => {
-        const x = p.X.getInterpolated(alpha);
-        const y = p.Y.getInterpolated(alpha);
-        const dir = p.side === 'L' ? -1 : 1;
-        const sq = Math.max(-0.1, Math.min(0.1, p.Y.vel / 4200));
-        p.el.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${(1 - sq).toFixed(3)},${(1 + sq).toFixed(3)})`;
-        const sx = p.sx + leanVal;
-        const len = Math.hypot(x - sx, y - p.sy);
-        const mx = (sx + x) / 2 + dir * Math.min(44, 8 + len * 0.19);
-        const my = (p.sy + y) / 2 - Math.min(10, len * 0.08);
-        const d = `M${sx.toFixed(1)} ${p.sy} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
-        for (let i = 0; i < p.armPaths.length; i++) {
-          p.armPaths[i].setAttribute('d', d);
+        for (const s of springs) {
+          s.x = s.t;
+          s.v = 0;
         }
-      });
-
-      if (!stageOnly && caret) {
-        caret.style.height = cH + 'px';
-        caret.style.transform = `translate3d(${cX.getInterpolated(alpha).toFixed(2)}px,${cY.getInterpolated(alpha).toFixed(2)}px,0)`;
+      } else {
+        const n = 2; // 2 sub-steps: rock-solid spring stability across 60/90/120/144Hz
+        const h = dt / n;
+        for (let i = 0; i < n; i++) {
+          for (const s of springs) s.step(h);
+        }
       }
+
+      draw();
+      if (!stageOnly) {
+        drawCaret();
+      }
+      raf = springs.some(s => !s.rest) ? requestAnimationFrame(frame) : 0;
     }
 
-    const tickerSub = sharedMotionTicker.subscribe({
-      stepFixed: (h: number) => {
-        for (const s of springs) s.stepFixed(h);
-      },
-      render: (_now: number, alpha: number, reducedMotion: boolean) => {
-        renderPose(alpha, reducedMotion);
-        const allRest = springs.every(s => s.isAtRest());
-        if (allRest) {
-          for (const s of springs) s.settleToTarget();
-          return false;
-        }
-        return true;
+    const wake = () => {
+      if (!raf && !document.hidden) {
+        lastT = performance.now();
+        raf = requestAnimationFrame(frame);
       }
-    });
-    const wake = tickerSub.wake;
+    };
 
     let cachedCaretH = 26;
+    let layoutRaf = 0;
     const keyPosCache = new Map<HTMLDivElement, { kx: number; ktop: number }>();
 
-    function layout() {
+    function layout(force = false) {
       if (!stage || !svg) return;
       const r = stage.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
+      const sizeUnchanged = !force && Math.abs(r.width - W) < 0.5 && Math.abs(r.height - H) < 0.5 && keyPosCache.size > 0;
+      if (sizeUnchanged) return;
       W = r.width;
       H = r.height;
       cx = W / 2;
@@ -476,7 +625,9 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       P.L.sy = compact ? 66 : 104;
       P.R.sy = compact ? 66 : 104;
       keyPosCache.clear();
-      for (const el of keyMapRef.current.values()) {
+      // Populate key positions lazily on demand in slam() or during a single coalesced pass
+      for (const el of Object.values(byCodeRef.current)) {
+        if (!el) continue;
         const kr = el.getBoundingClientRect();
         if (kr.width > 0) {
           keyPosCache.set(el, {
@@ -491,65 +642,125 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       }
       paws.forEach(p => {
         if (!p.init) {
-          p.X.snap(p.rx);
-          p.Y.snap(p.ry);
+          p.X.x = p.X.t = p.rx;
+          p.Y.x = p.Y.t = p.ry;
           p.init = true;
+        } else if (!raf) {
+          p.X.x = p.X.t = p.rx;
         }
       });
-      renderPose(1, sharedMotionTicker.isReducedMotion());
+      draw();
+    }
+
+    const scheduleLayout = () => {
+      if (layoutRaf) return;
+      layoutRaf = requestAnimationFrame(() => {
+        layoutRaf = 0;
+        layout(false);
+      });
+    };
+
+    function draw() {
+      if (!bodyEl) return;
+      const b = bn.x;
+      const bodyTop = compact ? -14 : 12;
+      const baseScale = compact ? 0.72 : 1;
+      const sxBody = ((1 + b * 0.01) * baseScale).toFixed(3);
+      const syBody = ((1 - b * 0.01) * baseScale).toFixed(3);
+      bodyEl.style.transform = `translate3d(${(cx + lean.x).toFixed(2)}px,${(bodyTop + b * 0.5).toFixed(2)}px,0) rotate(${rot.x.toFixed(2)}deg) scale(${sxBody},${syBody})`;
+
+      if (eyesGazeEl) {
+        eyesGazeEl.style.transform = `translate3d(${eyeX.x.toFixed(2)}px,${eyeY.x.toFixed(2)}px,0)`;
+      }
+
+      paws.forEach(p => {
+        const x = p.X.x;
+        const y = p.Y.x;
+        const dir = p.side === 'L' ? -1 : 1;
+        const sq = Math.max(-0.1, Math.min(0.1, p.Y.v / 4200));
+        p.el.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${(1 - sq).toFixed(3)},${(1 + sq).toFixed(3)})`;
+        const sx = p.sx + lean.x;
+        const len = Math.hypot(x - sx, y - p.sy);
+        const mx = (sx + x) / 2 + dir * Math.min(44, 8 + len * 0.19);
+        const my = (p.sy + y) / 2 - Math.min(10, len * 0.08);
+        const d = `M${sx.toFixed(1)} ${p.sy} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+        for (let i = 0; i < p.armPaths.length; i++) {
+          p.armPaths[i].setAttribute('d', d);
+        }
+      });
     }
 
     function setCaret(x: number, y: number, h: number) {
       cH = h;
-      cX.target = x;
-      cY.target = y;
+      cX.t = x;
+      cY.t = y;
       if (cSnap) {
-        cX.snap(x);
-        cY.snap(y);
+        cX.x = x;
+        cY.x = y;
+        cX.v = cY.v = 0;
         cSnap = false;
       }
       wake();
     }
 
+    function drawCaret() {
+      if (!caret) return;
+      caret.style.height = cH + 'px';
+      caret.style.transform = `translate3d(${cX.x}px,${cY.x}px,0)`;
+    }
+
     function slam(el: HTMLDivElement | null | undefined) {
       if (!el || !stage || !bodyEl) return;
-      const pos = keyPosCache.get(el);
-      if (!pos) return;
+      let pos = keyPosCache.get(el);
+      if (!pos) {
+        if (W === 0) layout();
+        pos = keyPosCache.get(el);
+        if (!pos) {
+          const kr = el.getBoundingClientRect();
+          const sr = stage.getBoundingClientRect();
+          if (sr.width === 0) return;
+          pos = {
+            kx: kr.left - sr.left + kr.width / 2,
+            ktop: kr.top - sr.top
+          };
+          keyPosCache.set(el, pos);
+        }
+      }
       const { kx, ktop } = pos;
       const side = kx < cx - 22 ? 'L' : kx > cx + 22 ? 'R' : (alt = !alt) ? 'L' : 'R';
       const p = P[side];
       const nx = Math.max(-1, Math.min(1, (kx - cx) / (W / 2 || 1)));
       const ny = Math.max(0, Math.min(1, (ktop - (compact ? 64 : 96)) / Math.max(1, H - (compact ? 64 : 96))));
-      p.X.setTuning(700, 0.88);
-      p.X.target = kx;
+      p.X.set(720, 0.88);
+      p.X.t = kx;
       p.hy = ktop - (compact ? 18 : 24);
-      p.Y.setTuning(980, 0.84);
-      p.Y.target = ktop - 3;
+      p.Y.set(1050, 0.84);
+      p.Y.t = ktop - 3;
       clearTimeout(p.t);
       p.t = window.setTimeout(() => {
-        p.Y.setTuning(320, 0.88);
-        p.Y.target = p.hy;
+        p.Y.set(340, 0.86);
+        p.Y.t = p.hy;
         wake();
-      }, 62);
-      bn.vel = Math.min(115, bn.vel + 55);
-      lean.target = nx * (compact ? 5.5 : 6.8);
-      rot.target = nx * (compact ? 2.8 : 3.4);
-      eyeX.target = nx * 4.2;
-      eyeY.target = 1.2 + ny * 2.2;
+      }, 65);
+      bn.v = Math.min(130, bn.v + 65);
+      lean.t = nx * (compact ? 5.5 : 6.8);
+      rot.t = nx * (compact ? 2.8 : 3.4);
+      eyeX.t = nx * 4.2;
+      eyeY.t = 1.2 + ny * 2.2;
       clearTimeout(relaxT);
       relaxT = window.setTimeout(() => {
         paws.forEach(q => {
-          q.X.setTuning(280, 0.9);
-          q.X.target = q.rx;
-          q.Y.setTuning(220, 0.9);
-          q.Y.target = q.ry;
+          q.X.set(320, 0.9);
+          q.X.t = q.rx;
+          q.Y.set(220, 0.9);
+          q.Y.t = q.ry;
         });
-        lean.target = 0;
-        rot.target = 0;
-        eyeX.target = 0;
-        eyeY.target = 0;
+        lean.t = 0;
+        rot.t = 0;
+        eyeX.t = 0;
+        eyeY.t = 0;
         wake();
-      }, 300);
+      }, 420);
       bodyEl.classList.add('squint');
       clearTimeout(squintT);
       squintT = window.setTimeout(() => bodyEl.classList.remove('squint'), 95);
@@ -667,21 +878,9 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       }
     }
 
-    function beat() {
-      if (!caret || typeof caret.animate !== 'function') return;
-      caret.animate(
-        [
-          { boxShadow: '0 0 14px rgba(201,37,50,.7)' },
-          { boxShadow: '0 0 6px rgba(201,37,50,.35)' }
-        ],
-        { duration: 320, easing: 'ease-out' }
-      );
-    }
-
     function onInput(e: Event) {
       if (!ta) return;
       render(true, true);
-      beat();
       const nextVal = ta.value;
       React.startTransition(() => {
         onChangeRef.current(nextVal);
@@ -694,13 +893,12 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
           .replace(/[\u0300-\u036f]/g, '')
           .replace(/đ/gi, 'd')
           .toLowerCase()[0];
-        const el = byCharRef.current.get(base);
-        const matchedCode = el?.querySelector<HTMLElement>('[data-code]')?.dataset.code || base;
+        const el = byCharRef.current[base];
         if (el) {
-          light(matchedCode, el);
-          unlight(matchedCode, el);
+          light(el);
+          unlight(el);
           slam(el);
-          playClick(base === ' ' ? 'Space' : matchedCode);
+          playClick(el === byCharRef.current[' '] ? 'Space' : el.dataset.code || '');
         }
       }
     }
@@ -710,9 +908,9 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
       if (e.altKey && e.shiftKey && e.code === 'KeyK') return;
       lastKey = performance.now();
       initAudio();
-      const el = keyMapRef.current.get(e.code);
+      const el = byCodeRef.current[e.code];
       if (!el) return;
-      light(e.code, el);
+      light(el);
       if (!e.ctrlKey && !e.metaKey && !e.altKey && !/^(Shift|Control|Alt|Meta|CapsLock)/.test(e.code)) {
         slam(el);
         playClick(e.code);
@@ -720,7 +918,7 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      unlight(e.code, keyMapRef.current.get(e.code));
+      unlight(byCodeRef.current[e.code]);
       if (!stageOnly && ta && (ta.value !== lastRenderedVal || (ta.selectionStart || 0) !== lastRenderedSel)) {
         requestAnimationFrame(() => render(true));
       }
@@ -733,14 +931,13 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/đ/gi, 'd')
         .toLowerCase()[0];
-      const el = byCharRef.current.get(base);
-      const matchedCode = el?.querySelector<HTMLElement>('[data-code]')?.dataset.code || base;
+      const el = byCharRef.current[base];
       if (el) {
         initAudio();
-        light(matchedCode, el);
-        unlight(matchedCode, el);
+        light(el);
+        unlight(el);
         slam(el);
-        playClick(base === ' ' ? 'Space' : matchedCode);
+        playClick(el === byCharRef.current[' '] ? 'Space' : el.dataset.code || '');
       }
     };
 
@@ -780,73 +977,58 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
 
     const ro = new ResizeObserver(() => {
       if (!stageOnly) placeCaret();
-      layout();
+      scheduleLayout();
     });
     if (!stageOnly) ro.observe(paper);
     ro.observe(stage);
+
     const onWindowBlur = () => clearAllPressedKeys();
     const onVisibilityChange = () => {
-      if (document.hidden) clearAllPressedKeys();
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+        clearAllPressedKeys();
+      } else if (springs.some(s => !s.rest)) {
+        wake();
+      }
     };
 
     window.addEventListener('blur', onWindowBlur, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('resize', layout, { passive: true });
+    window.addEventListener('resize', scheduleLayout, { passive: true });
 
-    // Initial value sync without triggering fresh animation on pre-loaded draft
     if (!stageOnly && value && ta.value !== value) {
       ta.value = value;
     }
     (document.fonts?.ready || Promise.resolve()).then(() => {
-      layout();
+      scheduleLayout();
       if (!stageOnly) render(false);
     });
-    layout();
+    scheduleLayout();
     if (!stageOnly) render(false);
 
     syncAndRenderRef.current = () => {
       if (!stageOnly) render(false);
     };
-    layoutFnRef.current = layout;
+    layoutFnRef.current = scheduleLayout;
     if (!stageOnly) {
       (window as unknown as { refreshWritingStudioLayout?: () => void }).refreshWritingStudioLayout = () => {
-        layout();
+        scheduleLayout();
         render(false);
       };
     }
 
-    // Pre-decode base64 keyboard sprite cleanly during idle time so first keystroke incurs zero atob overhead
-    let idleAudioHandle: number | null = null;
-    const winIdle = window as unknown as {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (!sharedRawAudioBytes) {
-      if (typeof winIdle.requestIdleCallback === 'function') {
-        idleAudioHandle = winIdle.requestIdleCallback(() => {
-          if (!sharedRawAudioBytes) sharedRawAudioBytes = b64ToBuf(AUDIO_B64);
-        }, { timeout: 1200 });
-      } else {
-        idleAudioHandle = window.setTimeout(() => {
-          if (!sharedRawAudioBytes) sharedRawAudioBytes = b64ToBuf(AUDIO_B64);
-        }, 250);
-      }
-    }
-
     return () => {
-      if (idleAudioHandle !== null) {
-        if (typeof winIdle.cancelIdleCallback === 'function') {
-          winIdle.cancelIdleCallback(idleAudioHandle);
-        } else {
-          clearTimeout(idleAudioHandle);
-        }
-      }
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(layoutRaf);
       clearInterval(blinkInterval);
+      clearTimeout(idleT);
       clearTimeout(relaxT);
       clearTimeout(squintT);
       for (const p of paws) clearTimeout(p.t);
       clearAllPressedKeys();
-      tickerSub.dispose();
       directKeyDownRef.current = null;
       directKeyUpRef.current = null;
       directCharInputRef.current = null;
@@ -863,11 +1045,11 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
         paper.removeEventListener('mousedown', onPaperMouseDown);
       }
       ro.disconnect();
-      window.removeEventListener('resize', layout);
+      window.removeEventListener('resize', scheduleLayout);
     };
   }, [initAudio, playClick, placeholder, stageOnly, compact]);
 
-  // Sync external `value` prop into textarea when changed from outside (e.g. switching Day or restoring history)
+  // Sync external `value` prop into textarea when changed from outside
   useEffect(() => {
     const ta = taRef.current;
     if (ta && ta.value !== value) {
@@ -900,209 +1082,14 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     }
   }, [showStage]);
 
+  ensureRubyStudioStyles();
+
   return (
-    <section className={`writing-studio-scope notranslate${compact ? ' compact-stage' : ''}`} translate="no">
-      <style>{`
-        .writing-studio-scope {
-          --paper:#E9DCC2; --paper-2:#F1E7D3; --aged:#DCC9A8; --aged-dk:#C9B38E;
-          --ink:#181614; --ink-2:#51483D; --ink-3:#796B59; --rule:#493B2D;
-          --red:#C92532; --red-dk:#991D27; --red-lt:#E8B7AC;
-          color: var(--ink);
-        }
-        .writing-studio-scope * { box-sizing: border-box; }
-        .writing-studio-scope .paper {
-          position:relative;background:var(--grain) 0 0/260px,var(--paper-2);
-          border:1.5px solid var(--rule);border-radius:3px;min-height:${minHeight}px;cursor:text;
-          box-shadow:4px 4px 0 rgba(24,22,20,.2);
-          transition:border-color 150ms ease-out;
-        }
-        .writing-studio-scope .paper.focus {
-          border-color:var(--red);
-        }
-        .writing-studio-scope .field {
-          font-family:var(--font-body,'DM Sans'),-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:clamp(15px,1.05vw,16px);line-height:1.625;
-          padding:26px 30px;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;
-          letter-spacing:0;margin:0;min-height:${minHeight}px;
-        }
-        .writing-studio-scope #display { position:relative;color:var(--red); }
-        .writing-studio-scope #ta {
-          position:absolute;inset:0;width:100%;height:100%;border:0;outline:0;background:none;
-          resize:none;color:transparent;caret-color:transparent;overflow:hidden;
-        }
-        .writing-studio-scope .c { color:var(--red); }
-        .writing-studio-scope .c.fresh { animation:writingStudioInk 0.25s cubic-bezier(.22,1,.36,1) both; }
-        @keyframes writingStudioInk {
-          0%  {opacity:.25}
-          100%{opacity:1}
-        }
-        .writing-studio-scope .ph { color:var(--ink-3);font-size:14px;font-style:normal;font-weight:400;line-height:1.625;opacity:.8; }
-        .writing-studio-scope .m { display:inline; }
-
-        .writing-studio-scope .caret {
-          position:absolute;left:0;top:0;width:3px;border-radius:1px;pointer-events:none;
-          background:var(--red);box-shadow:0 0 6px rgba(201,37,50,.35);opacity:0;will-change:transform;
-          transition:opacity .25s;
-        }
-        .writing-studio-scope .paper.focus .caret { opacity:1; }
-        .writing-studio-scope .paper.focus .caret.idle { animation:writingStudioBlink 1.1s ease-in-out infinite; }
-        @keyframes writingStudioBlink { 0%,100%{opacity:1} 50%{opacity:.1} }
-
-        .writing-studio-scope .meta {
-          display:flex;justify-content:space-between;align-items:center;margin:12px 2px 24px;
-          font-size:13.5px;color:var(--ink-2);
-        }
-        .writing-studio-scope .meta b { color:var(--red);font-weight:700; }
-        .writing-studio-scope .meta button {
-          font:500 12px 'Oswald',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);
-          background:var(--paper-2);border:1.5px solid var(--ink);border-radius:3px;padding:7px 14px;cursor:pointer;
-          box-shadow:2px 2px 0 var(--ink);touch-action:manipulation;-webkit-tap-highlight-color:transparent;
-          transition:transform 150ms cubic-bezier(.22,1,.36,1),background-color 150ms ease-out,color 150ms ease-out;
-        }
-        .writing-studio-scope .meta button:hover { background:var(--red);color:#fff; }
-        .writing-studio-scope .meta button:active { transform:translate3d(2px,2px,0);transition-duration:55ms; }
-
-        /* ====== BÀN PHÍM: TRANG BÁO ====== */
-        .writing-studio-scope .masthead {
-          display:flex;justify-content:space-between;align-items:center;padding:6px 2px;margin-bottom:12px;
-          border-top:4px double var(--ink);border-bottom:1px solid var(--ink);
-          font:500 11.5px 'Oswald',sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--ink);
-        }
-        .writing-studio-scope .masthead b { font-weight:600; }
-        .writing-studio-scope .masthead span { color:var(--ink-2); }
-        .writing-studio-scope .stage {
-          position:relative;padding:14px 14px 18px;border-radius:3px;
-          background:var(--fiber) 0 0/520px,var(--grain) 0 0/260px,var(--aged);
-          box-shadow:0 0 0 2px var(--ink),7px 7px 0 rgba(24,22,20,.9);
-          contain:layout style;
-        }
-        .writing-studio-scope .stage::before {
-          content:"";position:absolute;left:0;right:0;top:0;height:134px;border-radius:3px 3px 0 0;
-          background:radial-gradient(rgba(24,22,20,.38) 1.3px,transparent 1.8px) 0 0/6px 6px,var(--red);
-          clip-path:polygon(0 0,100% 0,100% 80%,97% 89%,93% 79%,88% 91%,83% 82%,77% 93%,70% 84%,63% 94%,56% 85%,49% 93%,42% 83%,34% 93%,27% 84%,19% 92%,12% 82%,6% 91%,0 82%);
-        }
-        .writing-studio-scope .stage::after {
-          content:"Keep going";position:absolute;left:28px;top:34px;transform:rotate(-6deg);pointer-events:none;
-          font:italic 500 27px 'Playfair Display',serif;color:var(--paper-2);
-        }
-        .writing-studio-scope .stamp {
-          position:absolute;right:26px;top:30px;transform:rotate(7deg);z-index:1;pointer-events:none;
-          font:600 15px 'Oswald',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--paper-2);
-          border:2.5px solid var(--paper-2);padding:3px 10px 3px 14px;border-radius:3px;opacity:.9;
-        }
-        .writing-studio-scope .mspace { height:128px; }
-        .writing-studio-scope #fx {
-          position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible;
-          transform:translate3d(0,0,0);
-        }
-        .writing-studio-scope #body {
-          transform-origin:0px 100px;
-          will-change:transform;
-        }
-        .writing-studio-scope #pawL,
-        .writing-studio-scope #pawR,
-        .writing-studio-scope .eyes-open {
-          will-change:transform;
-        }
-        .writing-studio-scope #kb {
-          contain:layout paint style;
-          transform:translate3d(0,0,0);
-        }
-        .writing-studio-scope .row { display:flex;gap:6px;margin-bottom:8px; }
-        .writing-studio-scope .row.last { justify-content:center;margin-bottom:0; }
-        .writing-studio-scope .key-wrap {
-          flex:var(--w,1) 1 0;min-width:0;height:clamp(30px,5.2vw,42px);position:relative;
-        }
-        .writing-studio-scope .key-wrap.space { flex:0 0 56%; }
-        .writing-studio-scope .key-under {
-          position:absolute;inset:0;transform:translate3d(0,3px,0);border-radius:3px;
-          background:var(--ink);opacity:1;pointer-events:none;
-          transition:opacity 160ms cubic-bezier(.22,1,.36,1);
-        }
-        .writing-studio-scope .key {
-          width:100%;height:100%;display:grid;place-items:center;position:relative;user-select:none;
-          font:500 clamp(10px,1.5vw,13px) 'Oswald',sans-serif;letter-spacing:.06em;text-transform:uppercase;
-          color:var(--ink);background:var(--grain) 0 0/260px,linear-gradient(#F6EEDC,#EADDC0);
-          border:1.5px solid var(--ink);border-radius:3px;
-          transform:translate3d(0,0,0);
-          transition:transform 160ms cubic-bezier(.22,1,.36,1);
-        }
-        .writing-studio-scope .key.mod { background:var(--grain) 0 0/260px,#26211D;color:var(--paper-2); }
-        .writing-studio-scope .key[data-code="Enter"] { background:var(--grain) 0 0/260px,var(--red);color:#fff; }
-        .writing-studio-scope .key.space::after {
-          content:"MASTER ENGLISH";font-size:.82em;letter-spacing:.42em;color:var(--ink-3);
-        }
-        .writing-studio-scope .key-wrap.is-pressed .key-under {
-          opacity:0;transition-duration:55ms;
-        }
-        .writing-studio-scope .key-wrap.is-pressed .key {
-          background:var(--red);color:#fff;border-color:var(--ink);
-          transform:translate3d(0,3px,0);
-          transition-duration:55ms;
-        }
-        .writing-studio-scope .key-wrap.is-pressed .key.space::after { color:var(--red-lt); }
-
-        .writing-studio-scope #body .eyes-open { opacity:1; }
-        .writing-studio-scope #body .eyes-hit,
-        .writing-studio-scope #body .eyes-blink { opacity:0; }
-        .writing-studio-scope #body.squint .eyes-open,
-        .writing-studio-scope #body.blink .eyes-open { opacity:0; }
-        .writing-studio-scope #body.squint .eyes-hit { opacity:1; }
-        .writing-studio-scope #body.blink:not(.squint) .eyes-blink { opacity:1; }
-
-        .writing-studio-scope .hint {
-          margin:20px 4px 0;font-family:var(--font-body,'DM Sans'),sans-serif;font-style:normal;font-weight:400;font-size:12.5px;color:var(--ink-3);text-align:center;
-        }
-        /* ====== COMPACT STAGE (FOR RIGHT COLUMN OF TRANSLATION DESK — NO CSS ZOOM) ====== */
-        .writing-studio-scope.compact-stage .masthead {
-          padding:2px 2px;margin-bottom:4px;border-top-width:3px;font-size:10px;letter-spacing:.18em;
-        }
-        .writing-studio-scope.compact-stage .stage {
-          padding:6px 8px 8px;
-          box-shadow:0 0 0 1.5px var(--ink),3px 3px 0 rgba(24,22,20,.85);
-        }
-        .writing-studio-scope.compact-stage .stage::before {
-          height:80px;
-        }
-        .writing-studio-scope.compact-stage .stage::after {
-          left:18px;top:16px;font-size:18px;
-        }
-        .writing-studio-scope.compact-stage .stamp {
-          right:16px;top:14px;font-size:11px;padding:1.5px 7px 1.5px 9px;border-width:2px;
-        }
-        .writing-studio-scope.compact-stage .mspace {
-          height:72px;
-        }
-        .writing-studio-scope.compact-stage .row {
-          gap:4px;margin-bottom:4px;
-        }
-        .writing-studio-scope.compact-stage .row.last {
-          margin-bottom:0;
-        }
-        .writing-studio-scope.compact-stage .key-wrap {
-          height:clamp(24px,3dvh,29px);
-        }
-        .writing-studio-scope.compact-stage .key-under {
-          transform:translate3d(0,2px,0);
-        }
-        .writing-studio-scope.compact-stage .key {
-          font-size:clamp(9px,1.05vw,11px);
-        }
-        .writing-studio-scope.compact-stage .key-wrap.is-pressed .key {
-          transform:translate3d(0,2px,0);
-        }
-        .writing-studio-scope.compact-stage .hint {
-          display:none;
-        }
-        @media (max-width:620px){
-          .writing-studio-scope .stage::after,.writing-studio-scope .stamp{display:none}
-          .writing-studio-scope .masthead{letter-spacing:.14em}
-        }
-        @media (prefers-reduced-motion:reduce){
-          .writing-studio-scope .c.fresh{animation-duration:.01s}
-          .writing-studio-scope .caret{transition:none}
-        }
-      `}</style>
-
+    <section
+      className={`writing-studio-scope notranslate${compact ? ' compact-stage' : ''}`}
+      translate="no"
+      style={{ '--rw-min-h': `${minHeight}px` } as React.CSSProperties}
+    >
       <div className="paper" id="paper" ref={paperRef} style={stageOnly ? { display: 'none' } : undefined}>
         <div className="field" id="display" ref={displayRef} aria-hidden="true" />
         <textarea

@@ -5,6 +5,8 @@
  * - Auto-sleeps when all active springs rest below threshold; auto-pauses on document.hidden
  */
 
+import { startTransition } from 'react';
+
 export const SPRING_SUBSTEP_DT = 1 / 240;
 export const MAX_FRAME_DT = 0.032;
 
@@ -263,31 +265,15 @@ export function ensurePointerTactileDelegate(): void {
 }
 
 /**
- * Runs a DOM state update inside document.startViewTransition when supported,
- * with zero-cost fallback so screen switches stay smooth and non-blocking.
+ * Applies a screen/tab state update synchronously.
+ * Deliberately avoids full-document View Transition snapshots (they stall the
+ * main thread + compositor on large pages); the lightweight `.editorial-view-enter`
+ * opacity/transform fade in index.css handles the visual entrance instead.
  */
 export function runSmoothViewTransition(updateFn: () => void): void {
-  if (typeof document === 'undefined') {
+  startTransition(() => {
     updateFn();
-    return;
-  }
-  const docWithVT = document as Document & {
-    startViewTransition?: (cb: () => void) => { finished: Promise<void> };
-  };
-  const reduced =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  if (!reduced && typeof docWithVT.startViewTransition === 'function') {
-    try {
-      docWithVT.startViewTransition(updateFn);
-      return;
-    } catch {
-      // Fallback below
-    }
-  }
-  updateFn();
+  });
 }
 
 /**

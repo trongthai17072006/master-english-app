@@ -749,13 +749,6 @@ article.cursor-pointer:active,
   transition-duration: 55ms;
 }
 
-/* Smooth GPU View Transitions API (transform + opacity only) */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 150ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 /* Crisp 150ms Fade-In + Subtle Slide-Up for Screen, Tab & Modal Transitions
    Note: ends at `transform: none` so fixed/sticky descendants are never trapped! */
 @keyframes editorialScreenEnter {

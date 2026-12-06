@@ -1793,6 +1793,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                 placeholder="Bắt đầu viết bản dịch tiếng Anh của bạn tại đây…"
                 soundSrc="/pencil.mp3"
                 targetWords={activeStory.en_words}
+                value={currentDraftText}
                 initialValue={initialStoryDraft}
                 muted={isMuted}
                 compactMaxHeight={isTypingDeskOpen ? 210 : undefined}
