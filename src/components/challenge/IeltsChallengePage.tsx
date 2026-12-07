@@ -4,8 +4,6 @@ import {
   Trophy,
   Calendar,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   ArrowLeft,
   BookOpen,
   PenTool,
@@ -27,6 +25,7 @@ import {
 import {
   loadChallengeData,
   setActiveChallengeDay,
+  updateDayTaskStatus,
   getChallengeOverallSummary,
   ChallengeOverallSummary,
   DayCompletionStatus,
@@ -40,6 +39,7 @@ import { ChallengeVocabularyTab } from './ChallengeVocabularyTab';
 import { ChallengeWritingTab } from './ChallengeWritingTab';
 import { ChallengeSpeakingTab } from './ChallengeSpeakingTab';
 import { ChallengeRoadmapCalendar } from './ChallengeRoadmapCalendar';
+import { ChallengeBookshelf } from './ChallengeBookshelf';
 import { VstepPdfUnlimitedBankTab } from './VstepPdfUnlimitedBankTab';
 import { VSTEP_PDF_LISTENING_BANK } from '../../data/vstepPdfKnowledgeBankData';
 import { useAnalytics } from '../../context/AnalyticsContext';
@@ -254,6 +254,74 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
     }, 0);
   };
 
+  const initialTodaySeedRef = useRef<number>(activeDayNumber);
+  const todayDayNumber = useMemo(() => {
+    const seed = Math.max(1, Math.min(maxAvailableDay, initialTodaySeedRef.current));
+    const seedSt = dayStatuses[seed];
+    if (!(seedSt?.vocab && seedSt?.writing)) {
+      return seed;
+    }
+    for (let d = seed + 1; d <= maxAvailableDay; d++) {
+      const st = dayStatuses[d];
+      if (!(st?.vocab && st?.writing)) return d;
+    }
+    for (let d = 1; d < seed; d++) {
+      const st = dayStatuses[d];
+      if (!(st?.vocab && st?.writing)) return d;
+    }
+    return seed;
+  }, [dayStatuses, maxAvailableDay]);
+
+  const handleSelectSectionFromBook = (section: MainChallengeSection) => {
+    setActiveSection(section);
+    if (section === 'writing') {
+      requestAnimationFrame(() => {
+        (window as unknown as { refreshWritingStudioLayout?: () => void }).refreshWritingStudioLayout?.();
+      });
+    }
+  };
+
+  const handleToggleDayCompletedFromBook = (targetDay: number): boolean => {
+    const st = dayStatuses[targetDay];
+    const currentlyDone = Boolean(st?.vocab && st?.writing);
+    const nextDone = !currentlyDone;
+    updateDayTaskStatus(targetDay, 'vocab', nextDone);
+    updateDayTaskStatus(targetDay, 'writing', nextDone);
+
+    const data = loadChallengeData();
+    const nextSummary = getChallengeOverallSummary();
+    const statuses = { ...(data.dayStatuses || {}) };
+    setSummary(nextSummary);
+    setDayStatuses(statuses);
+    setMasteredVocabCountLive((data.masteredVocabIds || []).length);
+    setRlState(loadReadingListeningState());
+
+    if (targetDay === activeDayNumber) {
+      prevDayFullyDoneRef.current = nextDone;
+    }
+    if (nextDone) {
+      void logStudyActivity({
+        module: 'issue_60',
+        action: 'issue_day_completed',
+        referenceId: `issue_day_${targetDay}`,
+        durationSeconds: 300,
+        metadata: { day: targetDay }
+      });
+    }
+
+    window.setTimeout(() => {
+      React.startTransition(() => {
+        if (nextDone) {
+          completeTask(targetDay, CORE_TASK_IDS.VOCAB_15);
+          completeTask(targetDay, CORE_TASK_IDS.CHALLENGE_60);
+        }
+        refreshStorageState();
+      });
+    }, 0);
+
+    return nextDone;
+  };
+
   const toggleListeningDay = (day: number, origin?: HTMLElement | null) => {
     const exists = rlState.listeningDoneDays.includes(day);
     const nextListening = exists
@@ -410,19 +478,6 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
       section: 'speaking' as MainChallengeSection
     }
   ];
-
-  // Current 7-day window in the roadmap for quick horizontal strip
-  const currentWeekDays = useMemo(() => {
-    const weekIndex = Math.floor((activeDayNumber - 1) / 7);
-    const startDay = weekIndex * 7 + 1;
-    const endDay = Math.min(maxAvailableDay, startDay + 6);
-    const list: ChallengeDay[] = [];
-    for (let d = startDay; d <= endDay; d++) {
-      const found = allChallengeDays.find(item => item.day === d);
-      if (found) list.push(found);
-    }
-    return list;
-  }, [activeDayNumber, allChallengeDays, maxAvailableDay]);
 
   // Task completion history across all 60 days
   const completionHistory = useMemo(() => {
@@ -769,105 +824,27 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
         </div>
       </section>
 
-      {/* 3. LỊCH TRÌNH 60 NGÀY (DẢI TUẦN HIỆN TẠI + BẢN ĐỒ 60 NGÀY MỞ RỘNG) */}
+      {/* 3. LỊCH TRÌNH 60 NGÀY (KỆ SÁCH TUẦN HIỆN TẠI + BẢN ĐỒ 60 NGÀY MỞ RỘNG) */}
       <section
         className={`space-y-2.5 ${
           isFocusModeActive ? 'hidden' : ''
         }`}
       >
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base sm:text-lg font-extrabold text-[#181614] flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#C92532]" />
-            <span>
-              Lịch Trình Xuất Bản — Tuần {currentDayData.week} (KỲ #{String(currentWeekDays[0]?.day || 1).padStart(2, '0')} - KỲ #
-              {String(currentWeekDays[currentWeekDays.length - 1]?.day || 7).padStart(2, '0')})
-            </span>
-          </h2>
-        </div>
-
-        {/* Horizontal Roadmap Strip with Left/Right Arrows matching Reference Image 3 */}
-        <div className="flex items-stretch gap-2">
-          <button
-            type="button"
-            disabled={activeDayNumber <= 1}
-            onClick={() => handleSelectDay(activeDayNumber - 1)}
-            className="px-2 rounded-[8px] bg-[#F1E7D3] hover:bg-[#DCC9A8] border border-[#493B2D] text-[#181614] disabled:opacity-40 cursor-pointer flex items-center justify-center shrink-0"
-            title="Ngày trước"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7 gap-2.5">
-            {currentWeekDays.map(d => {
-              const st = dayStatuses[d.day];
-              const isDone = Boolean(st?.vocab && st?.writing);
-              const isPartial = Boolean(st?.vocab || st?.writing || st?.speaking);
-              const isSelected = d.day === activeDayNumber;
-
-              return (
-                <button
-                  key={d.day}
-                  type="button"
-                  onClick={() => handleSelectDay(d.day)}
-                  className={`p-3 rounded-[10px] border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 h-full min-h-[108px] ${
-                    isSelected
-                      ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-[2px_2px_0px_#181614]'
-                      : 'newspaper-card text-[#181614] hover:border-[#C92532]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={`text-xs font-mono font-extrabold ${
-                        isSelected ? 'text-[#F1E7D3]' : 'text-[#C92532]'
-                      }`}
-                    >
-                      KỲ #{String(d.day).padStart(2, '0')}
-                    </span>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-[5px] ${
-                        isSelected
-                          ? 'bg-[#F1E7D3]/20 text-[#F1E7D3]'
-                          : isDone
-                            ? 'bg-[#2E5A36] text-[#F1E7D3]'
-                            : isPartial
-                              ? 'bg-[#991D27] text-[#F1E7D3]'
-                              : 'bg-[#E9DCC2] text-[#51483D] border border-[#493B2D]/40'
-                      }`}
-                    >
-                      {isDone ? 'Xong' : isPartial ? 'Đang học' : 'Mở'}
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-0.5 min-h-[3.6rem]">
-                    <p
-                      className={`font-dm font-bold text-[13px] leading-snug line-clamp-2 ${
-                        isSelected ? 'text-[#F1E7D3]' : 'text-[#181614]'
-                      }`}
-                    >
-                      {d.themeEn}
-                    </p>
-                    <p
-                      className={`font-dm font-normal text-[11.5px] leading-snug line-clamp-2 ${
-                        isSelected ? 'text-[#F1E7D3]/85' : 'text-[#5C5549]'
-                      }`}
-                    >
-                      {d.title || d.themeVi}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            disabled={activeDayNumber >= maxAvailableDay}
-            onClick={() => handleSelectDay(activeDayNumber + 1)}
-            className="px-2 rounded-[8px] bg-[#F1E7D3] hover:bg-[#DCC9A8] border border-[#493B2D] text-[#181614] disabled:opacity-40 cursor-pointer flex items-center justify-center shrink-0"
-            title="Ngày tiếp theo"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+        <ChallengeBookshelf
+          allDays={allChallengeDays}
+          activeDayNumber={activeDayNumber}
+          todayDayNumber={todayDayNumber}
+          activeSection={activeSection}
+          dayStatuses={dayStatuses}
+          listeningDoneDays={rlState.listeningDoneDays}
+          readingDoneDays={rlState.readingDoneDays}
+          onSelectDay={handleSelectDay}
+          onSelectSection={handleSelectSectionFromBook}
+          onToggleDayCompleted={handleToggleDayCompletedFromBook}
+          onScrollToWorkspace={() => {
+            practiceWorkspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+        />
 
         {/* Expandable Full Roadmap Modal/Panel */}
         <AnimatePresence>
@@ -1003,7 +980,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
       </div>
 
       {/* 5. KHU VỰC BÀI TẬP THỰC HÀNH CHI TIẾT CỦA NGÀY ĐANG CHỌN */}
-      <div key={`${activeDayNumber}-${activeSection}`} className="w-full min-w-0 editorial-view-enter">
+      <div key={activeSection} className="w-full min-w-0 editorial-view-enter">
         {activeSection === 'vocab' && (
           <ChallengeVocabularyTab
             day={currentDayData.day}
