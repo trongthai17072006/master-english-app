@@ -20,6 +20,7 @@ export interface TypingDeskStageHandle {
   handleKeyUp: (e: KeyboardEvent) => void;
   handleCharInput: (char: string) => void;
   refreshLayout: () => void;
+  toggleSound: () => void;
 }
 
 interface RubyWritingBoxProps {
@@ -412,32 +413,27 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     soundOnRef.current = soundOn;
   }, [soundOn]);
 
+  // Trạng thái âm thanh bàn phím độc lập cho chế độ stageOnly (/ban-bien-dich, /ielts-60-day)
+  const [stageSoundOn, setStageSoundOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('me-kb-stage-sound') === 'on';
+    } catch {
+      return false;
+    }
+  });
+  const stageSoundOnRef = useRef(stageSoundOn);
+  useEffect(() => {
+    stageSoundOnRef.current = stageSoundOn;
+  }, [stageSoundOn]);
+
   const [showStage, setShowStage] = useState<boolean>(true);
   const lastIdxRef = useRef<number>(-1);
-
-  const initAudio = useCallback(() => {
-    if (stageOnly) return;
-    const ctx = ensureSharedStudioAudioContextSync();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => {});
-    }
-    if (!sharedAbuf && !sharedKbDecodeStarted) {
-      sharedKbDecodeStarted = true;
-      ctx
-        .decodeAudioData(b64ToBuf(AUDIO_B64))
-        .then(b => {
-          sharedAbuf = b;
-        })
-        .catch(() => {
-          sharedKbDecodeStarted = false;
-        });
-    }
-  }, [stageOnly]);
+  const pendingStagePingRef = useRef<boolean>(false);
+  const playClickRef = useRef<((code: string) => void) | null>(null);
 
   const playClick = useCallback((code: string) => {
-    // In stageOnly mode (/ban-bien-dich), PencilPaper owns continuous /pencil.mp3 audio via GainNode
-    if (stageOnly || !soundOnRef.current) return;
+    const active = stageOnly ? stageSoundOnRef.current : soundOnRef.current;
+    if (!active) return;
     const ctx = getSharedStudioAudioContextIfReady();
     if (!ctx || !sharedAbuf) return;
     if (ctx.state === 'suspended') {
@@ -465,6 +461,67 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     g.connect(ctx.destination);
     src.start(t, st, dur);
   }, [stageOnly]);
+  playClickRef.current = playClick;
+
+  const initAudio = useCallback((pingWhenReady = false) => {
+    const ctx = ensureSharedStudioAudioContextSync();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+    if (sharedAbuf) {
+      if (pingWhenReady && stageSoundOnRef.current) {
+        playClickRef.current?.('KeyA');
+      }
+      return;
+    }
+    if (pingWhenReady) {
+      pendingStagePingRef.current = true;
+    }
+    if (!sharedKbDecodeStarted) {
+      sharedKbDecodeStarted = true;
+      ctx
+        .decodeAudioData(b64ToBuf(AUDIO_B64))
+        .then(b => {
+          sharedAbuf = b;
+          if (pendingStagePingRef.current) {
+            pendingStagePingRef.current = false;
+            if (stageSoundOnRef.current) {
+              playClickRef.current?.('KeyA');
+            }
+          }
+        })
+        .catch(() => {
+          sharedKbDecodeStarted = false;
+          pendingStagePingRef.current = false;
+        });
+    }
+  }, []);
+
+  const toggleStageSound = useCallback(() => {
+    setStageSoundOn(prev => {
+      const next = !prev;
+      stageSoundOnRef.current = next;
+      try {
+        localStorage.setItem('me-kb-stage-sound', next ? 'on' : 'off');
+      } catch {
+        // ignore
+      }
+      if (next) {
+        initAudio(true);
+      } else {
+        pendingStagePingRef.current = false;
+      }
+      return next;
+    });
+  }, [initAudio]);
+
+  useEffect(() => {
+    if (!stageOnly) return;
+    const onSecretToggle = () => toggleStageSound();
+    window.addEventListener('me:toggle-kb-stage-sound', onSecretToggle);
+    return () => window.removeEventListener('me:toggle-kb-stage-sound', onSecretToggle);
+  }, [stageOnly, toggleStageSound]);
 
   const toggleSound = useCallback(() => {
     setSoundOn(prev => {
@@ -1216,8 +1273,11 @@ export const RubyWritingBox = forwardRef<TypingDeskStageHandle, RubyWritingBoxPr
     },
     refreshLayout: () => {
       layoutFnRef.current?.();
+    },
+    toggleSound: () => {
+      toggleStageSound();
     }
-  }), []);
+  }), [toggleStageSound]);
 
   useEffect(() => {
     if (showStage) {
