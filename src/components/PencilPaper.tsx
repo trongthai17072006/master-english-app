@@ -1945,8 +1945,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             </div>
           </div>
 
-      
-     {/* Synchronized Vintage Editorial Glass Inkwell (Bottom-Right, Unclipped, Live Level) */}
+          {/* Synchronized Vintage Editorial Glass Inkwell (Bottom-Right, Unclipped, Live Level) */}
           <div
             className="pp-ink"
             aria-hidden="true"
@@ -1960,7 +1959,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
               }
             }}
           >
-          
             <svg viewBox="0 0 48 58" fill="none" xmlns="http://www.w3.org/2000/svg">
               <defs>
                 <linearGradient id={`${uid}-ink-cap`} x1="15" y1="10" x2="33" y2="10" gradientUnits="userSpaceOnUse">
