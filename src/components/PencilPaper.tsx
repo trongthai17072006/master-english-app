@@ -468,7 +468,7 @@ const PENCIL_PAPER_STYLES = `
 .pp-out{
   position:relative;
   z-index:2;
-  padding:54px 28px 66px 78px;
+  padding:63px 28px 66px 78px;
   font:600 25px/36px 'Caveat',cursive;
   white-space:pre-wrap;
   overflow-wrap:break-word;
@@ -482,7 +482,7 @@ const PENCIL_PAPER_STYLES = `
 }
 .pp.pp-compact .pp-out{
   min-height:100%;
-  padding:42px 26px 48px 74px;
+  padding:51px 26px 48px 74px;
   will-change:transform;
 }
 .pp-out span.pp-wet{color:transparent}
@@ -581,7 +581,7 @@ const PENCIL_PAPER_STYLES = `
   resize:none;
   border:0;
   cursor:text;
-  padding:54px 28px 66px 78px;
+  padding:63px 28px 66px 78px;
   font:600 25px/36px 'Caveat',cursive;
   overflow:hidden;
   box-sizing:border-box;
@@ -591,7 +591,7 @@ const PENCIL_PAPER_STYLES = `
   touch-action:manipulation;
 }
 .pp.pp-compact .pp-ta{
-  padding:42px 26px 48px 74px;
+  padding:51px 26px 48px 74px;
   overflow-y:auto;
   overscroll-behavior:contain;
   scrollbar-width:none;
