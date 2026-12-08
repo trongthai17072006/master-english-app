@@ -38,19 +38,38 @@ export interface PencilPaperProps {
   className?: string;
 }
 
-const DRY_DURATION_MS = 220;
 const PENCIL_GAIN_BOOST = 3.2; // Crisp graphite presence via continuous looping source + GainNode + DynamicsCompressorNode
 const REST_TILT_DEG = 39; // Natural drafting pencil angle (35–45°)
 
 // =========================================================================
 // THAM SỐ ANIMATION CÂY BÚT (chỉnh tay trực tiếp tại đây)
 // =========================================================================
-const PEN_ENTER_MS = 260; // pha hạ bút (lần gõ đầu hoặc gõ lại sau khi nghỉ)
-const PEN_LEAVE_MS = 320; // pha mờ dần khi rời giấy
-const PEN_IDLE_LIFT_MS = 1400; // chờ không có phím trước khi nhấc bút & mờ dần
-const PEN_TILT_MAX_DEG = 4; // góc nghiêng tối đa (±deg) theo vận tốc ngang
-const PEN_PRESS_PX = 1.5; // biên độ ấn nhẹ xuống giấy mỗi ký tự (px)
-const PEN_LINE_LIFT_PX = 6; // độ nhấc bút khi xuống dòng / tự wrap (px)
+// --- Tốc độ chung ---
+const PEN_SPEED = 1; // 0.8 = chậm hơn nữa, 1.3 = nhanh hơn
+// --- Đầu bút viết chữ ---
+const WRITE_CHAR_MS = 230 / PEN_SPEED; // thời gian viết 1 ký tự khi gõ thong thả
+const WRITE_MIN_MS = 90 / PEN_SPEED; // nhanh nhất khi gõ dồn dập
+const WRITE_MAX_LAG_MS = 220; // chữ không được chờ lâu hơn mức này mới bắt đầu hiện
+const WRITE_BULK_LIMIT = 8; // dán / chèn nhiều hơn số này thì hiện ngay
+const ACCENT_MS = 180 / PEN_SPEED; // chấm thêm dấu tiếng Việt (á, ờ, ặ…)
+const STROKE_X_HEIGHT = 6; // biên độ nét lên xuống của chữ thường (px)
+const STROKE_TALL = 10; // chữ cao: b d h k l, chữ hoa, số (px)
+const TIP_GLIDE = 20 * PEN_SPEED; // tốc độ đầu bút lướt tới vị trí mới (lớn = nhanh, gắt)
+// --- Thân & đuôi bút ---
+const GRIP_LEN = 46; // khoảng cách đầu chì → điểm cầm tay (px). Nhỏ = đuôi vung mạnh
+const HAND_FREQ = 10 * PEN_SPEED; // tay đuổi theo đầu bút (nhỏ = thân trễ nhiều hơn)
+const HAND_DAMP = 0.9;
+const TAIL_FREQ = 28 * PEN_SPEED; // độ cứng của đuôi bút
+const TAIL_DAMP = 0.65; // < 1 thì đuôi nảy quá đà một chút rồi mới dừng
+const PEN_TILT_MAX_DEG = 10; // góc lắc tối đa (±deg) quanh góc cầm
+// --- Hạ bút / nhấc bút ---
+const PEN_ENTER_MS = 260;
+const PEN_LEAVE_MS = 360;
+const PEN_IDLE_LIFT_MS = 1600; // chờ không có phím trước khi nhấc bút & mờ dần
+const PEN_HOVER_PX = 2; // ngừng gõ một lúc thì đầu bút nhấc khỏi giấy chừng này
+const PEN_HOVER_AFTER_MS = 600;
+const PEN_PRESS_PX = 0.4; // biên độ ấn nhẹ xuống giấy mỗi phím (px)
+const PHYSICS_STEP_S = 1 / 240; // bước mô phỏng: cảm giác giống nhau ở 60 / 120 / 144Hz
 
 function evalCubicBezier(
   p1x: number,
@@ -173,45 +192,171 @@ function countWords(text: string): number {
   return count;
 }
 
-function updateBornTimestamps(
-  prevText: string,
-  nextText: string,
-  prevBorn: number[],
-  now: number
-): number[] {
-  if (nextText.length === 0) return [];
-  if (prevBorn.length !== prevText.length) {
-    return new Array<number>(nextText.length).fill(now - DRY_DURATION_MS - 100);
-  }
+/** Một lần đầu bút chạm giấy: viết một ký tự, hoặc chấm thêm dấu. */
+interface Stroke {
+  kind: 'write' | 'accent';
+  ch: string;
+  start: number;
+  dur: number;
+  done: boolean;
+  span: HTMLSpanElement | null; // ký tự thật trong dòng chữ
+  ghost: HTMLSpanElement | null; // bản sao được "kéo lộ" theo đầu bút
+  box: { x: number; y: number; w: number; h: number } | null;
+}
 
+interface TextDiff {
+  at: number;
+  removed: string;
+  inserted: string;
+}
+
+function diffText(prev: string, next: string): TextDiff {
+  const minLen = Math.min(prev.length, next.length);
   let prefix = 0;
-  const minLen = Math.min(prevText.length, nextText.length);
-  while (prefix < minLen && prevText[prefix] === nextText[prefix]) {
-    prefix++;
-  }
-
+  while (prefix < minLen && prev[prefix] === next[prefix]) prefix++;
   let suffix = 0;
   while (
     suffix < minLen - prefix &&
-    prevText[prevText.length - 1 - suffix] === nextText[nextText.length - 1 - suffix]
+    prev[prev.length - 1 - suffix] === next[next.length - 1 - suffix]
   ) {
     suffix++;
   }
+  return {
+    at: prefix,
+    removed: prev.slice(prefix, prev.length - suffix),
+    inserted: next.slice(prefix, next.length - suffix)
+  };
+}
 
-  const insertedLen = nextText.length - prefix - suffix;
-  const nextBorn = new Array<number>(nextText.length);
+/** Chữ cái gốc, bỏ dấu: "ậ" -> "a", "Đ" -> "d". */
+function baseLetter(ch: string): string {
+  const c = ch.normalize('NFD')[0]?.toLowerCase() ?? '';
+  return c === 'đ' ? 'd' : c;
+}
 
-  for (let i = 0; i < prefix; i++) {
-    nextBorn[i] = prevBorn[i];
+/** Khoảng trắng, nửa emoji, dấu tổ hợp: không tách riêng ra để viết. */
+function isAnimatable(text: string, i: number): boolean {
+  const code = text.charCodeAt(i);
+  if (code <= 32 || code === 160) return false;
+  if (code >= 0xd800 && code <= 0xdfff) return false;
+  if (code >= 0x300 && code <= 0x36f) return false;
+  const next = text.charCodeAt(i + 1);
+  return !(next >= 0x300 && next <= 0x36f);
+}
+
+/**
+ * Quỹ đạo đầu bút so với (mép trái ký tự, đường chân chữ), p chạy 0 → 1.
+ * Mép lộ mực là p * w, đầu bút lượn vòng quanh mép đó như viết tay.
+ */
+function strokePoint(s: Stroke, p: number): { x: number; y: number } {
+  const w = s.box ? s.box.w : 10;
+  const ch = s.ch;
+  if (s.kind === 'accent') {
+    const parts = ch.normalize('NFD');
+    const below = parts.includes('\u0323'); // dấu nặng
+    const tall = ch !== ch.toLowerCase() || ch === 'đ';
+    const y = below ? 5 : tall ? -21 : -16;
+    return { x: w * 0.35 + p * 5, y: y + (below ? Math.sin(p * Math.PI) * 1.5 : 2 - p * 5) };
   }
-  for (let i = 0; i < insertedLen; i++) {
-    nextBorn[prefix + i] = now;
-  }
-  for (let i = 0; i < suffix; i++) {
-    nextBorn[prefix + insertedLen + i] = prevBorn[prevText.length - suffix + i];
+  if ('.…·'.includes(ch)) return { x: w * 0.5, y: -1.5 * Math.sin(p * Math.PI) };
+  if (',;'.includes(ch)) return { x: w * (0.6 - 0.3 * p), y: -2 + 6 * p };
+  if ('-–—_='.includes(ch)) return { x: w * p, y: ch === '_' ? 1 : -7 };
+
+  const base = baseLetter(ch);
+  const tall = 'bdfhklt'.includes(base) || ch !== ch.toLowerCase() || /[0-9!?()[\]{}/"']/.test(ch);
+  // Gõ càng nhanh (nét càng ngắn) thì nhún càng ít, tránh cảm giác giật
+  const calm = Math.max(0.4, Math.min(1, s.dur / WRITE_CHAR_MS));
+  const height = (tall ? STROKE_TALL : STROKE_X_HEIGHT) * calm;
+  const loops = base === 'm' || base === 'w' ? 2 : 1;
+  const phase = p * Math.PI * 2 * loops;
+  const x = p * w - Math.sin(phase) * w * 0.2;
+  let y = -height * (0.5 - 0.5 * Math.cos(phase));
+  if ('gjpqy'.includes(base) && p > 0.5) y += 5 * calm * Math.sin((p - 0.5) * Math.PI * 2);
+  return { x, y };
+}
+
+/** Lò xo giảm chấn 1 chiều (semi-implicit Euler). */
+interface Spring {
+  p: number;
+  v: number;
+}
+
+function stepSpring(s: Spring, target: number, freq: number, damp: number, h: number): void {
+  s.v += (freq * freq * (target - s.p) - 2 * damp * freq * s.v) * h;
+  s.p += s.v * h;
+}
+
+function createPenSim() {
+  return {
+    ready: false,
+    goalX: 0,
+    goalY: 0,
+    offX: { p: 0, v: 0 } as Spring, // sai lệch còn lại khi đầu bút nhảy sang chỗ mới
+    offY: { p: 0, v: 0 } as Spring,
+    handX: { p: 0, v: 0 } as Spring, // điểm cầm, luôn trễ sau đầu bút
+    handY: { p: 0, v: 0 } as Spring,
+    angle: { p: REST_TILT_DEG, v: 0 } as Spring, // đuôi bút
+    height: 0, // độ cao đầu bút so với giấy
+    tipX: 0,
+    tipY: 0
+  };
+}
+
+type PenSim = ReturnType<typeof createPenSim>;
+
+const GRIP_DX = GRIP_LEN * Math.sin((REST_TILT_DEG * Math.PI) / 180);
+const GRIP_DY = -GRIP_LEN * Math.cos((REST_TILT_DEG * Math.PI) / 180);
+
+/**
+ * Cơ chế 3 khớp: đầu bút bám nét chữ → tay cầm đuổi theo bằng lò xo →
+ * góc thân bút là đường nối đầu bút với tay, đuôi bút nảy theo quán tính.
+ */
+function stepPen(sim: PenSim, goalX: number, goalY: number, hover: number, h: number): void {
+  if (!sim.ready) {
+    sim.ready = true;
+    sim.goalX = goalX;
+    sim.goalY = goalY;
+    sim.offX = { p: 0, v: 0 };
+    sim.offY = { p: 0, v: 0 };
+    sim.handX = { p: goalX + GRIP_DX, v: 0 };
+    sim.handY = { p: goalY + GRIP_DY, v: 0 };
+    sim.angle = { p: REST_TILT_DEG, v: 0 };
+    sim.height = hover;
   }
 
-  return nextBorn;
+  // Đích nhảy xa (ký tự mới, xuống dòng, click chỗ khác) thì giữ nguyên đầu bút rồi lướt tới
+  const jumpX = goalX - sim.goalX;
+  const jumpY = goalY - sim.goalY;
+  if (Math.hypot(jumpX, jumpY) > 3.5) {
+    sim.offX.p -= jumpX;
+    sim.offY.p -= jumpY;
+  }
+  sim.goalX = goalX;
+  sim.goalY = goalY;
+  stepSpring(sim.offX, 0, TIP_GLIDE, 1, h);
+  stepSpring(sim.offY, 0, TIP_GLIDE, 1, h);
+  sim.tipX = goalX + sim.offX.p;
+  sim.tipY = goalY + sim.offY.p;
+
+  // Càng phải đi xa càng nhấc bút cao (vẽ thành đường cung khi xuống dòng)
+  const travel = Math.hypot(sim.offX.p, sim.offY.p);
+  const lift = Math.max(hover, Math.min(8, Math.max(0, travel - 24) * 0.06));
+  sim.height += (lift - sim.height) * (1 - Math.exp(-11 * PEN_SPEED * h));
+
+  const restX = sim.tipX + GRIP_DX;
+  const restY = sim.tipY + GRIP_DY;
+  stepSpring(sim.handX, restX, HAND_FREQ, HAND_DAMP, h);
+  stepSpring(sim.handY, restY, HAND_FREQ, HAND_DAMP, h);
+  const lag = Math.hypot(sim.handX.p - restX, sim.handY.p - restY);
+  if (lag > 36) {
+    sim.handX.p = restX + ((sim.handX.p - restX) * 36) / lag;
+    sim.handY.p = restY + ((sim.handY.p - restY) * 36) / lag;
+  }
+
+  const raw =
+    (Math.atan2(sim.handX.p - sim.tipX, sim.tipY - sim.handY.p) * 180) / Math.PI - REST_TILT_DEG;
+  const swing = PEN_TILT_MAX_DEG * Math.tanh(raw / PEN_TILT_MAX_DEG);
+  stepSpring(sim.angle, REST_TILT_DEG + swing, TAIL_FREQ, TAIL_DAMP, h);
 }
 
 const PENCIL_PAPER_STYLES = `
@@ -340,14 +485,23 @@ const PENCIL_PAPER_STYLES = `
   padding:42px 26px 48px 74px;
   will-change:transform;
 }
-.pp-out span.c-fresh{
-  display:inline;
-  color:#1d1d24;
-  animation:pp-ink-fade 160ms ease-out both;
+.pp-out span.pp-wet{color:transparent}
+.pp-ghosts{
+  position:absolute;
+  left:0;
+  top:0;
+  width:0;
+  height:0;
+  z-index:3;
+  pointer-events:none;
+  user-select:none;
 }
-@keyframes pp-ink-fade{
-  from{opacity:0.38}
-  to{opacity:1}
+.pp-ghosts span{
+  position:absolute;
+  display:block;
+  white-space:pre;
+  color:#1d1d24;
+  clip-path:inset(0 100% 0 0);
 }
 .pp-out .ph{color:#b4a588;font-weight:500}
 .pp-tip{display:inline;font-style:normal;letter-spacing:0;pointer-events:none}
@@ -446,9 +600,6 @@ const PENCIL_PAPER_STYLES = `
 .pp.pp-compact .pp-ta::-webkit-scrollbar{
   display:none;
 }
-@media (prefers-reduced-motion:reduce){
-  .pp-out span.c-fresh{animation:none}
-}
 `;
 
 let pencilStylesInjected = false;
@@ -492,6 +643,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
     const taRef = useRef<HTMLTextAreaElement | null>(null);
     const outRef = useRef<HTMLDivElement | null>(null);
     const penRef = useRef<HTMLDivElement | null>(null);
+    const ghostsRef = useRef<HTMLDivElement | null>(null);
     const penFxRef = useRef<HTMLDivElement | null>(null);
     const svgRef = useRef<SVGSVGElement | null>(null);
     const shadowRef = useRef<HTMLDivElement | null>(null);
@@ -542,22 +694,22 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
     const renderManuscriptRef = useRef<((emitChange: boolean, allowScrollAdjust?: boolean) => void) | null>(null);
 
     const engineRef = useRef({
-      born: [] as number[],
+      ink: [] as (Stroke | null)[], // song song với từng ký tự trong textarea
+      live: new Set<Stroke>(), // các nét đang chờ / đang viết
+      queueEnd: 0,
+      lastInkAt: 0,
+      erased: { at: 0, start: 0, text: '' }, // bộ gõ Telex/VNI xoá rồi gõ lại
+      rubStart: 0,
+      sim: createPenSim(),
       tx: 78,
       ty: 82,
-      px: 78,
-      py: 82,
       first: true,
       // Pen FX animation state (isolated inside .pp-pen-fx; .pp-pen stays pure translate3d(X, Y, 0))
       penPhase: 'hidden' as 'hidden' | 'entering' | 'writing' | 'leaving',
       enterElapsed: 0,
       leaveElapsed: 0,
-      lineLift: 0,
       pressPos: 0,
       pressVel: 0,
-      dynTilt: 0,
-      dynTiltVel: 0,
-      strokeAmp: 0,
       lastKey: 0,
       rub: false,
       isComposing: false,
@@ -594,28 +746,91 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
     const applyImmediateRestTransform = (x: number, y: number) => {
       const pen = penRef.current;
-      const penFx = penFxRef.current;
       const svg = svgRef.current;
-      const shadow = shadowRef.current;
-      const st = engineRef.current;
       if (pen) {
         pen.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
       }
-      if (penFx) {
-        if (st.penPhase === 'hidden') {
-          penFx.style.opacity = '0';
-          penFx.style.transform = st.reducedMotion
-            ? 'translate3d(0,0,0)'
-            : 'translate3d(14.00px,-18.00px,0) rotate(12.00deg) scale(0.920)';
-        }
-      }
       if (svg) {
-        svg.style.transform = `translate3d(0,0,0) rotate(${REST_TILT_DEG.toFixed(2)}deg)`;
+        svg.style.transform = `rotate(${REST_TILT_DEG}deg)`;
       }
-      if (shadow) {
-        shadow.style.transform = 'translate3d(0px,0px,0) rotate(-14deg) scale(1,1)';
-        shadow.style.opacity = '0.88';
+    };
+
+    /** Nét viết xong: trả ký tự thật về dòng chữ, bỏ bản sao. */
+    const finishStroke = (s: Stroke) => {
+      s.done = true;
+      s.span?.classList.remove('pp-wet');
+      s.ghost?.remove();
+      s.ghost = null;
+      engineRef.current.live.delete(s);
+    };
+
+    /** Coi toàn bộ văn bản là mực đã khô (nạp bản nháp, reset từ ngoài…). */
+    const resetInk = (length: number) => {
+      const st = engineRef.current;
+      st.live.forEach(finishStroke);
+      st.ink = new Array<Stroke | null>(length).fill(null);
+      st.queueEnd = 0;
+      st.erased = { at: 0, start: 0, text: '' };
+      st.rubStart = 0;
+    };
+
+    /** Xếp lịch nét bút cho phần văn bản vừa thay đổi. */
+    const applyEdit = (prev: string, next: string, now: number) => {
+      const st = engineRef.current;
+      if (st.ink.length !== prev.length) resetInk(prev.length);
+      const { at, removed, inserted } = diffText(prev, next);
+      const oldInk = st.ink.slice(at, at + removed.length);
+
+      // Gom các lần xoá liên tiếp rất gần nhau (Unikey/EVKey xoá lùi rồi gõ lại có dấu)
+      const justErased = now - st.erased.at < 90;
+      if (removed && !inserted) {
+        const joins = justErased && at + removed.length === st.erased.start;
+        st.erased = { at: now, start: at, text: joins ? removed + st.erased.text : removed };
+        st.rubStart = now;
       }
+
+      const added = new Array<Stroke | null>(inserted.length).fill(null);
+      const bulk = inserted.length > WRITE_BULK_LIMIT;
+      for (let i = 0; i < inserted.length && !bulk && !st.reducedMotion; i++) {
+        const ch = inserted[i];
+        let before: string | undefined = removed[i];
+        let carried: Stroke | null = oldInk[i] ?? null;
+        if (!removed && justErased) {
+          before = st.erased.text[at + i - st.erased.start];
+          carried = null;
+        }
+        if (before === ch) {
+          added[i] = carried; // gõ lại đúng chữ cũ: không viết lại
+          continue;
+        }
+        if (!isAnimatable(next, at + i)) continue;
+        const accentOnly = before !== undefined && baseLetter(before) === baseLetter(ch);
+        const lag = Math.max(0, st.queueEnd - now);
+        const dur = accentOnly
+          ? ACCENT_MS
+          : Math.max(WRITE_MIN_MS, WRITE_CHAR_MS - lag * 0.55);
+        const start = now + Math.min(lag, WRITE_MAX_LAG_MS);
+        const stroke: Stroke = {
+          kind: accentOnly ? 'accent' : 'write',
+          ch,
+          start,
+          dur,
+          done: false,
+          span: null,
+          ghost: null,
+          box: null
+        };
+        st.queueEnd = start + dur;
+        st.live.add(stroke);
+        added[i] = stroke;
+      }
+      if (inserted) st.rubStart = 0;
+      st.ink.splice(at, removed.length, ...added);
+
+      const kept = new Set(st.ink);
+      st.live.forEach((s) => {
+        if (!kept.has(s)) finishStroke(s);
+      });
     };
 
     /**
@@ -634,6 +849,15 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       const b = root.getBoundingClientRect();
       if (b.width === 0) return;
       const a = tip.getBoundingClientRect();
+      const layer = ghostsRef.current;
+      const origin = layer ? layer.getBoundingClientRect() : b;
+      const measured: { s: Stroke; r: DOMRect }[] = [];
+      engineRef.current.live.forEach((s) => {
+        const r = s.span?.isConnected ? s.span.getClientRects()[0] : undefined;
+        if (r) measured.push({ s, r });
+      });
+      const cs = measured.length ? window.getComputedStyle(out) : null;
+      const font = cs ? `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}` : '';
       const maxH = compactMaxHeightRef.current;
       const prevScrollTop = maxH && ta ? ta.scrollTop : 0;
 
@@ -657,28 +881,38 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       applyScrollTransforms(nextScrollTop);
 
       const st = engineRef.current;
-      const prevTx = st.tx;
-      const prevTy = st.ty;
-      const newTx = a.left - b.left;
-      const rawTy = a.bottom - deltaScroll - b.top - 3;
-      const newTy = maxH ? Math.max(28, Math.min(maxH - 14, rawTy)) : rawTy;
+      // Đường chân chữ nằm ở ~76% chiều cao hộp ký tự
+      const rawTy = a.top + a.height * 0.76 - deltaScroll - origin.top;
+      st.tx = a.left - origin.left;
+      st.ty = maxH ? Math.max(28, Math.min(maxH - 14, rawTy)) : rawTy;
 
-      st.tx = newTx;
-      st.ty = newTy;
+      const measuredAt = performance.now();
+      measured.forEach(({ s, r }) => {
+        const firstTime = !s.box;
+        s.box = {
+          x: r.left - origin.left,
+          y: r.top - deltaScroll - origin.top,
+          w: r.width,
+          h: r.height
+        };
+        if (firstTime && s.start < measuredAt) s.start = measuredAt;
+        if (s.kind !== 'write' || !layer) return;
+        if (!s.ghost) {
+          s.ghost = document.createElement('span');
+          s.ghost.textContent = s.ch;
+          layer.appendChild(s.ghost);
+        }
+        const g = s.ghost.style;
+        g.font = font;
+        g.lineHeight = `${s.box.h}px`;
+        g.left = `${s.box.x}px`;
+        g.top = `${s.box.y}px`;
+      });
 
       if (st.first) {
-        st.px = newTx;
-        st.py = newTy;
-        st.lineLift = 0;
         st.first = false;
-        applyImmediateRestTransform(newTx, newTy);
-      } else if (!st.reducedMotion) {
-        // Nhấc nhẹ PEN_LINE_LIFT_PX khi xuống dòng (Enter hoặc tự wrap) rồi lướt sang đầu dòng mới
-        const wrappedOrNewline =
-          newTy - prevTy >= 14 || (prevTx - newTx > 36 && Math.abs(newTy - prevTy) >= 12);
-        if (wrappedOrNewline) {
-          st.lineLift = PEN_LINE_LIFT_PX;
-        }
+        st.sim.ready = false;
+        applyImmediateRestTransform(st.tx, st.ty);
       }
     };
 
@@ -882,7 +1116,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
     /**
      * Renders manuscript overlay in-flow with <i class="pp-tip"> at exact caretPos.
-     * Coalesces all dried text into 1–2 plain TextNodes and wraps at most recent <=220ms chars.
+     * Coalesces dried text into plain TextNodes; only characters still being written get a span.
      */
     const renderManuscript = (emitChange: boolean, allowScrollAdjust = false) => {
       const ta = taRef.current;
@@ -891,10 +1125,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
       const st = engineRef.current;
       const v = ta.value;
-      const now = performance.now();
-
-      if (st.born.length !== v.length) {
-        st.born = updateBornTimestamps(st.prev, v, st.born, now);
+      if (st.ink.length !== v.length) {
+        resetInk(v.length);
       }
 
       const frag = document.createDocumentFragment();
@@ -917,37 +1149,26 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             ? Math.max(0, Math.min(v.length, ta.selectionEnd))
             : v.length;
 
-        // Only check recent tail for fresh ink spans (bounded O(1) span creation even on huge texts)
-        const freshCheckStart = Math.max(0, caretPos - 16);
-        const freshCheckEnd = Math.min(v.length, caretPos + 4);
-
         const appendSlice = (start: number, end: number) => {
-          if (start >= end) return;
-          let plainBuf = '';
-          const flushPlain = () => {
-            if (plainBuf.length > 0) {
-              frag.appendChild(document.createTextNode(plainBuf));
-              plainBuf = '';
+          let plainStart = start;
+          const flushPlain = (upTo: number) => {
+            if (upTo > plainStart) {
+              frag.appendChild(document.createTextNode(v.slice(plainStart, upTo)));
             }
           };
 
           for (let i = start; i < end; i++) {
-            const isRecentZone = i >= freshCheckStart && i < freshCheckEnd;
-            const age = isRecentZone ? now - (st.born[i] ?? 0) : DRY_DURATION_MS + 1;
-            if (!st.reducedMotion && age < DRY_DURATION_MS) {
-              flushPlain();
-              const span = document.createElement('span');
-              span.className = 'c-fresh';
-              if (age > 16) {
-                span.style.animationDelay = `${-Math.round(age)}ms`;
-              }
-              span.textContent = v[i];
-              frag.appendChild(span);
-            } else {
-              plainBuf += v[i];
-            }
+            const stroke = st.ink[i];
+            if (!stroke || stroke.done) continue;
+            flushPlain(i);
+            const span = document.createElement('span');
+            if (stroke.kind === 'write') span.className = 'pp-wet';
+            span.textContent = v[i];
+            stroke.span = span;
+            frag.appendChild(span);
+            plainStart = i + 1;
           }
-          flushPlain();
+          flushPlain(end);
         };
 
         appendSlice(0, caretPos);
@@ -1023,7 +1244,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       lastEmittedValueRef.current = value;
       ta.value = value;
       st.prev = value;
-      st.born = new Array<number>(value.length).fill(performance.now() - DRY_DURATION_MS - 1000);
+      resetInk(value.length);
       renderManuscriptRef.current?.(false, false);
       wakeLoopRef.current?.();
     }, [value]);
@@ -1045,11 +1266,9 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       st.penPhase = 'hidden';
       st.enterElapsed = 0;
       st.leaveElapsed = 0;
-      st.lineLift = 0;
       st.pressPos = 0;
       st.pressVel = 0;
-      st.dynTilt = 0;
-      st.dynTiltVel = 0;
+      st.sim = createPenSim();
       st.reducedMotion =
         typeof window !== 'undefined' &&
         typeof window.matchMedia === 'function' &&
@@ -1069,14 +1288,41 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       lastEmittedValueRef.current = startVal;
       ta.value = startVal;
       st.prev = startVal;
-      st.born = new Array<number>(startVal.length).fill(
-        performance.now() - DRY_DURATION_MS - 1000
-      );
+      resetInk(startVal.length);
 
       renderManuscript(false, false);
 
       let rafId = 0;
       let lastFrameTime = performance.now();
+
+      /** Đầu bút phải ở đâu tại thời điểm t. */
+      const penGoal = (t: number) => {
+        let active: Stroke | null = null;
+        let pending: Stroke | null = null;
+        st.live.forEach((s) => {
+          if (!s.box) return;
+          if (s.start <= t) {
+            if (t < s.start + s.dur && (!active || s.start >= active.start)) active = s;
+          } else if (!pending || s.start < pending.start) {
+            pending = s;
+          }
+        });
+        const s = (active || pending) as Stroke | null;
+        if (s && s.box) {
+          const p = Math.max(0, Math.min(1, (t - s.start) / s.dur));
+          const pt = strokePoint(s, p);
+          st.lastInkAt = t;
+          return { x: s.box.x + pt.x, y: s.box.y + s.box.h * 0.76 + pt.y, writing: true };
+        }
+        // Xoá: đầu bút cà qua cà lại rồi tắt dần
+        const rubAge = st.rubStart ? t - st.rubStart : Infinity;
+        if (rubAge < 240) {
+          const fade = 1 - rubAge / 240;
+          st.lastInkAt = t;
+          return { x: st.tx + Math.sin(rubAge * 0.032) * 4 * fade, y: st.ty - 3, writing: true };
+        }
+        return { x: st.tx, y: st.ty, writing: false };
+      };
 
       const loop = (frameNow: number) => {
         if (st.disposed || document.hidden) {
@@ -1084,68 +1330,49 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           return;
         }
 
+        // Dùng đúng thời gian thật giữa 2 khung hình: màn 60Hz hay 120Hz đều cùng tốc độ
         const now = frameNow || performance.now();
-        const dt = Math.min(0.032, Math.max(0.001, (now - lastFrameTime) / 1000));
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
         lastFrameTime = now;
 
-        const prevPx = st.px;
-        const dx = st.tx - st.px;
-        const dy = st.ty - st.py;
-
-        if (st.reducedMotion) {
-          st.px = st.tx;
-          st.py = st.ty;
-          st.lineLift = 0;
-          st.pressPos = 0;
-          st.pressVel = 0;
-          st.dynTilt = 0;
-          st.dynTiltVel = 0;
-          st.strokeAmp = 0;
-        } else {
-          // Lướt êm sang đầu dòng mới (chậm nhẹ khi đang lineLift, bám nhanh khi gõ cùng dòng)
-          const posSpeed = st.lineLift > 0.5 ? 22 : 30;
-          const alphaPos = 1 - Math.exp(-posSpeed * dt);
-          if (Math.hypot(dx, dy) > 420) {
-            st.px += dx * 0.55;
-            st.py += dy * 0.55;
-          } else {
-            st.px += dx * alphaPos;
-            st.py += dy * alphaPos;
+        // 0. Kéo lộ mực theo đầu bút (cạnh lộ hơi xiên như nét chữ nghiêng)
+        st.live.forEach((s) => {
+          const p = (now - s.start) / s.dur;
+          if (p >= 1) {
+            finishStroke(s);
+          } else if (p > 0 && s.ghost && s.box) {
+            const edge = p * (s.box.w + 6);
+            s.ghost.style.clipPath = `polygon(-8px -14px, ${(edge + 3).toFixed(2)}px -14px, ${(
+              edge - 3
+            ).toFixed(2)}px ${s.box.h + 14}px, -8px ${s.box.h + 14}px)`;
           }
+        });
 
-          // Hạ dần độ nhấc khi xuống dòng
-          const alphaLineLift = 1 - Math.exp(-9.5 * dt);
-          st.lineLift += (0 - st.lineLift) * alphaLineLift;
-          if (st.lineLift < 0.04) st.lineLift = 0;
-
-          // Lò xo nghiêng theo vận tốc ngang (tối đa ±PEN_TILT_MAX_DEG)
-          const vx = (st.px - prevPx) / dt;
-          const targetDynTilt = Math.max(
-            -PEN_TILT_MAX_DEG,
-            Math.min(PEN_TILT_MAX_DEG, vx * 0.012)
-          );
-          const tiltK = 220;
-          const tiltD = 2 * 0.78 * Math.sqrt(tiltK);
-          const tiltAcc = -tiltK * (st.dynTilt - targetDynTilt) - tiltD * st.dynTiltVel;
-          st.dynTiltVel += tiltAcc * dt;
-          st.dynTilt += st.dynTiltVel * dt;
-
-          // Lò xo ấn nhẹ PEN_PRESS_PX mỗi ký tự rồi nảy lại
-          const pressK = 500;
-          const pressD = 2 * 0.68 * Math.sqrt(pressK);
-          const pressAcc = -pressK * st.pressPos - pressD * st.pressVel;
-          st.pressVel += pressAcc * dt;
-          st.pressPos = Math.max(-0.35, Math.min(PEN_PRESS_PX, st.pressPos + st.pressVel * dt));
-
-          const activeWriting = now - st.lastKey <= 250;
-          const targetStrokeAmp = activeWriting ? (st.rub ? 1.5 : 0.85) : 0;
-          const alphaStroke = 1 - Math.exp(-18 * dt);
-          st.strokeAmp += (targetStrokeAmp - st.strokeAmp) * alphaStroke;
+        // 1. Vật lý đầu bút / tay cầm / đuôi bút, chia bước nhỏ cho mượt và ổn định
+        const steps = Math.ceil(dt / PHYSICS_STEP_S);
+        const h = dt / steps;
+        for (let i = 1; i <= steps; i++) {
+          const t = now - (steps - i) * h * 1000;
+          const goal = penGoal(t);
+          if (st.reducedMotion) {
+            st.sim.tipX = goal.x;
+            st.sim.tipY = goal.y;
+            st.sim.angle.p = REST_TILT_DEG;
+            st.sim.height = 0;
+          } else {
+            const hover = !goal.writing && t - st.lastInkAt > PEN_HOVER_AFTER_MS ? PEN_HOVER_PX : 0;
+            stepPen(st.sim, goal.x, goal.y, hover, h);
+            const press: Spring = { p: st.pressPos, v: st.pressVel };
+            stepSpring(press, 0, 22, 0.68, h);
+            st.pressPos = Math.max(-0.35, Math.min(PEN_PRESS_PX, press.p));
+            st.pressVel = press.v;
+          }
         }
+        const sim = st.sim;
 
         // Chuyển pha FX: hidden -> entering -> writing -> leaving -> hidden
         let fxX = 0;
-        let fxY = 0;
+        let fxY = st.pressPos - sim.height;
         let fxRot = 0;
         let fxScale = 1;
         let fxOpacity = 0;
@@ -1158,41 +1385,30 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             st.enterElapsed += dt * 1000;
             const u = Math.min(1, st.enterElapsed / PEN_ENTER_MS);
             const e = evalCubicBezier(0.34, 1.4, 0.64, 1, u);
-            const opU = Math.min(1, u / 0.85);
+            const opU = Math.min(1, u / 0.7);
             fxOpacity = 1 - (1 - opU) * (1 - opU);
-            fxX = 14 * (1 - e);
-            fxY = -18 * (1 - e) + st.pressPos - st.lineLift;
+            fxX += 14 * (1 - e);
+            fxY += -18 * (1 - e);
             fxRot = 12 * (1 - e);
             fxScale = 0.92 + 0.08 * e;
-            if (u >= 1) {
-              st.penPhase = 'writing';
-              fxX = 0;
-              fxY = st.pressPos - st.lineLift;
-              fxRot = 0;
-              fxScale = 1;
-              fxOpacity = 1;
-            }
+            if (u >= 1) st.penPhase = 'writing';
           }
         } else if (st.penPhase === 'writing') {
-          if (now - st.lastKey >= PEN_IDLE_LIFT_MS) {
+          fxOpacity = 1;
+          if (now - st.lastKey >= PEN_IDLE_LIFT_MS && st.live.size === 0) {
             if (st.reducedMotion) {
               st.penPhase = 'hidden';
               fxOpacity = 0;
             } else {
               st.penPhase = 'leaving';
               st.leaveElapsed = 0;
-              fxY = st.pressPos - st.lineLift;
-              fxOpacity = 1;
             }
-          } else {
-            fxY = st.pressPos - st.lineLift;
-            fxOpacity = 1;
           }
         } else if (st.penPhase === 'leaving') {
           st.leaveElapsed += dt * 1000;
           const u = Math.min(1, st.leaveElapsed / PEN_LEAVE_MS);
           const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
-          fxY = -8 * e - st.lineLift;
+          fxY += -8 * e;
           fxRot = 6 * e;
           fxScale = 1 - 0.04 * e;
           fxOpacity = Math.max(0, 1 - e);
@@ -1202,51 +1418,36 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           }
         }
 
-        const rawWave = Math.sin(now * 0.046) * 0.62 + Math.cos(now * 0.029) * 0.34;
-        const j = st.reducedMotion ? 0 : rawWave * st.strokeAmp;
+        // 2. .pp-pen: đầu chì
+        pen.style.transform = `translate3d(${sim.tipX.toFixed(2)}px,${sim.tipY.toFixed(2)}px,0)`;
 
-        // 1. .pp-pen: CHỈ ghi translate3d(X, Y, 0) để bám sát chữ (không gắn animation lên đây)
-        pen.style.transform = `translate3d(${st.px.toFixed(2)}px,${st.py.toFixed(2)}px,0)`;
-
-        // 2. .pp-pen-fx: toàn bộ pha hạ bút / ấn ký tự / nhấc dòng / nhấc nghỉ + mờ dần
+        // 3. .pp-pen-fx: hạ bút / ấn phím / nhấc đầu bút / nhấc nghỉ + mờ dần
         penFx.style.transform = `translate3d(${fxX.toFixed(2)}px,${fxY.toFixed(2)}px,0) rotate(${fxRot.toFixed(2)}deg) scale(${fxScale.toFixed(3)})`;
         penFx.style.opacity = fxOpacity.toFixed(3);
 
-        // 3. .pp-pen-svg: góc nghiêng chuẩn + nghiêng động theo vận tốc ngang + rung nét nhẹ
-        const svgDeg = REST_TILT_DEG + st.dynTilt + j * 0.65;
-        svg.style.transform = `translate3d(0,0,0) rotate(${svgDeg.toFixed(2)}deg)`;
+        // 4. .pp-pen-svg: thân + đuôi bút xoay quanh đầu chì
+        svg.style.transform = `rotate(${sim.angle.p.toFixed(2)}deg)`;
 
         if (shadow) {
           const totalLift = Math.max(0, -fxY);
           const shadowDx = totalLift * 0.52;
           const shadowDy = totalLift * 1.1;
+          const shadowRot = -14 + (sim.angle.p - REST_TILT_DEG) * 0.6;
           const shadowScaleX = 1 + totalLift * 0.014;
           const shadowScaleY = 1 + totalLift * 0.016;
           const shadowOpacity = Math.max(0.24, 0.88 - totalLift * 0.028);
           shadow.style.transform = `translate3d(${shadowDx.toFixed(2)}px,${shadowDy.toFixed(
             2
-          )}px,0) rotate(-14deg) scale(${shadowScaleX.toFixed(3)},${shadowScaleY.toFixed(3)})`;
+          )}px,0) rotate(${shadowRot.toFixed(2)}deg) scale(${shadowScaleX.toFixed(
+            3
+          )},${shadowScaleY.toFixed(3)})`;
           shadow.style.opacity = shadowOpacity.toFixed(2);
         }
 
-        const posSettled = Math.abs(st.tx - st.px) < 0.05 && Math.abs(st.ty - st.py) < 0.05;
-        const fxSettled =
-          st.penPhase === 'hidden' &&
-          posSettled &&
-          st.lineLift < 0.04 &&
-          Math.abs(st.pressPos) < 0.02 &&
-          Math.abs(st.dynTilt) < 0.04;
-
-        if (fxSettled) {
-          st.px = st.tx;
-          st.py = st.ty;
-          st.lineLift = 0;
-          st.pressPos = 0;
-          st.pressVel = 0;
-          st.dynTilt = 0;
-          st.dynTiltVel = 0;
-          pen.style.transform = `translate3d(${st.tx.toFixed(2)}px,${st.ty.toFixed(2)}px,0)`;
+        // Bút đã ẩn và không còn nét nào chờ: ngủ để khỏi tốn pin
+        if (st.penPhase === 'hidden' && st.live.size === 0) {
           penFx.style.opacity = '0';
+          sim.ready = false;
           rafId = 0;
           return;
         }
@@ -1267,13 +1468,14 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         if (st.penPhase === 'hidden') {
           st.penPhase = 'entering';
           st.enterElapsed = 0;
+          st.sim.ready = false; // xuất hiện ngay tại con trỏ, không bay từ chỗ cũ tới
         } else if (st.penPhase === 'leaving') {
           const leaveProg = Math.min(1, st.leaveElapsed / PEN_LEAVE_MS);
           st.penPhase = 'entering';
           st.enterElapsed = Math.max(0, (1 - leaveProg) * PEN_ENTER_MS * 0.45);
         }
         if (withPressImpulse && !st.reducedMotion) {
-          st.pressVel = Math.min(48, Math.max(24, st.pressVel + 34));
+          st.pressVel = Math.min(40, Math.max(20, st.pressVel + 28));
         }
         ensureLoopRunning();
       };
@@ -1281,9 +1483,15 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       const commitManuscriptFromInput = (emitChange: boolean, allowScrollAdjust: boolean) => {
         const now = performance.now();
         const nextVal = ta.value;
-        st.rub = nextVal.length < st.prev.length;
-        st.born = updateBornTimestamps(st.prev, nextVal, st.born, now);
-        st.prev = nextVal;
+        if (nextVal !== st.prev) {
+          st.rub = nextVal.length < st.prev.length;
+          // Bút đang ẩn: cho nó kịp hạ xuống rồi mới ra mực
+          if (st.penPhase === 'hidden' || (st.penPhase === 'entering' && st.enterElapsed < 40)) {
+            st.queueEnd = Math.max(st.queueEnd, now + 70);
+          }
+          applyEdit(st.prev, nextVal, now);
+          st.prev = nextVal;
+        }
         wakePenForTyping(true);
         renderManuscript(emitChange, allowScrollAdjust);
         triggerScratch();
@@ -1424,6 +1632,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       return () => {
         st.disposed = true;
         wakeLoopRef.current = null;
+        st.live.forEach(finishStroke);
         if (rafId !== 0) {
           cancelAnimationFrame(rafId);
           rafId = 0;
@@ -1496,9 +1705,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           lastEmittedValueRef.current = nextVal;
           ta.value = nextVal;
           st.prev = nextVal;
-          st.born = new Array<number>(nextVal.length).fill(
-            performance.now() - DRY_DURATION_MS - 1000
-          );
+          resetInk(nextVal.length);
           st.first = true;
           renderManuscriptRef.current?.(false, false);
           wakeLoopRef.current?.();
@@ -1559,6 +1766,9 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             <div ref={outRef} className="pp-out" />
           </div>
 
+          {/* Lớp mực ướt: ký tự đang được đầu bút "viết ra" */}
+          <div ref={ghostsRef} className="pp-ghosts" aria-hidden="true" />
+
           {/* Unclipped floating pencil layer (.pp-pen tracks caret ONLY; .pp-pen-fx animates around tip) */}
           <div ref={penRef} className="pp-pen" aria-hidden="true">
             <div ref={penFxRef} className="pp-pen-fx">
@@ -1567,6 +1777,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
                 ref={svgRef}
                 className="pp-pen-svg"
                 viewBox="0 0 34 158"
+                preserveAspectRatio="xMidYMax meet"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
               >
