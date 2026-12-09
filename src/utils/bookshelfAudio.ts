@@ -1,4 +1,4 @@
- Physical bookshelf Foley audio — bản "web xịn".
+﻿ Physical bookshelf Foley audio — bản "web xịn".
 // - Dùng mp3 thật: tự tìm ở /sounds/bookshelf/ và /, tự chuẩn hoá âm lượng, tự cắt khoảng lặng đầu file
 //   để tiếng rơi đúng khoảnh khắc thao tác.
 // - Mọi tiếng đi qua 1 mixer chung (vang phòng nhẹ + chống vỡ tiếng) nên nghe như cùng một căn phòng.
@@ -596,3 +596,4 @@ export function playBookCloseToShelf(): void {
   playCue('shelf', { delay: TIMING.closeShelfSet, rate: 0.85, synth: synthShelf });
 }
  
+
