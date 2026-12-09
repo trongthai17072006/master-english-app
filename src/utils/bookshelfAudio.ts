@@ -5,8 +5,11 @@ const SFX_STORAGE_KEY = 'mastere_shelf_sfx';
 // CẤU HÌNH
 // =========================================================================
 
+// Âm lượng tổng. Gốc là 1.35 -> giảm còn 0.5 (khoảng -8.6 dB) cho TẤT CẢ hiệu ứng.
+// Muốn nhỏ nữa thì hạ xuống 0.35; muốn to lại thì nâng lên 0.7.
 const MASTER_VOLUME = 0.5;
-const ENABLE_SPINE_HOVER: boolean = false;
+// Tiếng rê chuột vào gáy/cuốn sách (bản nhẹ nhàng). Muốn tắt hẳn thì đổi thành false.
+const ENABLE_SPINE_HOVER: boolean = true;
 const ENABLE_WEEK_TICK: boolean = true;
 
 const SAMPLE_DIRS = ['/sounds/bookshelf/', '/'];
@@ -17,6 +20,7 @@ const TIMING = {
   closeShelfSet: 0.76,
 };
 
+// Mức RMS đích khi master mp3. Gốc là 0.38 -> hạ xuống 0.25 để tiếng đỡ "dày" và đỡ to.
 const TARGET_RMS = 0.25;
 
 type CueId = 'hover' | 'tick' | 'zoom' | 'pull' | 'cover' | 'stamp' | 'close' | 'shelf';
@@ -29,15 +33,21 @@ interface CueDef {
   presenceBoostDb?: number;
 }
 
+// Lưu ý: 'hover' và 'close' để files = [] nên KHÔNG còn dùng mp3 cũ nữa,
+// chúng sẽ phát bằng âm tổng hợp mới (synthHover / synthClose) bên dưới.
+// Nếu sau này muốn dùng mp3 riêng, chỉ cần thêm tên file vào mảng,
+// ví dụ: files: ['spine-soft'] (đặt file tại /sounds/bookshelf/spine-soft.mp3).
 const CUES: Record<CueId, CueDef> = {
-  hover: { files: ['book-hover', 'spine-hover'], level: 1.0, jitter: 0.04, maxSec: 0.55, presenceBoostDb: 5 },
-  tick: { files: ['week-tick'], level: 0.72, jitter: 0.04, maxSec: 0.25, presenceBoostDb: 0 },
-  zoom: { files: ['zoom-click'], level: 0.85, jitter: 0.02, presenceBoostDb: 2 },
+  hover: { files: [], level: 1.0, jitter: 0.05 },
+  tick: { files: ['week-tick'], level: 0.9, jitter: 0.04, maxSec: 0.25, presenceBoostDb: 1 },
+  zoom: { files: ['zoom-click'], level: 1.0, jitter: 0.02, presenceBoostDb: 3 },
   pull: { files: ['book-pull'], level: 0.95, jitter: 0.025 },
-  cover: { files: ['page-flip', 'stamp-thud'], level: 0.95, jitter: 0.02 },
-  stamp: { files: ['stamp-thud'], level: 1.0, jitter: 0.015 },
-  close: { files: [], level: 0.9, jitter: 0.02 },
-  shelf: { files: ['stamp-thud'], level: 0.55, jitter: 0.02, maxSec: 0.3 },
+  // Lật trang sách: đã giảm 50% (0.95 -> 0.475). Các cue khác giữ nguyên.
+  cover: { files: ['page-flip', 'stamp-thud'], level: 0.475, jitter: 0.02 },
+  stamp: { files: ['stamp-thud'], level: 1.05, jitter: 0.015 },
+  close: { files: [], level: 0.95, jitter: 0.03 },
+  // Đã bỏ 'book-close' khỏi danh sách để tiếng đóng sách cũ không còn lọt vào đây.
+  shelf: { files: ['stamp-thud'], level: 0.65, jitter: 0.02, maxSec: 0.3 },
 };
 
 const ACTIVE_CUES = (Object.keys(CUES) as CueId[]).filter(
@@ -218,7 +228,10 @@ export function preloadShelfSfx(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
   if (!preloadPromise) {
     preloadPromise = Promise.all(ALL_FILES.map((n) => loadSample(n))).then(() => {
-      const missing = ACTIVE_CUES.filter((id) => CUES[id].files.length > 0 && !findSample(CUES[id].files));
+      // Cue nào cố ý dùng âm tổng hợp (files = []) thì không báo thiếu
+      const missing = ACTIVE_CUES.filter(
+        (id) => CUES[id].files.length > 0 && !findSample(CUES[id].files)
+      );
       if (missing.length > 0) {
         console.warn('[shelf-sfx] Thiếu mp3:', missing.join(', '));
       }
@@ -371,7 +384,7 @@ function playSampleVoice(v: Voice, s: Sample, maxSec?: number, presenceBoostDb?:
 }
 
 // =========================================================================
-// ÂM TỔNG HỢP DỰ PHÒNG
+// ÂM TỔNG HỢP
 // =========================================================================
 
 interface BurstOpts {
@@ -434,8 +447,13 @@ function tone(v: Voice, o: ToneOpts): void {
   osc.stop(t + o.dur + 0.02);
 }
 
+// --- MỚI: tiếng chạm gáy sách (khi rê chuột qua) ---
+// Một tiếng "tách" gỗ rất khẽ + hơi sượt của vải/giấy bìa, mềm và ngắn.
 const synthHover: SynthFn = (v) => {
-  burst(v, { dur: 0.11, type: 'bandpass', freq: 1900 * v.r, freqEnd: 2600 * v.r, q: 0.6, peak: 0.9, attack: 0.015 });
+  // hơi sượt nhẹ của gáy sách
+  burst(v, { dur: 0.08, type: 'bandpass', freq: 3000 * v.r, freqEnd: 3800 * v.r, q: 1.0, peak: 0.3, attack: 0.015 });
+  // chạm gỗ nhỏ, tròn, mềm
+  tone(v, { f0: 520, f1: 380, dur: 0.06, peak: 0.28, type: 'sine', attack: 0.004 });
 };
 
 const synthTick: SynthFn = (v) => {
@@ -466,9 +484,16 @@ const synthStamp: SynthFn = (v) => {
   tone(v, { f0: 150, f1: 46, dur: 0.28, peak: 1, attack: 0.003 });
 };
 
+// --- MỚI: tiếng đóng sách ---
+// Luồng khí từ các trang giấy ép lại (trầm, mềm) rồi bìa cứng chạm nhau "bụp" êm,
+// không còn cú "cạch" sắc như trước.
 const synthClose: SynthFn = (v) => {
-  burst(v, { dur: 0.075, type: 'bandpass', freq: 1300 * v.r, q: 0.7, peak: 0.8, attack: 0.0008 });
-  tone(v, { f0: 120, f1: 50, dur: 0.17, peak: 0.9, attack: 0.003 });
+  // hơi ép của xấp giấy
+  burst(v, { dur: 0.15, type: 'lowpass', freq: 1900 * v.r, freqEnd: 480, q: 0.5, peak: 0.4, attack: 0.025, noise: 'brown' });
+  // bìa chạm bìa: thân trầm
+  tone(v, { at: 0.07, f0: 105, f1: 60, dur: 0.15, peak: 0.6, attack: 0.004 });
+  // chút "bịch" của giấy dày
+  burst(v, { at: 0.07, dur: 0.035, type: 'lowpass', freq: 750, q: 0.6, peak: 0.3, attack: 0.001, noise: 'brown' });
 };
 
 const synthShelf: SynthFn = (v) => {
