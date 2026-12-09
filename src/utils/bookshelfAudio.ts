@@ -1,8 +1,15 @@
-// Physical bookshelf Foley audio — Clean Audio Clock + Auto Node Cleanup
+// Physical bookshelf Foley audio — Mastered MP3 loudness + Presence EQ + Clean Audio Clock
 const SFX_STORAGE_KEY = 'mastere_shelf_sfx';
 
+// =========================================================================
+// CẤU HÌNH
+// =========================================================================
+
+// Âm lượng tổng. Gốc là 1.35 -> giảm còn 0.5 (khoảng -8.6 dB) cho TẤT CẢ hiệu ứng.
+// Muốn nhỏ nữa thì hạ xuống 0.35; muốn to lại thì nâng lên 0.7.
 const MASTER_VOLUME = 0.5;
-const ENABLE_SPINE_HOVER: boolean = true; // Đổi thành false nếu muốn tắt hẳn tiếng rê chuột vào sách
+// Tiếng rê chuột vào gáy/cuốn sách (bản nhẹ nhàng). Muốn tắt hẳn thì đổi thành false.
+const ENABLE_SPINE_HOVER: boolean = true;
 const ENABLE_WEEK_TICK: boolean = true;
 
 const SAMPLE_DIRS = ['/sounds/bookshelf/', '/'];
@@ -13,6 +20,7 @@ const TIMING = {
   closeShelfSet: 0.76,
 };
 
+// Mức RMS đích khi master mp3. Gốc là 0.38 -> hạ xuống 0.25 để tiếng đỡ "dày" và đỡ to.
 const TARGET_RMS = 0.25;
 
 type CueId = 'hover' | 'tick' | 'zoom' | 'pull' | 'cover' | 'stamp' | 'close' | 'shelf';
@@ -25,14 +33,21 @@ interface CueDef {
   presenceBoostDb?: number;
 }
 
+// Lưu ý: 'hover', 'cover' và 'close' để files = [] nên KHÔNG còn dùng mp3 cũ nữa,
+// chúng phát bằng âm tổng hợp mới theo phong cách một cuốn sách LỚN, DÀY, bìa cứng
+// (synthHover / synthCover / synthClose bên dưới).
+// Nếu sau này muốn dùng mp3 riêng, chỉ cần thêm tên file vào mảng,
+// ví dụ: files: ['spine-soft'] (đặt file tại /sounds/bookshelf/spine-soft.mp3).
 const CUES: Record<CueId, CueDef> = {
-  hover: { files: [], level: 1.0, jitter: 0.05 },
+  hover: { files: [], level: 1.0, jitter: 0.08 },
   tick: { files: ['week-tick'], level: 0.9, jitter: 0.04, maxSec: 0.25, presenceBoostDb: 1 },
   zoom: { files: ['zoom-click'], level: 1.0, jitter: 0.02, presenceBoostDb: 3 },
   pull: { files: ['book-pull'], level: 0.95, jitter: 0.025 },
-  cover: { files: ['page-flip', 'stamp-thud'], level: 0.475, jitter: 0.02 },
+  // Mở bìa + lật trang sách lớn: giữ ở mức nhỏ (đã giảm 50% so với trước).
+  cover: { files: [], level: 0.5, jitter: 0.03 },
   stamp: { files: ['stamp-thud'], level: 1.05, jitter: 0.015 },
   close: { files: [], level: 0.95, jitter: 0.03 },
+  // Đã bỏ 'book-close' khỏi danh sách để tiếng đóng sách cũ không còn lọt vào đây.
   shelf: { files: ['stamp-thud'], level: 0.65, jitter: 0.02, maxSec: 0.3 },
 };
 
@@ -40,6 +55,10 @@ const ACTIVE_CUES = (Object.keys(CUES) as CueId[]).filter(
   (id) => !(id === 'hover' && !ENABLE_SPINE_HOVER) && !(id === 'tick' && !ENABLE_WEEK_TICK)
 );
 const ALL_FILES = Array.from(new Set(ACTIVE_CUES.flatMap((id) => CUES[id].files)));
+
+// =========================================================================
+// TRẠNG THÁI
+// =========================================================================
 
 interface Sample {
   buffer: AudioBuffer;
@@ -49,16 +68,16 @@ interface Sample {
 
 interface Voice {
   ctx: AudioContext;
-  out: AudioNode;
   t: number;
   r: number;
   g: number;
+  pan: number;
 }
 
 type SynthFn = (v: Voice) => void;
 
 let audioCtx: AudioContext | null = null;
-let masterBus: GainNode | null = null;
+let busInput: GainNode | null = null;
 let whiteNoise: AudioBuffer | null = null;
 let brownNoise: AudioBuffer | null = null;
 let preloadPromise: Promise<void> | null = null;
@@ -83,9 +102,15 @@ export function toggleShelfSfx(): boolean {
   try {
     window.localStorage.setItem(SFX_STORAGE_KEY, next ? '1' : '0');
   } catch {}
-  if (next) ensureContext();
+  if (next) {
+    ensureContext();
+  }
   return next;
 }
+
+// =========================================================================
+// TẢI & MASTER FILE MP3
+// =========================================================================
 
 function fetchBytes(name: string): Promise<ArrayBuffer | null> {
   const cached = rawBytes.get(name);
@@ -99,7 +124,9 @@ function fetchBytes(name: string): Promise<ArrayBuffer | null> {
           if (!res.ok) continue;
           if ((res.headers.get('content-type') || '').includes('text/html')) continue;
           return await res.arrayBuffer();
-        } catch {}
+        } catch {
+          // thử đường dẫn kế tiếp
+        }
       }
     }
     return null;
@@ -109,6 +136,7 @@ function fetchBytes(name: string): Promise<ArrayBuffer | null> {
   return task;
 }
 
+/** Cắt sạch toàn bộ khoảng lặng đầu file + master độ lớn bằng soft-saturation để tiếng rõ mạnh không rè. */
 function analyse(buffer: AudioBuffer): Sample {
   const sr = buffer.sampleRate;
   const len = buffer.length;
@@ -128,6 +156,7 @@ function analyse(buffer: AudioBuffer): Sample {
   for (let i = 0; i < len; i++) peak = Math.max(peak, amp(i));
   if (peak < 1e-4) return { buffer, onset: 0, end: buffer.duration };
 
+  // Không giới hạn 0.15s nữa: tìm đúng điểm bắt đầu âm thanh thật
   const startThr = Math.max(peak * 0.025, 0.002);
   let first = 0;
   while (first < len && amp(first) < startThr) first++;
@@ -138,6 +167,7 @@ function analyse(buffer: AudioBuffer): Sample {
   while (last > first && amp(last) < endThr) last--;
   const end = Math.min(buffer.duration, last / sr + 0.03);
 
+  // Đo RMS của phần âm thanh thật sau onset
   const from = Math.floor(onset * sr);
   const to = Math.min(len, Math.floor(Math.min(end, onset + 0.35) * sr));
   let sum = 0;
@@ -150,6 +180,7 @@ function analyse(buffer: AudioBuffer): Sample {
   }
   const rms = count > 0 ? Math.sqrt(sum / count) : peak;
 
+  // Nâng thân âm thanh lên mức thương mại mà giữ nguyên độ sắc nét của đỉnh sóng
   const normGain = 1 / peak;
   const normalizedRms = rms * normGain;
   const drive = Math.min(6, Math.max(1.25, TARGET_RMS / Math.max(normalizedRms, 0.02)));
@@ -197,7 +228,15 @@ function findSample(files: string[]): Sample | null {
 export function preloadShelfSfx(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
   if (!preloadPromise) {
-    preloadPromise = Promise.all(ALL_FILES.map((n) => loadSample(n))).then(() => undefined);
+    preloadPromise = Promise.all(ALL_FILES.map((n) => loadSample(n))).then(() => {
+      // Cue nào cố ý dùng âm tổng hợp (files = []) thì không báo thiếu
+      const missing = ACTIVE_CUES.filter(
+        (id) => CUES[id].files.length > 0 && !findSample(CUES[id].files)
+      );
+      if (missing.length > 0) {
+        console.warn('[shelf-sfx] Thiếu mp3:', missing.join(', '));
+      }
+    });
   }
   return preloadPromise;
 }
@@ -211,6 +250,10 @@ if (typeof window !== 'undefined') {
     window.addEventListener(ev, unlock, { once: true, capture: true });
   }
 }
+
+// =========================================================================
+// MIXER CHUNG: vang phòng nhẹ + safety limiter -1 dB (không dìm tiếng nhỏ)
+// =========================================================================
 
 function makeNoise(ctx: AudioContext, brown: boolean): AudioBuffer {
   const length = Math.floor(ctx.sampleRate * 1.5);
@@ -229,23 +272,51 @@ function makeNoise(ctx: AudioContext, brown: boolean): AudioBuffer {
   return buf;
 }
 
+function makeRoomImpulse(ctx: AudioContext): AudioBuffer {
+  const len = Math.floor(ctx.sampleRate * 0.35);
+  const pre = Math.floor(ctx.sampleRate * 0.008);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = pre; i < len; i++) {
+      const x = (i - pre) / (len - pre);
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - x, 3.4);
+    }
+  }
+  return buf;
+}
+
 function ensureContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const Ctx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctx) return null;
-  if (!audioCtx) audioCtx = new Ctx();
+  if (!audioCtx) {
+    audioCtx = new Ctx();
+  }
   const ctx = audioCtx;
   if (ctx.state === 'suspended') {
     void ctx.resume().catch(() => undefined);
   }
   if (!whiteNoise) whiteNoise = makeNoise(ctx, false);
   if (!brownNoise) brownNoise = makeNoise(ctx, true);
-  if (!masterBus) {
+  if (!busInput) {
     const input = ctx.createGain();
     input.gain.value = MASTER_VOLUME;
 
+    const dry = ctx.createGain();
+    dry.gain.value = 1;
+
+    const send = ctx.createGain();
+    send.gain.value = 0.1;
+    const room = ctx.createConvolver();
+    room.buffer = makeRoomImpulse(ctx);
+    const roomTone = ctx.createBiquadFilter();
+    roomTone.type = 'lowpass';
+    roomTone.frequency.value = 5000;
+
+    // Chỉ chặn vỡ đỉnh ở -1 dB, không nén âm lượng bình thường
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -1;
     limiter.knee.value = 2;
@@ -253,12 +324,33 @@ function ensureContext(): AudioContext | null {
     limiter.attack.value = 0.001;
     limiter.release.value = 0.08;
 
-    input.connect(limiter);
+    input.connect(dry);
+    dry.connect(limiter);
+    input.connect(send);
+    send.connect(room);
+    room.connect(roomTone);
+    roomTone.connect(limiter);
     limiter.connect(ctx.destination);
-    masterBus = input;
+    busInput = input;
   }
   return ctx;
 }
+
+function toBus(v: Voice, node: AudioNode, pan = v.pan): void {
+  if (!busInput) return;
+  if (typeof v.ctx.createStereoPanner === 'function') {
+    const p = v.ctx.createStereoPanner();
+    p.pan.value = pan;
+    node.connect(p);
+    p.connect(busInput);
+  } else {
+    node.connect(busInput);
+  }
+}
+
+// =========================================================================
+// PHÁT MP3 THẬT (+ EQ tăng độ sắc nét cho hover/zoom)
+// =========================================================================
 
 function playSampleVoice(v: Voice, s: Sample, maxSec?: number, presenceBoostDb?: number): void {
   const src = v.ctx.createBufferSource();
@@ -275,9 +367,8 @@ function playSampleVoice(v: Voice, s: Sample, maxSec?: number, presenceBoostDb?:
   gain.gain.setValueAtTime(v.g, v.t + Math.max(0.002, real - fade));
   gain.gain.linearRampToValueAtTime(0.0001, v.t + real);
 
-  let eq: BiquadFilterNode | null = null;
   if (presenceBoostDb) {
-    eq = v.ctx.createBiquadFilter();
+    const eq = v.ctx.createBiquadFilter();
     eq.type = 'peaking';
     eq.frequency.value = 2600;
     eq.Q.value = 0.85;
@@ -288,17 +379,14 @@ function playSampleVoice(v: Voice, s: Sample, maxSec?: number, presenceBoostDb?:
     src.connect(gain);
   }
 
-  gain.connect(v.out);
-  src.onended = () => {
-    try {
-      src.disconnect();
-      eq?.disconnect();
-      gain.disconnect();
-    } catch {}
-  };
+  toBus(v, gain);
   src.start(v.t, s.onset);
   src.stop(v.t + real + 0.02);
 }
+
+// =========================================================================
+// ÂM TỔNG HỢP
+// =========================================================================
 
 interface BurstOpts {
   at?: number;
@@ -329,14 +417,7 @@ function burst(v: Voice, o: BurstOpts): void {
   gain.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(v.out);
-  src.onended = () => {
-    try {
-      src.disconnect();
-      filter.disconnect();
-      gain.disconnect();
-    } catch {}
-  };
+  toBus(v, gain);
   src.start(t, Math.random() * (buf.duration - o.dur - 0.05));
   src.stop(t + o.dur + 0.02);
 }
@@ -362,20 +443,21 @@ function tone(v: Voice, o: ToneOpts): void {
   gain.gain.linearRampToValueAtTime(o.peak * v.g, t + (o.attack ?? 0.003));
   gain.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
   osc.connect(gain);
-  gain.connect(v.out);
-  osc.onended = () => {
-    try {
-      osc.disconnect();
-      gain.disconnect();
-    } catch {}
-  };
+  toBus(v, gain);
   osc.start(t);
   osc.stop(t + o.dur + 0.02);
 }
 
+// --- MỚI: tiếng chạm vào gáy một cuốn sách LỚN, DÀY ---
+// Bìa cứng bọc vải/da nên tiếng trầm, tròn và mềm: ngón tay sượt trên gáy sách +
+// thân sách dày "bụp" khẽ. Cố ý không có tiếng cao/sắc (không "tách", không "tinh").
 const synthHover: SynthFn = (v) => {
-  burst(v, { dur: 0.08, type: 'bandpass', freq: 3000 * v.r, freqEnd: 3800 * v.r, q: 1.0, peak: 0.3, attack: 0.015 });
-  tone(v, { f0: 520, f1: 380, dur: 0.06, peak: 0.28, type: 'sine', attack: 0.004 });
+  // ngón tay sượt trên gáy vải/da (chỉ giữ dải trung-trầm)
+  burst(v, { dur: 0.16, type: 'lowpass', freq: 1500 * v.r, freqEnd: 700 * v.r, q: 0.5, peak: 0.5, attack: 0.03 });
+  // thân sách dày rung nhẹ: "bụp" trầm, mềm
+  tone(v, { at: 0.015, f0: 190, f1: 120, dur: 0.14, peak: 0.3, type: 'triangle', attack: 0.012 });
+  // hơi không khí trầm khi chạm vào khối giấy dày
+  burst(v, { at: 0.01, dur: 0.12, type: 'lowpass', freq: 420, q: 0.5, peak: 0.6, attack: 0.02, noise: 'brown' });
 };
 
 const synthTick: SynthFn = (v) => {
@@ -396,9 +478,31 @@ const synthPull: SynthFn = (v) => {
   tone(v, { at: 0.27, f0: 200, f1: 110, dur: 0.08, peak: 0.6 });
 };
 
+// --- MỚI: mở bìa + lật trang của một cuốn sách LỚN, DÀY ---
+// Nặng và chậm: bìa cứng nhấc lên (gáy da kẽo kẹt rất khẽ), cả xấp giấy dày đẩy khí ra,
+// các trang lần lượt rơi (thưa dần), rồi bìa/xấp giấy đặt xuống "bụp" trầm.
 const synthCover: SynthFn = (v) => {
-  tone(v, { at: 0.02, f0: 130, f1: 70, dur: 0.16, peak: 0.8, attack: 0.006 });
-  burst(v, { dur: 0.22, type: 'bandpass', freq: 500 * v.r, freqEnd: 2400 * v.r, q: 0.7, peak: 0.65, attack: 0.07 });
+  // 1) gáy da kẽo kẹt khẽ khi bìa nặng được nhấc lên
+  burst(v, { dur: 0.32, type: 'bandpass', freq: 330 * v.r, freqEnd: 560 * v.r, q: 3.5, peak: 3.0, attack: 0.1 });
+  burst(v, { at: 0.05, dur: 0.24, type: 'bandpass', freq: 480 * v.r, freqEnd: 300 * v.r, q: 3.5, peak: 2.2, attack: 0.08 });
+  // 2) luồng khí lớn của cả xấp giấy dày bị đẩy ra
+  burst(v, { dur: 0.42, type: 'lowpass', freq: 650 * v.r, freqEnd: 1500 * v.r, q: 0.5, peak: 1.0, attack: 0.14, noise: 'brown' });
+  // 3) các trang dày lật/rơi lần lượt, chậm và nặng, nhỏ dần
+  [0.14, 0.23, 0.31, 0.38, 0.44].forEach((at, i) => {
+    burst(v, {
+      at,
+      dur: 0.1,
+      type: 'bandpass',
+      freq: (1500 - i * 150) * v.r,
+      freqEnd: 700 * v.r,
+      q: 0.8,
+      peak: 0.5 * (1 - i * 0.15),
+      attack: 0.02,
+    });
+  });
+  // 4) bìa/xấp giấy đặt xuống: "bụp" trầm
+  tone(v, { at: 0.46, f0: 95, f1: 52, dur: 0.24, peak: 0.9, attack: 0.008 });
+  burst(v, { at: 0.46, dur: 0.1, type: 'lowpass', freq: 380, q: 0.5, peak: 0.9, attack: 0.004, noise: 'brown' });
 };
 
 const synthStamp: SynthFn = (v) => {
@@ -406,9 +510,15 @@ const synthStamp: SynthFn = (v) => {
   tone(v, { f0: 150, f1: 46, dur: 0.28, peak: 1, attack: 0.003 });
 };
 
+// --- MỚI: tiếng đóng sách ---
+// Luồng khí từ các trang giấy ép lại (trầm, mềm) rồi bìa cứng chạm nhau "bụp" êm,
+// không còn cú "cạch" sắc như trước.
 const synthClose: SynthFn = (v) => {
+  // hơi ép của xấp giấy
   burst(v, { dur: 0.15, type: 'lowpass', freq: 1900 * v.r, freqEnd: 480, q: 0.5, peak: 0.4, attack: 0.025, noise: 'brown' });
+  // bìa chạm bìa: thân trầm
   tone(v, { at: 0.07, f0: 105, f1: 60, dur: 0.15, peak: 0.6, attack: 0.004 });
+  // chút "bịch" của giấy dày
   burst(v, { at: 0.07, dur: 0.035, type: 'lowpass', freq: 750, q: 0.6, peak: 0.3, attack: 0.001, noise: 'brown' });
 };
 
@@ -416,6 +526,10 @@ const synthShelf: SynthFn = (v) => {
   tone(v, { f0: 170, f1: 95, dur: 0.09, peak: 0.8 });
   burst(v, { dur: 0.022, type: 'bandpass', freq: 900, q: 1, peak: 0.4, attack: 0.001 });
 };
+
+// =========================================================================
+// PHÁT MỘT HIỆU ỨNG
+// =========================================================================
 
 interface PlayOpts {
   delay?: number;
@@ -427,17 +541,16 @@ interface PlayOpts {
 function playCue(id: CueId, opts: PlayOpts): void {
   if (!isShelfSfxEnabled()) return;
   const ctx = ensureContext();
-  if (!ctx || !masterBus) return;
+  if (!ctx) return;
 
   const def = CUES[id];
   const trigger = () => {
-    if (!masterBus) return;
     const v: Voice = {
       ctx,
-      out: masterBus,
       t: ctx.currentTime + 0.004 + (opts.delay ?? 0),
       r: (opts.rate ?? 1) * (1 + (Math.random() * 2 - 1) * def.jitter),
       g: def.level * (opts.gain ?? 1) * (1 + (Math.random() * 2 - 1) * 0.05),
+      pan: (Math.random() * 2 - 1) * 0.1,
     };
 
     try {
@@ -457,10 +570,14 @@ function playCue(id: CueId, opts: PlayOpts): void {
   }
 }
 
+// =========================================================================
+// 6 HIỆU ỨNG CHÍNH TRANG KỲ XUẤT BẢN
+// =========================================================================
+
 export function playSpineHover(): void {
   if (!ENABLE_SPINE_HOVER) return;
   const nowMs = performance.now();
-  if (nowMs - lastHoverAt < 110) return;
+  if (nowMs - lastHoverAt < 150) return;
   lastHoverAt = nowMs;
   playCue('hover', { synth: synthHover });
 }
