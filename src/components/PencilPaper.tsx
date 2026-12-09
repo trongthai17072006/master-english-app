@@ -1465,3 +1465,6 @@ export const TypingDeskStage = React.memo(
   ))
 );
 TypingDeskStage.displayName = 'TypingDeskStage';
+
+export type PencilPaperHandle = TypingDeskStageHandle;
+export const PencilPaper = RubyWritingBox;
