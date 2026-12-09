@@ -12,10 +12,10 @@ const SFX_STORAGE_KEY = 'mastere_shelf_sfx';
 // =========================================================================
  
 /** Âm lượng tổng. 1 = chuẩn, 1.4 = to hơn, 0.7 = nhỏ hơn. Đã có bộ chống vỡ tiếng nên tăng không bị rè. */
-const MASTER_VOLUME = 1.45;
+const MASTER_VOLUME = 1.65;
  
 /** Tiếng rê chuột qua gáy sách / tiếng tách khi kéo qua vách tuần. Đổi thành true để bật lại. */
-const ENABLE_SPINE_HOVER: boolean = false;
+const ENABLE_SPINE_HOVER: boolean = true;
 const ENABLE_WEEK_TICK: boolean = false;
  
 /** Thư mục chứa mp3, thử lần lượt từ trên xuống. */
@@ -29,8 +29,8 @@ const TIMING = {
 };
  
 /** Mức mục tiêu khi chuẩn hoá mp3 (mp3 nhỏ sẽ được nâng lên, không bao giờ vượt đỉnh). */
-const TARGET_RMS = 0.28; // khoảng -16 dBFS
-const PEAK_CEILING = 1.85;
+const TARGET_RMS = 0.34; // khoảng -16 dBFS
+const PEAK_CEILING = 3.0;
  
 type CueId = 'hover' | 'tick' | 'zoom' | 'pull' | 'cover' | 'stamp' | 'close' | 'shelf';
  
@@ -46,9 +46,9 @@ interface CueDef {
 }
  
 const CUES: Record<CueId, CueDef> = {
-  hover: { files: ['book-hover', 'spine-hover'], level: 0.5, jitter: 0.04, maxSec: 0.25 },
+  hover: { files: ['book-hover', 'spine-hover'], level: 1.35, jitter: 0.04, maxSec: 0.45 },
   tick: { files: ['week-tick'], level: 0.7, jitter: 0.04, maxSec: 0.2 },
-  zoom: { files: ['zoom-click'], level: 1.15, jitter: 0.02 },
+  zoom: { files: ['zoom-click'], level: 1.85, jitter: 0.02 },
   pull: { files: ['book-pull'], level: 1.15, jitter: 0.025 },
   cover: { files: ['page-flip', 'stamp-thud'], level: 1.15, jitter: 0.02 },
   stamp: { files: ['stamp-thud'], level: 1.25, jitter: 0.015 },
@@ -328,9 +328,9 @@ function ensureContext(): AudioContext | null {
     roomTone.type = 'lowpass';
     roomTone.frequency.value = 5200;
  
-    const clip = ctx.createWaveShaper();
-    clip.curve = makeSoftClipCurve();
-    clip.oversample = '2x';
+    void makeSoftClipCurve; const clip = ctx.createDynamicsCompressor(); clip.threshold.value = -10; clip.knee.value = 12; clip.ratio.value = 4; clip.attack.value = 0.002; clip.release.value = 0.12;
+    
+    
  
     input.connect(dry);
     dry.connect(clip);
