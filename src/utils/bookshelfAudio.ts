@@ -1,4 +1,4 @@
-﻿ Physical bookshelf Foley audio — bản "web xịn".
+ Physical bookshelf Foley audio — bản "web xịn".
 // - Dùng mp3 thật: tự tìm ở /sounds/bookshelf/ và /, tự chuẩn hoá âm lượng, tự cắt khoảng lặng đầu file
 //   để tiếng rơi đúng khoảnh khắc thao tác.
 // - Mọi tiếng đi qua 1 mixer chung (vang phòng nhẹ + chống vỡ tiếng) nên nghe như cùng một căn phòng.
@@ -12,7 +12,7 @@ const SFX_STORAGE_KEY = 'mastere_shelf_sfx';
 // =========================================================================
  
 /** Âm lượng tổng. 1 = chuẩn, 1.4 = to hơn, 0.7 = nhỏ hơn. Đã có bộ chống vỡ tiếng nên tăng không bị rè. */
-const MASTER_VOLUME = 1;
+const MASTER_VOLUME = 1.45;
  
 /** Tiếng rê chuột qua gáy sách / tiếng tách khi kéo qua vách tuần. Đổi thành true để bật lại. */
 const ENABLE_SPINE_HOVER: boolean = false;
@@ -29,8 +29,8 @@ const TIMING = {
 };
  
 /** Mức mục tiêu khi chuẩn hoá mp3 (mp3 nhỏ sẽ được nâng lên, không bao giờ vượt đỉnh). */
-const TARGET_RMS = 0.16; // khoảng -16 dBFS
-const PEAK_CEILING = 0.9;
+const TARGET_RMS = 0.28; // khoảng -16 dBFS
+const PEAK_CEILING = 1.85;
  
 type CueId = 'hover' | 'tick' | 'zoom' | 'pull' | 'cover' | 'stamp' | 'close' | 'shelf';
  
@@ -48,12 +48,12 @@ interface CueDef {
 const CUES: Record<CueId, CueDef> = {
   hover: { files: ['book-hover', 'spine-hover'], level: 0.5, jitter: 0.04, maxSec: 0.25 },
   tick: { files: ['week-tick'], level: 0.7, jitter: 0.04, maxSec: 0.2 },
-  zoom: { files: ['zoom-click'], level: 0.85, jitter: 0.02 },
-  pull: { files: ['book-pull'], level: 0.85, jitter: 0.025 },
-  cover: { files: ['page-flip', 'stamp-thud'], level: 0.85, jitter: 0.02 },
-  stamp: { files: ['stamp-thud'], level: 1, jitter: 0.015 },
-  close: { files: ['book-close'], level: 0.95, jitter: 0.02 },
-  shelf: { files: ['stamp-thud', 'book-close'], level: 0.4, jitter: 0.02, maxSec: 0.25 },
+  zoom: { files: ['zoom-click'], level: 1.15, jitter: 0.02 },
+  pull: { files: ['book-pull'], level: 1.15, jitter: 0.025 },
+  cover: { files: ['page-flip', 'stamp-thud'], level: 1.15, jitter: 0.02 },
+  stamp: { files: ['stamp-thud'], level: 1.25, jitter: 0.015 },
+  close: { files: ['book-close'], level: 1.2, jitter: 0.02 },
+  shelf: { files: ['stamp-thud', 'book-close'], level: 0.75, jitter: 0.02, maxSec: 0.25 },
 };
  
 const ACTIVE_CUES = (Object.keys(CUES) as CueId[]).filter(
