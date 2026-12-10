@@ -38,38 +38,31 @@ export interface PencilPaperProps {
   className?: string;
 }
 
-const PENCIL_GAIN_BOOST = 3.2; // Crisp graphite presence via continuous looping source + GainNode + DynamicsCompressorNode
-const REST_TILT_DEG = 39; // Natural drafting pencil angle (35–45°)
+const PENCIL_GAIN_BOOST = 3.2;
+const REST_TILT_DEG = 39;
 
-// =========================================================================
-// THAM SỐ ANIMATION CÂY BÚT (chỉnh tay trực tiếp tại đây)
-// =========================================================================
-// --- Tốc độ chung ---
-const PEN_SPEED = 1; // 0.8 = chậm hơn nữa, 1.3 = nhanh hơn
-// --- Đầu bút viết chữ ---
-const WRITE_CHAR_MS = 230 / PEN_SPEED; // thời gian viết 1 ký tự khi gõ thong thả
-const WRITE_MIN_MS = 90 / PEN_SPEED; // nhanh nhất khi gõ dồn dập
-const WRITE_MAX_LAG_MS = 220; // chữ không được chờ lâu hơn mức này mới bắt đầu hiện
-const WRITE_BULK_LIMIT = 8; // dán / chèn nhiều hơn số này thì hiện ngay
-const ACCENT_MS = 180 / PEN_SPEED; // chấm thêm dấu tiếng Việt (á, ờ, ặ…)
-const STROKE_X_HEIGHT = 6; // biên độ nét lên xuống của chữ thường (px)
-const STROKE_TALL = 10; // chữ cao: b d h k l, chữ hoa, số (px)
-const TIP_GLIDE = 20 * PEN_SPEED; // tốc độ đầu bút lướt tới vị trí mới (lớn = nhanh, gắt)
-// --- Thân & đuôi bút ---
-const GRIP_LEN = 46; // khoảng cách đầu chì → điểm cầm tay (px). Nhỏ = đuôi vung mạnh
-const HAND_FREQ = 10 * PEN_SPEED; // tay đuổi theo đầu bút (nhỏ = thân trễ nhiều hơn)
+const PEN_SPEED = 1;
+const WRITE_CHAR_MS = 230 / PEN_SPEED;
+const WRITE_MIN_MS = 90 / PEN_SPEED;
+const WRITE_MAX_LAG_MS = 220;
+const WRITE_BULK_LIMIT = 8;
+const ACCENT_MS = 180 / PEN_SPEED;
+const STROKE_X_HEIGHT = 6;
+const STROKE_TALL = 10;
+const TIP_GLIDE = 20 * PEN_SPEED;
+const GRIP_LEN = 46;
+const HAND_FREQ = 10 * PEN_SPEED;
 const HAND_DAMP = 0.9;
-const TAIL_FREQ = 28 * PEN_SPEED; // độ cứng của đuôi bút
-const TAIL_DAMP = 0.65; // < 1 thì đuôi nảy quá đà một chút rồi mới dừng
-const PEN_TILT_MAX_DEG = 10; // góc lắc tối đa (±deg) quanh góc cầm
-// --- Hạ bút / nhấc bút ---
+const TAIL_FREQ = 28 * PEN_SPEED;
+const TAIL_DAMP = 0.65;
+const PEN_TILT_MAX_DEG = 10;
 const PEN_ENTER_MS = 260;
 const PEN_LEAVE_MS = 360;
-const PEN_IDLE_LIFT_MS = 1600; // chờ không có phím trước khi nhấc bút & mờ dần
-const PEN_HOVER_PX = 2; // ngừng gõ một lúc thì đầu bút nhấc khỏi giấy chừng này
+const PEN_IDLE_LIFT_MS = 1600;
+const PEN_HOVER_PX = 2;
 const PEN_HOVER_AFTER_MS = 600;
-const PEN_PRESS_PX = 0.4; // biên độ ấn nhẹ xuống giấy mỗi phím (px)
-const PHYSICS_STEP_S = 1 / 240; // bước mô phỏng: cảm giác giống nhau ở 60 / 120 / 144Hz
+const PEN_PRESS_PX = 0.4;
+const PHYSICS_STEP_S = 1 / 240;
 
 function evalCubicBezier(
   p1x: number,
@@ -92,7 +85,6 @@ function evalCubicBezier(
   return 3 * inv * inv * t * p1y + 3 * inv * t * t * p2y + t * t * t;
 }
 
-// Shared caches so /pencil.mp3 is fetched & decoded at most once across mounts
 const rawPencilBytesCache = new Map<string, ArrayBuffer>();
 const pendingBytesCache = new Map<string, Promise<ArrayBuffer | null>>();
 const decodedPencilBufferCache = new Map<string, AudioBuffer>();
@@ -192,15 +184,14 @@ function countWords(text: string): number {
   return count;
 }
 
-/** Một lần đầu bút chạm giấy: viết một ký tự, hoặc chấm thêm dấu. */
 interface Stroke {
   kind: 'write' | 'accent';
   ch: string;
   start: number;
   dur: number;
   done: boolean;
-  span: HTMLSpanElement | null; // ký tự thật trong dòng chữ
-  ghost: HTMLSpanElement | null; // bản sao được "kéo lộ" theo đầu bút
+  span: HTMLSpanElement | null;
+  ghost: HTMLSpanElement | null;
   box: { x: number; y: number; w: number; h: number } | null;
 }
 
@@ -228,13 +219,11 @@ function diffText(prev: string, next: string): TextDiff {
   };
 }
 
-/** Chữ cái gốc, bỏ dấu: "ậ" -> "a", "Đ" -> "d". */
 function baseLetter(ch: string): string {
   const c = ch.normalize('NFD')[0]?.toLowerCase() ?? '';
   return c === 'đ' ? 'd' : c;
 }
 
-/** Khoảng trắng, nửa emoji, dấu tổ hợp: không tách riêng ra để viết. */
 function isAnimatable(text: string, i: number): boolean {
   const code = text.charCodeAt(i);
   if (code <= 32 || code === 160) return false;
@@ -244,16 +233,12 @@ function isAnimatable(text: string, i: number): boolean {
   return !(next >= 0x300 && next <= 0x36f);
 }
 
-/**
- * Quỹ đạo đầu bút so với (mép trái ký tự, đường chân chữ), p chạy 0 → 1.
- * Mép lộ mực là p * w, đầu bút lượn vòng quanh mép đó như viết tay.
- */
 function strokePoint(s: Stroke, p: number): { x: number; y: number } {
   const w = s.box ? s.box.w : 10;
   const ch = s.ch;
   if (s.kind === 'accent') {
     const parts = ch.normalize('NFD');
-    const below = parts.includes('\u0323'); // dấu nặng
+    const below = parts.includes('\u0323');
     const tall = ch !== ch.toLowerCase() || ch === 'đ';
     const y = below ? 5 : tall ? -21 : -16;
     return { x: w * 0.35 + p * 5, y: y + (below ? Math.sin(p * Math.PI) * 1.5 : 2 - p * 5) };
@@ -264,7 +249,6 @@ function strokePoint(s: Stroke, p: number): { x: number; y: number } {
 
   const base = baseLetter(ch);
   const tall = 'bdfhklt'.includes(base) || ch !== ch.toLowerCase() || /[0-9!?()[\]{}/"']/.test(ch);
-  // Gõ càng nhanh (nét càng ngắn) thì nhún càng ít, tránh cảm giác giật
   const calm = Math.max(0.4, Math.min(1, s.dur / WRITE_CHAR_MS));
   const height = (tall ? STROKE_TALL : STROKE_X_HEIGHT) * calm;
   const loops = base === 'm' || base === 'w' ? 2 : 1;
@@ -275,7 +259,6 @@ function strokePoint(s: Stroke, p: number): { x: number; y: number } {
   return { x, y };
 }
 
-/** Lò xo giảm chấn 1 chiều (semi-implicit Euler). */
 interface Spring {
   p: number;
   v: number;
@@ -291,12 +274,12 @@ function createPenSim() {
     ready: false,
     goalX: 0,
     goalY: 0,
-    offX: { p: 0, v: 0 } as Spring, // sai lệch còn lại khi đầu bút nhảy sang chỗ mới
+    offX: { p: 0, v: 0 } as Spring,
     offY: { p: 0, v: 0 } as Spring,
-    handX: { p: 0, v: 0 } as Spring, // điểm cầm, luôn trễ sau đầu bút
+    handX: { p: 0, v: 0 } as Spring,
     handY: { p: 0, v: 0 } as Spring,
-    angle: { p: REST_TILT_DEG, v: 0 } as Spring, // đuôi bút
-    height: 0, // độ cao đầu bút so với giấy
+    angle: { p: REST_TILT_DEG, v: 0 } as Spring,
+    height: 0,
     tipX: 0,
     tipY: 0
   };
@@ -307,10 +290,6 @@ type PenSim = ReturnType<typeof createPenSim>;
 const GRIP_DX = GRIP_LEN * Math.sin((REST_TILT_DEG * Math.PI) / 180);
 const GRIP_DY = -GRIP_LEN * Math.cos((REST_TILT_DEG * Math.PI) / 180);
 
-/**
- * Cơ chế 3 khớp: đầu bút bám nét chữ → tay cầm đuổi theo bằng lò xo →
- * góc thân bút là đường nối đầu bút với tay, đuôi bút nảy theo quán tính.
- */
 function stepPen(sim: PenSim, goalX: number, goalY: number, hover: number, h: number): void {
   if (!sim.ready) {
     sim.ready = true;
@@ -324,7 +303,6 @@ function stepPen(sim: PenSim, goalX: number, goalY: number, hover: number, h: nu
     sim.height = hover;
   }
 
-  // Đích nhảy xa (ký tự mới, xuống dòng, click chỗ khác) thì giữ nguyên đầu bút rồi lướt tới
   const jumpX = goalX - sim.goalX;
   const jumpY = goalY - sim.goalY;
   if (Math.hypot(jumpX, jumpY) > 3.5) {
@@ -338,7 +316,6 @@ function stepPen(sim: PenSim, goalX: number, goalY: number, hover: number, h: nu
   sim.tipX = goalX + sim.offX.p;
   sim.tipY = goalY + sim.offY.p;
 
-  // Càng phải đi xa càng nhấc bút cao (vẽ thành đường cung khi xuống dòng)
   const travel = Math.hypot(sim.offX.p, sim.offY.p);
   const lift = Math.max(hover, Math.min(8, Math.max(0, travel - 24) * 0.06));
   sim.height += (lift - sim.height) * (1 - Math.exp(-11 * PEN_SPEED * h));
@@ -360,246 +337,38 @@ function stepPen(sim: PenSim, goalX: number, goalY: number, hover: number, h: nu
 }
 
 const PENCIL_PAPER_STYLES = `
-/* ===== PENCIL PAPER COMPONENT : VINTAGE EDITORIAL MANUSCRIPT ===== */
-.pp{
-  position:relative;
-  min-height:440px;
-  background:#fbf6e8;
-  border:1.5px solid #2b2418;
-  box-shadow:4px 4px 0 #2b2418;
-  overflow:visible;
-}
-.pp.pp-compact{
-  min-height:0;
-}
-.pp-scroll{
-  position:relative;
-  min-height:440px;
-}
-.pp.pp-compact .pp-scroll{
-  min-height:0;
-  height:100%;
-  overflow:hidden;
-}
-.pp-surface{
-  position:absolute;
-  inset:0;
-  overflow:hidden;
-  pointer-events:none;
-  z-index:0;
-  background-color:#fbf6e8;
-  background-image:radial-gradient(ellipse at 50% 42%, transparent 58%, rgba(132,102,58,0.09) 100%);
-}
-.pp-rules{
-  position:absolute;
-  left:0;
-  right:0;
-  top:18px;
-  height:calc(100% + 72px);
-  pointer-events:none;
-  background-image:repeating-linear-gradient(to bottom, transparent 0 35px, #d8ccb0 35px 36px);
-  will-change:transform;
-}
-.pp.pp-compact .pp-rules{
-  top:6px;
-}
-.pp-surface::before{
-  content:"";
-  position:absolute;
-  left:62px;
-  top:0;
-  bottom:0;
-  width:2px;
-  background:#c84650;
-  opacity:0.72;
-  z-index:1;
-}
-.pp-surface::after{
-  content:"";
-  position:absolute;
-  left:66px;
-  top:0;
-  bottom:0;
-  width:1px;
-  background:#c84650;
-  opacity:0.28;
-  z-index:1;
-}
-.pp-corner{
-  position:absolute;
-  width:10px;
-  height:10px;
-  pointer-events:none;
-  border-color:#9e8d71;
-  opacity:0.65;
-  z-index:2;
-}
+.pp{position:relative;min-height:440px;background:#fbf6e8;border:1.5px solid #2b2418;box-shadow:4px 4px 0 #2b2418;overflow:visible;}
+.pp.pp-compact{min-height:0;}
+.pp-scroll{position:relative;min-height:440px;}
+.pp.pp-compact .pp-scroll{min-height:0;height:100%;overflow:hidden;}
+.pp-surface{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background-color:#fbf6e8;background-image:radial-gradient(ellipse at 50% 42%, transparent 58%, rgba(132,102,58,0.09) 100%);}
+.pp-rules{position:absolute;left:0;right:0;top:18px;height:calc(100% + 72px);pointer-events:none;background-image:repeating-linear-gradient(to bottom, transparent 0 35px, #d8ccb0 35px 36px);will-change:transform;}
+.pp.pp-compact .pp-rules{top:6px;}
+.pp-surface::before{content:"";position:absolute;left:62px;top:0;bottom:0;width:2px;background:#c84650;opacity:0.72;z-index:1;}
+.pp-surface::after{content:"";position:absolute;left:66px;top:0;bottom:0;width:1px;background:#c84650;opacity:0.28;z-index:1;}
+.pp-corner{position:absolute;width:10px;height:10px;pointer-events:none;border-color:#9e8d71;opacity:0.65;z-index:2;}
 .pp-corner-tl{top:6px;left:6px;border-top:1px solid #9e8d71;border-left:1px solid #9e8d71;}
 .pp-corner-tr{top:6px;right:6px;border-top:1px solid #9e8d71;border-right:1px solid #9e8d71;}
 .pp-corner-bl{bottom:6px;left:6px;border-bottom:1px solid #9e8d71;border-left:1px solid #9e8d71;}
 .pp-corner-br{bottom:6px;right:6px;border-bottom:1px solid #9e8d71;border-right:1px solid #9e8d71;}
-.pp-no{
-  position:absolute;
-  right:16px;
-  top:11px;
-  z-index:2;
-  font:700 10.5px 'JetBrains Mono',ui-monospace,monospace;
-  letter-spacing:0.08em;
-  color:#8a7659;
-  background:rgba(251,246,232,0.85);
-  border:1px solid #b5a383;
-  box-shadow:inset 0 0 0 1px rgba(181,163,131,0.35);
-  padding:2px 7px;
-  transform:rotate(2deg);
-  pointer-events:none;
-  user-select:none;
-}
-.pp-head{
-  position:absolute;
-  left:78px;
-  top:13px;
-  z-index:2;
-  font:italic 600 13px 'Playfair Display',Georgia,serif;
-  letter-spacing:0.02em;
-  color:#8f7e64;
-  pointer-events:none;
-  user-select:none;
-}
-.pp-out{
-  position:relative;
-  z-index:2;
-  padding:63px 28px 66px 78px;
-  font:600 25px/36px 'Caveat',cursive;
-  white-space:pre-wrap;
-  overflow-wrap:break-word;
-  word-break:break-word;
-  box-sizing:border-box;
-  min-height:440px;
-  margin-top:-1px;
-  color:#383840;
-  pointer-events:none;
-  user-select:none;
-}
-.pp.pp-compact .pp-out{
-  min-height:100%;
-  padding:51px 26px 48px 74px;
-  will-change:transform;
-}
+.pp-no{position:absolute;right:16px;top:11px;z-index:2;font:700 10.5px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;color:#8a7659;background:rgba(251,246,232,0.85);border:1px solid #b5a383;box-shadow:inset 0 0 0 1px rgba(181,163,131,0.35);padding:2px 7px;transform:rotate(2deg);pointer-events:none;user-select:none;}
+.pp-head{position:absolute;left:78px;top:13px;z-index:2;font:italic 600 13px 'Playfair Display',Georgia,serif;letter-spacing:0.02em;color:#8f7e64;pointer-events:none;user-select:none;}
+.pp-out{position:relative;z-index:2;padding:63px 28px 66px 78px;font:600 25px/36px 'Caveat',cursive;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;box-sizing:border-box;min-height:440px;margin-top:-1px;color:#383840;pointer-events:none;user-select:none;}
+.pp.pp-compact .pp-out{min-height:100%;padding:51px 26px 48px 74px;will-change:transform;}
 .pp-out span.pp-wet{color:transparent}
-.pp-ghosts{
-  position:absolute;
-  left:0;
-  top:0;
-  width:0;
-  height:0;
-  z-index:3;
-  pointer-events:none;
-  user-select:none;
-}
-.pp-ghosts span{
-  position:absolute;
-  display:block;
-  white-space:pre;
-  color:#1d1d24;
-  clip-path:inset(0 100% 0 0);
-}
+.pp-ghosts{position:absolute;left:0;top:0;width:0;height:0;z-index:3;pointer-events:none;user-select:none;}
+.pp-ghosts span{position:absolute;display:block;white-space:pre;color:#1d1d24;clip-path:inset(0 100% 0 0);}
 .pp-out .ph{color:#b4a588;font-weight:500}
 .pp-tip{display:inline;font-style:normal;letter-spacing:0;pointer-events:none}
-/* Unclipped floating pencil anchor (ONLY translate3d(X, Y, 0) to track text caret) */
-.pp-pen{
-  position:absolute;
-  left:0;
-  top:0;
-  width:0;
-  height:0;
-  z-index:20;
-  pointer-events:none;
-  overflow:visible;
-  will-change:transform;
-}
-/* Inner FX layer pivoting at exact graphite tip (0, 0 == SVG 17, 158) */
-.pp-pen-fx{
-  position:absolute;
-  left:0;
-  top:0;
-  width:0;
-  height:0;
-  transform-origin:0 0;
-  pointer-events:none;
-  overflow:visible;
-  opacity:0;
-  will-change:transform,opacity;
-}
-.pp-pen-shadow{
-  position:absolute;
-  left:-4px;
-  top:-5px;
-  width:96px;
-  height:14px;
-  transform-origin:5px 50%;
-  border-radius:999px;
-  background:radial-gradient(ellipse at 14% 50%, rgba(35,26,15,0.32) 0%, rgba(35,26,15,0.14) 44%, rgba(35,26,15,0) 78%);
-  pointer-events:none;
-  will-change:transform,opacity;
-}
-.pp-pen-svg{
-  position:absolute;
-  left:-15px;
-  bottom:0;
-  width:30px;
-  height:142px;
-  overflow:visible;
-  transform-origin:15px 100%;
-  pointer-events:none;
-  will-change:transform;
-}
-.pp-ink{
-  position:absolute;
-  right:14px;
-  bottom:12px;
-  width:42px;
-  height:52px;
-  z-index:2;
-  pointer-events:none;
-  user-select:none;
-  touch-action:manipulation;
-  -webkit-tap-highlight-color:transparent;
-}
-.pp-ink svg{
-  width:100%;
-  height:100%;
-  display:block;
-  overflow:visible;
-}
-.pp-ta{
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  opacity:0;
-  z-index:5;
-  resize:none;
-  border:0;
-  cursor:text;
-  padding:63px 28px 66px 78px;
-  font:600 25px/36px 'Caveat',cursive;
-  overflow:hidden;
-  box-sizing:border-box;
-  background:transparent;
-  outline:none;
-  -webkit-tap-highlight-color:transparent;
-  touch-action:manipulation;
-}
-.pp.pp-compact .pp-ta{
-  padding:51px 26px 48px 74px;
-  overflow-y:auto;
-  overscroll-behavior:contain;
-  scrollbar-width:none;
-  -ms-overflow-style:none;
-}
-.pp.pp-compact .pp-ta::-webkit-scrollbar{
-  display:none;
-}
+.pp-pen{position:absolute;left:0;top:0;width:0;height:0;z-index:20;pointer-events:none;overflow:visible;will-change:transform;}
+.pp-pen-fx{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none;overflow:visible;opacity:0;will-change:transform,opacity;}
+.pp-pen-shadow{position:absolute;left:-4px;top:-5px;width:96px;height:14px;transform-origin:5px 50%;border-radius:999px;background:radial-gradient(ellipse at 14% 50%, rgba(35,26,15,0.32) 0%, rgba(35,26,15,0.14) 44%, rgba(35,26,15,0) 78%);pointer-events:none;will-change:transform,opacity;}
+.pp-pen-svg{position:absolute;left:-15px;bottom:0;width:30px;height:142px;overflow:visible;transform-origin:15px 100%;pointer-events:none;will-change:transform;}
+.pp-ink{position:absolute;right:14px;bottom:12px;width:42px;height:52px;z-index:2;pointer-events:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+.pp-ink svg{width:100%;height:100%;display:block;overflow:visible;}
+.pp-ta{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:5;resize:none;border:0;cursor:text;padding:63px 28px 66px 78px;font:600 25px/36px 'Caveat',cursive;overflow:hidden;box-sizing:border-box;background:transparent;outline:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+.pp.pp-compact .pp-ta{padding:51px 26px 48px 74px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;}
+.pp.pp-compact .pp-ta::-webkit-scrollbar{display:none;}
 `;
 
 let pencilStylesInjected = false;
@@ -671,7 +440,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
     const compactMaxHeightRef = useRef(compactMaxHeight);
     compactMaxHeightRef.current = compactMaxHeight;
 
-    // Controlled/uncontrolled lock so delayed debounced parent state echoes never reset cursor
     const seedText = value !== undefined ? value : initialValue;
     const lastEmittedValueRef = useRef<string>(seedText);
     const recentEmittedRingRef = useRef<string[]>([seedText]);
@@ -691,20 +459,23 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
     const tipMeasureRafRef = useRef<number>(0);
     const lastSyncScrollTopRef = useRef<number>(-1);
     const wakeLoopRef = useRef<(() => void) | null>(null);
-    const renderManuscriptRef = useRef<((emitChange: boolean, allowScrollAdjust?: boolean) => void) | null>(null);
+    const renderManuscriptRef = useRef<
+      ((emitChange: boolean, allowScrollAdjust?: boolean, measureSync?: boolean) => void) | null
+    >(null);
 
     const engineRef = useRef({
-      ink: [] as (Stroke | null)[], // song song với từng ký tự trong textarea
-      live: new Set<Stroke>(), // các nét đang chờ / đang viết
+      ink: [] as (Stroke | null)[],
+      live: new Set<Stroke>(),
       queueEnd: 0,
       lastInkAt: 0,
-      erased: { at: 0, start: 0, text: '' }, // bộ gõ Telex/VNI xoá rồi gõ lại
+      erased: { at: 0, start: 0, text: '' },
       rubStart: 0,
       sim: createPenSim(),
       tx: 78,
       ty: 82,
+      caretPos: seedText.length,
+      renderedCaretPos: -1,
       first: true,
-      // Pen FX animation state (isolated inside .pp-pen-fx; .pp-pen stays pure translate3d(X, Y, 0))
       penPhase: 'hidden' as 'hidden' | 'entering' | 'writing' | 'leaving',
       enterElapsed: 0,
       leaveElapsed: 0,
@@ -720,7 +491,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       lastInkWords: -1,
       reducedMotion: false,
       disposed: false,
-      // Continuous looping Web Audio graph (0 createBufferSource per keystroke)
       audioCtx: null as AudioContext | null,
       audioBuf: null as AudioBuffer | null,
       loopSource: null as AudioBufferSourceNode | null,
@@ -755,7 +525,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       }
     };
 
-    /** Nét viết xong: trả ký tự thật về dòng chữ, bỏ bản sao. */
     const finishStroke = (s: Stroke) => {
       s.done = true;
       s.span?.classList.remove('pp-wet');
@@ -764,7 +533,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       engineRef.current.live.delete(s);
     };
 
-    /** Coi toàn bộ văn bản là mực đã khô (nạp bản nháp, reset từ ngoài…). */
     const resetInk = (length: number) => {
       const st = engineRef.current;
       st.live.forEach(finishStroke);
@@ -774,14 +542,12 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       st.rubStart = 0;
     };
 
-    /** Xếp lịch nét bút cho phần văn bản vừa thay đổi. */
     const applyEdit = (prev: string, next: string, now: number) => {
       const st = engineRef.current;
       if (st.ink.length !== prev.length) resetInk(prev.length);
       const { at, removed, inserted } = diffText(prev, next);
       const oldInk = st.ink.slice(at, at + removed.length);
 
-      // Gom các lần xoá liên tiếp rất gần nhau (Unikey/EVKey xoá lùi rồi gõ lại có dấu)
       const justErased = now - st.erased.at < 90;
       if (removed && !inserted) {
         const joins = justErased && at + removed.length === st.erased.start;
@@ -800,7 +566,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           carried = null;
         }
         if (before === ch) {
-          added[i] = carried; // gõ lại đúng chữ cũ: không viết lại
+          added[i] = carried;
           continue;
         }
         if (!isAnimatable(next, at + i)) continue;
@@ -848,7 +614,10 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       // Phase 1: Batch DOM layout reads first
       const b = root.getBoundingClientRect();
       if (b.width === 0) return;
-      const a = tip.getBoundingClientRect();
+      const tipRects = tip.getClientRects();
+      const a = tipRects.length > 0 ? tipRects[tipRects.length - 1] : tip.getBoundingClientRect();
+      if (a.height === 0 && a.width === 0 && a.top === 0 && a.left === 0) return;
+
       const layer = ghostsRef.current;
       const origin = layer ? layer.getBoundingClientRect() : b;
       const measured: { s: Stroke; r: DOMRect }[] = [];
@@ -860,28 +629,28 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       const font = cs ? `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}` : '';
       const maxH = compactMaxHeightRef.current;
       const prevScrollTop = maxH && ta ? ta.scrollTop : 0;
+      const maxScrollTop =
+        maxH && ta ? Math.max(0, ta.scrollHeight - ta.clientHeight) : 0;
 
-      // Phase 2: Compute compact scroll adjustment arithmetically without forcing a second layout read
+      // Phase 2: Compute compact scroll adjustment arithmetically (clamped to actual bounds)
       let nextScrollTop = prevScrollTop;
       let deltaScroll = 0;
       if (allowScrollAdjust && maxH && ta) {
         const relBottom = a.bottom - b.top;
         const relTop = a.top - b.top;
         if (relBottom > maxH - 24) {
-          deltaScroll = relBottom - (maxH - 34);
-          nextScrollTop = prevScrollTop + deltaScroll;
+          nextScrollTop = Math.min(maxScrollTop, prevScrollTop + (relBottom - (maxH - 34)));
+          deltaScroll = nextScrollTop - prevScrollTop;
           ta.scrollTop = nextScrollTop;
         } else if (relTop < 32 && prevScrollTop > 0) {
-          const desired = Math.max(0, prevScrollTop - (36 - relTop));
-          deltaScroll = desired - prevScrollTop;
-          nextScrollTop = desired;
+          nextScrollTop = Math.max(0, prevScrollTop - (36 - relTop));
+          deltaScroll = nextScrollTop - prevScrollTop;
           ta.scrollTop = nextScrollTop;
         }
       }
       applyScrollTransforms(nextScrollTop);
 
       const st = engineRef.current;
-      // Đường chân chữ nằm ở ~76% chiều cao hộp ký tự
       const rawTy = a.top + a.height * 0.76 - deltaScroll - origin.top;
       st.tx = a.left - origin.left;
       st.ty = maxH ? Math.max(28, Math.min(maxH - 14, rawTy)) : rawTy;
@@ -958,10 +727,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       }
     };
 
-    /**
-     * Initializes the continuous looping /pencil.mp3 Web Audio graph ONCE.
-     * Modulated solely via GainNode so createBufferSource is NEVER called per keystroke.
-     */
     const ensurePencilLoopAudio = (fromUserGesture: boolean): AudioContext | null => {
       const st = engineRef.current;
       if (st.disposed) return null;
@@ -1118,7 +883,11 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
      * Renders manuscript overlay in-flow with <i class="pp-tip"> at exact caretPos.
      * Coalesces dried text into plain TextNodes; only characters still being written get a span.
      */
-    const renderManuscript = (emitChange: boolean, allowScrollAdjust = false) => {
+    const renderManuscript = (
+      emitChange: boolean,
+      allowScrollAdjust = false,
+      measureSync = false
+    ) => {
       const ta = taRef.current;
       const out = outRef.current;
       if (!ta || !out) return;
@@ -1133,9 +902,11 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       let tipEl: HTMLElement | null = null;
 
       if (!v) {
+        st.caretPos = 0;
+        st.renderedCaretPos = 0;
         tipEl = document.createElement('i');
         tipEl.className = 'pp-tip';
-        tipEl.textContent = '\u200B';
+        tipEl.textContent = '\uFEFF';
         frag.appendChild(tipEl);
 
         const ph = document.createElement('span');
@@ -1147,7 +918,9 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         const caretPos =
           isFocused && typeof ta.selectionEnd === 'number'
             ? Math.max(0, Math.min(v.length, ta.selectionEnd))
-            : v.length;
+            : Math.max(0, Math.min(v.length, st.caretPos));
+        st.caretPos = caretPos;
+        st.renderedCaretPos = caretPos;
 
         const appendSlice = (start: number, end: number) => {
           let plainStart = start;
@@ -1175,7 +948,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
         tipEl = document.createElement('i');
         tipEl.className = 'pp-tip';
-        tipEl.textContent = '\u200B';
+        tipEl.textContent = '\uFEFF';
         frag.appendChild(tipEl);
 
         appendSlice(caretPos, v.length);
@@ -1185,7 +958,11 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       out.appendChild(frag);
       tipElRef.current = tipEl;
 
-      if (st.first) {
+      if (st.first || measureSync) {
+        if (tipMeasureRafRef.current) {
+          cancelAnimationFrame(tipMeasureRafRef.current);
+          tipMeasureRafRef.current = 0;
+        }
         applyScrollTransforms(compactMaxHeightRef.current ? ta.scrollTop : 0);
         placeTip(tipEl, allowScrollAdjust);
       } else {
@@ -1245,11 +1022,12 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       ta.value = value;
       st.prev = value;
       resetInk(value.length);
-      renderManuscriptRef.current?.(false, false);
+      st.caretPos = value.length;
+      renderManuscriptRef.current?.(false, false, true);
       wakeLoopRef.current?.();
     }, [value]);
 
-    // Main lifecycle: pre-fetch /pencil.mp3 bytes, dt-based rAF loop, IME-safe listeners, full cleanup
+    // Main lifecycle
     useEffect(() => {
       const ta = taRef.current;
       const root = rootRef.current;
@@ -1274,28 +1052,25 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      // Pre-fetch /pencil.mp3 ArrayBuffer immediately (no AudioContext needed before gesture)
       void fetchPencilBytes(soundSrc, fallbackSoundSrc);
 
-      // If shared AudioContext already exists from an earlier gesture, warm loop graph right away
       if (getSharedStudioAudioContextIfReady()) {
         ensurePencilLoopAudio(false);
       }
 
-      // Seed initial text as already dried
       const startVal = value !== undefined ? value : initialValue || '';
       recentEmittedRingRef.current = [startVal];
       lastEmittedValueRef.current = startVal;
       ta.value = startVal;
       st.prev = startVal;
       resetInk(startVal.length);
+      st.caretPos = startVal.length;
 
-      renderManuscript(false, false);
+      renderManuscript(false, false, true);
 
       let rafId = 0;
       let lastFrameTime = performance.now();
 
-      /** Đầu bút phải ở đâu tại thời điểm t. */
       const penGoal = (t: number) => {
         let active: Stroke | null = null;
         let pending: Stroke | null = null;
@@ -1314,7 +1089,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           st.lastInkAt = t;
           return { x: s.box.x + pt.x, y: s.box.y + s.box.h * 0.76 + pt.y, writing: true };
         }
-        // Xoá: đầu bút cà qua cà lại rồi tắt dần
         const rubAge = st.rubStart ? t - st.rubStart : Infinity;
         if (rubAge < 240) {
           const fade = 1 - rubAge / 240;
@@ -1330,12 +1104,10 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           return;
         }
 
-        // Dùng đúng thời gian thật giữa 2 khung hình: màn 60Hz hay 120Hz đều cùng tốc độ
         const now = frameNow || performance.now();
         const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
         lastFrameTime = now;
 
-        // 0. Kéo lộ mực theo đầu bút (cạnh lộ hơi xiên như nét chữ nghiêng)
         st.live.forEach((s) => {
           const p = (now - s.start) / s.dur;
           if (p >= 1) {
@@ -1348,7 +1120,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           }
         });
 
-        // 1. Vật lý đầu bút / tay cầm / đuôi bút, chia bước nhỏ cho mượt và ổn định
         const steps = Math.ceil(dt / PHYSICS_STEP_S);
         const h = dt / steps;
         for (let i = 1; i <= steps; i++) {
@@ -1370,7 +1141,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         }
         const sim = st.sim;
 
-        // Chuyển pha FX: hidden -> entering -> writing -> leaving -> hidden
         let fxX = 0;
         let fxY = st.pressPos - sim.height;
         let fxRot = 0;
@@ -1418,14 +1188,11 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           }
         }
 
-        // 2. .pp-pen: đầu chì
         pen.style.transform = `translate3d(${sim.tipX.toFixed(2)}px,${sim.tipY.toFixed(2)}px,0)`;
 
-        // 3. .pp-pen-fx: hạ bút / ấn phím / nhấc đầu bút / nhấc nghỉ + mờ dần
         penFx.style.transform = `translate3d(${fxX.toFixed(2)}px,${fxY.toFixed(2)}px,0) rotate(${fxRot.toFixed(2)}deg) scale(${fxScale.toFixed(3)})`;
         penFx.style.opacity = fxOpacity.toFixed(3);
 
-        // 4. .pp-pen-svg: thân + đuôi bút xoay quanh đầu chì
         svg.style.transform = `rotate(${sim.angle.p.toFixed(2)}deg)`;
 
         if (shadow) {
@@ -1444,7 +1211,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           shadow.style.opacity = shadowOpacity.toFixed(2);
         }
 
-        // Bút đã ẩn và không còn nét nào chờ: ngủ để khỏi tốn pin
         if (st.penPhase === 'hidden' && st.live.size === 0) {
           penFx.style.opacity = '0';
           sim.ready = false;
@@ -1468,7 +1234,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         if (st.penPhase === 'hidden') {
           st.penPhase = 'entering';
           st.enterElapsed = 0;
-          st.sim.ready = false; // xuất hiện ngay tại con trỏ, không bay từ chỗ cũ tới
+          st.sim.ready = false;
         } else if (st.penPhase === 'leaving') {
           const leaveProg = Math.min(1, st.leaveElapsed / PEN_LEAVE_MS);
           st.penPhase = 'entering';
@@ -1483,18 +1249,43 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       const commitManuscriptFromInput = (emitChange: boolean, allowScrollAdjust: boolean) => {
         const now = performance.now();
         const nextVal = ta.value;
-        if (nextVal !== st.prev) {
+        const changed = nextVal !== st.prev;
+        const wasHidden = st.penPhase === 'hidden';
+        const needsSyncMeasure = wasHidden || st.penPhase === 'leaving';
+
+        if (changed) {
           st.rub = nextVal.length < st.prev.length;
           // Bút đang ẩn: cho nó kịp hạ xuống rồi mới ra mực
-          if (st.penPhase === 'hidden' || (st.penPhase === 'entering' && st.enterElapsed < 40)) {
+          if (wasHidden || (st.penPhase === 'entering' && st.enterElapsed < 40)) {
             st.queueEnd = Math.max(st.queueEnd, now + 70);
           }
           applyEdit(st.prev, nextVal, now);
           st.prev = nextVal;
         }
-        wakePenForTyping(true);
-        renderManuscript(emitChange, allowScrollAdjust);
-        triggerScratch();
+
+        // Đo xong vị trí con trỏ & ký tự mới TRƯỚC khi đánh thức loop bút
+        renderManuscript(emitChange, allowScrollAdjust, needsSyncMeasure);
+
+        if (changed) {
+          wakePenForTyping(true);
+          triggerScratch();
+        }
+      };
+
+      const syncCaretFromTextarea = () => {
+        if (st.isComposing || document.activeElement !== ta) return;
+        const pos =
+          typeof ta.selectionEnd === 'number'
+            ? Math.max(0, Math.min(ta.value.length, ta.selectionEnd))
+            : ta.value.length;
+        if (pos !== st.renderedCaretPos) {
+          renderManuscript(false, false, false);
+        } else {
+          schedulePlaceTip(false);
+        }
+        if (st.penPhase !== 'hidden') {
+          ensureLoopRunning();
+        }
       };
 
       const handleCompositionStart = () => {
@@ -1504,7 +1295,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
       const handleCompositionUpdate = () => {
         st.isComposing = true;
-        // Track preedit smoothly in overlay without ever mutating ta.value
         commitManuscriptFromInput(false, true);
       };
 
@@ -1524,22 +1314,14 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
       const handleKeyDownNative = (e: KeyboardEvent) => {
         ensurePencilLoopAudio(true);
-        if (
-          !e.ctrlKey &&
-          !e.metaKey &&
-          !e.altKey &&
-          !/^(Shift|Control|Alt|Meta|CapsLock|Tab|Escape)$/.test(e.key)
-        ) {
-          wakePenForTyping(false);
-        }
+        // Không gọi wakePenForTyping ở keydown để tránh đánh thức bút ở tọa độ cũ trước khi input cập nhật
         onKeyDownRef.current?.(e as unknown as React.KeyboardEvent<HTMLTextAreaElement>);
       };
 
       const handleKeyUpCaret = (e: KeyboardEvent) => {
         onKeyUpRef.current?.(e as unknown as React.KeyboardEvent<HTMLTextAreaElement>);
         if (!st.isComposing && NAVIGATION_KEYS.has(e.key)) {
-          renderManuscript(false, false);
-          ensureLoopRunning();
+          syncCaretFromTextarea();
         }
       };
 
@@ -1547,29 +1329,19 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         ensurePencilLoopAudio(true);
       };
 
-      const handleCaretMove = () => {
-        if (st.isComposing) return;
-        renderManuscript(false, false);
-        ensureLoopRunning();
-      };
-
-      const handleSelectionChange = () => {
-        if (!st.isComposing && document.activeElement === ta) {
-          schedulePlaceTip(false);
-        }
-      };
-
       const handleTaScroll = () => {
         const scrollTop = compactMaxHeightRef.current ? ta.scrollTop : 0;
         applyScrollTransforms(scrollTop);
         schedulePlaceTip(false);
-        ensureLoopRunning();
+        if (st.penPhase !== 'hidden') {
+          ensureLoopRunning();
+        }
       };
 
       const handleBlur = () => {
         if (st.isComposing) {
           st.isComposing = false;
-          renderManuscript(true, false);
+          renderManuscript(true, false, false);
         }
         onBlurRef.current?.();
       };
@@ -1586,7 +1358,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         }
       };
 
-      // Unlock AudioContext on first gesture anywhere on window while mounted
       const handleWindowUnlock = () => {
         const ctx = ensurePencilLoopAudio(true);
         if (ctx && ctx.state === 'running') {
@@ -1605,10 +1376,12 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       ta.addEventListener('keydown', handleKeyDownNative);
       ta.addEventListener('keyup', handleKeyUpCaret);
       ta.addEventListener('pointerdown', handlePointerGesture, { passive: true });
-      ta.addEventListener('click', handleCaretMove);
+      ta.addEventListener('focus', syncCaretFromTextarea);
+      ta.addEventListener('mouseup', syncCaretFromTextarea);
+      ta.addEventListener('click', syncCaretFromTextarea);
       ta.addEventListener('scroll', handleTaScroll, { passive: true });
       ta.addEventListener('blur', handleBlur);
-      document.addEventListener('selectionchange', handleSelectionChange);
+      document.addEventListener('selectionchange', syncCaretFromTextarea);
       document.addEventListener('visibilitychange', handleVisibilityChange);
 
       let ro: ResizeObserver | null = null;
@@ -1646,9 +1419,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           try {
             st.loopSource.stop();
             st.loopSource.disconnect();
-          } catch {
-            // Ignore
-          }
+          } catch {}
           st.loopSource = null;
         }
         if (st.presenceFilter) {
@@ -1681,10 +1452,12 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         ta.removeEventListener('keydown', handleKeyDownNative);
         ta.removeEventListener('keyup', handleKeyUpCaret);
         ta.removeEventListener('pointerdown', handlePointerGesture);
-        ta.removeEventListener('click', handleCaretMove);
+        ta.removeEventListener('focus', syncCaretFromTextarea);
+        ta.removeEventListener('mouseup', syncCaretFromTextarea);
+        ta.removeEventListener('click', syncCaretFromTextarea);
         ta.removeEventListener('scroll', handleTaScroll);
         ta.removeEventListener('blur', handleBlur);
-        document.removeEventListener('selectionchange', handleSelectionChange);
+        document.removeEventListener('selectionchange', syncCaretFromTextarea);
         document.removeEventListener('visibilitychange', handleVisibilityChange);
         if (ro) ro.disconnect();
       };
@@ -1707,7 +1480,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           st.prev = nextVal;
           resetInk(nextVal.length);
           st.first = true;
-          renderManuscriptRef.current?.(false, false);
+          st.caretPos = nextVal.length;
+          renderManuscriptRef.current?.(false, false, true);
           wakeLoopRef.current?.();
         },
         setMuted: (m: boolean) => {
@@ -1724,7 +1498,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       []
     );
 
-    // Re-sync scroll & caret cleanly when compactMaxHeight toggles
     useEffect(() => {
       const ta = taRef.current;
       if (ta && !compactMaxHeight) {
@@ -1751,7 +1524,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           data-title={headerTitle}
           data-sound={soundSrc}
         >
-          {/* Clipped inner manuscript sheet: GPU-scrolled ruled lines, double margin rule, corner ticks */}
           <div className="pp-surface" aria-hidden="true">
             <div ref={rulesRef} className="pp-rules" />
             <span className="pp-corner pp-corner-tl" />
@@ -1766,10 +1538,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             <div ref={outRef} className="pp-out" />
           </div>
 
-          {/* Lớp mực ướt: ký tự đang được đầu bút "viết ra" */}
           <div ref={ghostsRef} className="pp-ghosts" aria-hidden="true" />
 
-          {/* Unclipped floating pencil layer (.pp-pen tracks caret ONLY; .pp-pen-fx animates around tip) */}
           <div ref={penRef} className="pp-pen" aria-hidden="true">
             <div ref={penFxRef} className="pp-pen-fx">
               <div ref={shadowRef} className="pp-pen-shadow" />
@@ -1782,15 +1552,12 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
                 xmlns="http://www.w3.org/2000/svg"
               >
               <defs>
-                {/* Dusty rose / aged cream-pink vintage rubber eraser */}
                 <linearGradient id={`${uid}-eraser`} x1="8" y1="8" x2="26" y2="8" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#EBC2B7" />
                   <stop offset="32%" stopColor="#DC9A91" />
                   <stop offset="72%" stopColor="#C4786F" />
                   <stop offset="100%" stopColor="#9C5750" />
                 </linearGradient>
-
-                {/* Antique brass ferrule metallic gradient */}
                 <linearGradient id={`${uid}-brass`} x1="7.5" y1="24" x2="26.5" y2="24" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#6D4E1A" />
                   <stop offset="22%" stopColor="#D7B25E" />
@@ -1799,8 +1566,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
                   <stop offset="88%" stopColor="#8A631F" />
                   <stop offset="100%" stopColor="#563B11" />
                 </linearGradient>
-
-                {/* Hexagonal barrel 3D facet gradients (vintage mustard-ochre lacquer) */}
                 <linearGradient id={`${uid}-facet-l`} x1="8" y1="78" x2="13.5" y2="78" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#D9A83A" />
                   <stop offset="55%" stopColor="#ECC15C" />
@@ -1816,16 +1581,12 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
                   <stop offset="65%" stopColor="#85560F" />
                   <stop offset="100%" stopColor="#6A430B" />
                 </linearGradient>
-
-                {/* Natural sharpened cedar wood cone */}
                 <linearGradient id={`${uid}-wood`} x1="9" y1="134" x2="25" y2="134" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#F1DAB8" />
                   <stop offset="38%" stopColor="#E4C193" />
                   <stop offset="75%" stopColor="#C89B67" />
                   <stop offset="100%" stopColor="#9E7345" />
                 </linearGradient>
-
-                {/* Faceted charcoal-graphite core point */}
                 <linearGradient id={`${uid}-lead`} x1="13.5" y1="152" x2="20.5" y2="152" gradientUnits="userSpaceOnUse">
                   <stop offset="0%" stopColor="#686872" />
                   <stop offset="40%" stopColor="#2F2F37" />
@@ -1833,7 +1594,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
                 </linearGradient>
               </defs>
 
-              {/* 1. Vintage Dusty-Rose / Aged Cream Eraser */}
               <path
                 d="M9 17V7.2C9 4 11.4 2 14.5 2H19.5C22.6 2 25 4 25 7.2V17H9Z"
                 fill={`url(#${uid}-eraser)`}
@@ -1849,7 +1609,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
               />
               <line x1="9.5" y1="14.2" x2="24.5" y2="14.2" stroke="#8E4E48" strokeWidth="0.6" opacity="0.55" />
 
-              {/* 2. Antique Brass Ferrule with Embossed Crimped Ridges & Crimson Enamel Accent */}
               <rect
                 x="7.8"
                 y="16.2"
@@ -1873,7 +1632,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
               <circle cx="17" cy="17.7" r="0.65" fill="#4D3510" opacity="0.65" />
               <circle cx="21.8" cy="17.7" r="0.65" fill="#4D3510" opacity="0.65" />
 
-              {/* 3. Hexagonal Painted Wooden Barrel (3 Distinct 3D Facets) */}
               <path d="M8 34.6H13.5V122.4Q10.75 125.2 8 122.4Z" fill={`url(#${uid}-facet-l)`} />
               <path d="M13.5 34.6H20.5V122.4Q17 125.8 13.5 122.4Z" fill={`url(#${uid}-facet-c)`} />
               <path d="M20.5 34.6H26V122.4Q23.25 125.2 20.5 122.4Z" fill={`url(#${uid}-facet-r)`} />
@@ -1919,7 +1677,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
               />
               <line x1="8" y1="34.6" x2="8" y2="122.4" stroke="#2B2115" strokeWidth="0.9" />
 
-              {/* 4. Natural Sharpened Cedar Wood Cone with Scalloped Hex Collar */}
               <path
                 d="M8 122.2Q10.75 125.4 13.5 122.2Q17 125.9 20.5 122.2Q23.25 125.4 26 122.2L19.9 145.6L14.1 145.6Z"
                 fill={`url(#${uid}-wood)`}
@@ -1932,7 +1689,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
               <line x1="21.2" y1="125.5" x2="18.6" y2="144.8" stroke="#8E6538" strokeWidth="0.5" opacity="0.6" />
               <line x1="9.6" y1="124.2" x2="14.7" y2="144.8" stroke="#FAF0DA" strokeWidth="0.6" opacity="0.55" />
 
-              {/* 5. Sharp Faceted Graphite Point converging to exact (17, 158) */}
               <path
                 d="M14.1 145.4Q17 146.5 19.9 145.4L17 158Z"
                 fill={`url(#${uid}-lead)`}
@@ -1945,7 +1701,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             </div>
           </div>
 
-          {/* Synchronized Vintage Editorial Glass Inkwell (Bottom-Right, Unclipped, Live Level) */}
           <div
             className="pp-ink"
             aria-hidden="true"
