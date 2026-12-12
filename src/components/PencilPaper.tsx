@@ -233,6 +233,302 @@ function isAnimatable(text: string, i: number): boolean {
   return !(next >= 0x300 && next <= 0x36f);
 }
 
+function nextCharIdx(v: string, idx: number): number {
+  if (idx >= v.length) return v.length;
+  const c = v.charCodeAt(idx);
+  return c >= 0xd800 && c <= 0xdbff && idx + 1 < v.length ? idx + 2 : idx + 1;
+}
+
+interface TextSeg {
+  node: Text;
+  start: number;
+  end: number;
+}
+
+interface CaretPoint {
+  x: number;
+  top: number;
+  bottom: number;
+  height: number;
+}
+
+function collectTextSegs(out: HTMLElement): TextSeg[] {
+  const segs: TextSeg[] = [];
+  const walker = document.createTreeWalker(out, NodeFilter.SHOW_TEXT);
+  let pos = 0;
+  let n: Node | null;
+  while ((n = walker.nextNode())) {
+    const parent = n.parentElement;
+    if (
+      parent &&
+      (parent.classList.contains('pp-tip') ||
+        parent.classList.contains('pp-tail-eol') ||
+        parent.classList.contains('ph'))
+    ) {
+      continue;
+    }
+    const len = n.textContent?.length ?? 0;
+    if (len > 0) {
+      segs.push({ node: n as Text, start: pos, end: pos + len });
+      pos += len;
+    }
+  }
+  return segs;
+}
+
+function locateInSegs(segs: TextSeg[], idx: number): { node: Text; offset: number } | null {
+  let lo = 0;
+  let hi = segs.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const s = segs[mid];
+    if (idx < s.start) {
+      hi = mid - 1;
+    } else if (idx >= s.end) {
+      lo = mid + 1;
+    } else {
+      return { node: s.node, offset: idx - s.start };
+    }
+  }
+  return null;
+}
+
+function getCharRect(segs: TextSeg[], range: Range, idx: number, v: string): DOMRect | null {
+  if (idx < 0 || idx >= v.length) return null;
+  let startIdx = idx;
+  const c0 = v.charCodeAt(startIdx);
+  if (c0 >= 0xdc00 && c0 <= 0xdfff && startIdx > 0) startIdx--;
+  const endIdx = nextCharIdx(v, startIdx);
+
+  const p1 = locateInSegs(segs, startIdx);
+  const p2 = locateInSegs(segs, endIdx - 1);
+  if (!p1 || !p2) return null;
+
+  range.setStart(p1.node, p1.offset);
+  range.setEnd(p2.node, Math.min(p2.node.data.length, p2.offset + 1));
+  const rects = range.getClientRects();
+  for (let i = rects.length - 1; i >= 0; i--) {
+    const r = rects[i];
+    if (r.height > 0) return r;
+  }
+  const fb = range.getBoundingClientRect();
+  return fb.height > 0 ? fb : null;
+}
+
+/**
+ * Đo chính xác vị trí con trỏ trong .pp-out bằng Range trực tiếp lên TextNode
+ * (không chèn ký tự lạ vào giữa từ nên không bao giờ làm lệch kerning hay xuống dòng).
+ */
+function measureCaretPoint(
+  out: HTMLElement,
+  v: string,
+  caretPos: number,
+  tipEl: HTMLElement | null
+): CaretPoint | null {
+  if (tipEl && tipEl.isConnected) {
+    const rects = tipEl.getClientRects();
+    const r = rects.length > 0 ? rects[rects.length - 1] : tipEl.getBoundingClientRect();
+    if (r.height > 0) {
+      return { x: r.left, top: r.top, bottom: r.bottom, height: r.height };
+    }
+  }
+
+  if (!v.length) return null;
+  const segs = collectTextSegs(out);
+  if (!segs.length) return null;
+  const range = document.createRange();
+  const pos = Math.max(0, Math.min(v.length, caretPos));
+
+  if (pos === 0 || v[pos - 1] === '\n') {
+    if (pos < v.length && v[pos] !== '\n') {
+      const rNext = getCharRect(segs, range, pos, v);
+      if (rNext) {
+        return { x: rNext.left, top: rNext.top, bottom: rNext.bottom, height: rNext.height };
+      }
+    }
+    return null;
+  }
+
+  const rPrev = getCharRect(segs, range, pos - 1, v);
+  const hasNextOnLineCandidate = pos < v.length && v[pos] !== '\n';
+  const rNext = hasNextOnLineCandidate ? getCharRect(segs, range, pos, v) : null;
+
+  if (rPrev && rNext) {
+    const wrapped = rNext.top > rPrev.top + Math.max(rPrev.height, rNext.height) * 0.45;
+    if (wrapped && (v[pos - 1] === ' ' || v[pos - 1] === '\t' || rPrev.width === 0)) {
+      return { x: rNext.left, top: rNext.top, bottom: rNext.bottom, height: rNext.height };
+    }
+    if (!wrapped && v[pos - 1] === ' ' && rPrev.width === 0) {
+      return { x: rNext.left, top: rNext.top, bottom: rNext.bottom, height: rNext.height };
+    }
+    return { x: rPrev.right, top: rPrev.top, bottom: rPrev.bottom, height: rPrev.height };
+  }
+
+  if (rPrev) {
+    return { x: rPrev.right, top: rPrev.top, bottom: rPrev.bottom, height: rPrev.height };
+  }
+  if (rNext) {
+    return { x: rNext.left, top: rNext.top, bottom: rNext.bottom, height: rNext.height };
+  }
+
+  for (let i = pos - 2; i >= 0; i--) {
+    if (v[i] === '\n') break;
+    const r = getCharRect(segs, range, i, v);
+    if (r) return { x: r.right, top: r.top, bottom: r.bottom, height: r.height };
+  }
+  return null;
+}
+
+/**
+ * Hit-test trực tiếp điểm click (clientX, clientY) lên văn bản đang hiển thị trong .pp-out.
+ * Trả về chỉ số ký tự chính xác theo mắt nhìn, hoặc null nếu click vào dòng trắng để textarea tự xử lý.
+ */
+function hitTestCaretIndex(
+  out: HTMLElement,
+  v: string,
+  clientX: number,
+  clientY: number
+): number | null {
+  if (!v.length) return 0;
+  const segs = collectTextSegs(out);
+  if (!segs.length) return null;
+
+  const vis: number[] = [];
+  for (let i = 0; i < v.length; i++) {
+    if (v[i] === '\n') continue;
+    const c = v.charCodeAt(i);
+    if (c >= 0xdc00 && c <= 0xdfff) continue;
+    vis.push(i);
+  }
+  if (!vis.length) return null;
+
+  const range = document.createRange();
+  const rectAt = (k: number): DOMRect | null => getCharRect(segs, range, vis[k], v);
+
+  const rFirst = rectAt(0);
+  const rLast = rectAt(vis.length - 1);
+  if (!rFirst || !rLast) return null;
+
+  if (clientY < rFirst.top - 8) {
+    return v[0] === '\n' ? null : 0;
+  }
+  if (clientY > rLast.bottom + 8) {
+    return v.endsWith('\n') ? null : v.length;
+  }
+
+  // Binary search tìm ký tự nằm trên hàng gần clientY nhất
+  let lo = 0;
+  let hi = vis.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const r = rectAt(mid);
+    if (!r) {
+      lo = mid + 1;
+      continue;
+    }
+    if (r.bottom < clientY) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+
+  let anchorK = lo;
+  let anchorR = rectAt(anchorK);
+  if (!anchorR && anchorK > 0) {
+    anchorK--;
+    anchorR = rectAt(anchorK);
+  }
+  if (!anchorR) return null;
+
+  // Nếu điểm click gần hàng ngay phía trên hơn thì chọn hàng trên
+  if (anchorK > 0) {
+    const prevR = rectAt(anchorK - 1);
+    if (prevR) {
+      const distCur = Math.abs((anchorR.top + anchorR.bottom) * 0.5 - clientY);
+      const distPrev = Math.abs((prevR.top + prevR.bottom) * 0.5 - clientY);
+      if (distPrev < distCur) {
+        anchorK--;
+        anchorR = prevR;
+      }
+    }
+  }
+
+  const lineMidY = (anchorR.top + anchorR.bottom) * 0.5;
+  const tol = Math.max(10, anchorR.height * 0.45);
+  // Click rơi vào khoảng trống dòng trắng (\n\n): nhường textarea xử lý
+  if (Math.abs(clientY - lineMidY) > tol + 8) {
+    return null;
+  }
+
+  // Tìm biên trái [lineStartK] của cùng dòng thị giác
+  let sLo = 0;
+  let sHi = anchorK;
+  while (sLo < sHi) {
+    const mid = (sLo + sHi) >> 1;
+    const r = rectAt(mid);
+    if (r && Math.abs((r.top + r.bottom) * 0.5 - lineMidY) <= tol) {
+      sHi = mid;
+    } else {
+      sLo = mid + 1;
+    }
+  }
+  const lineStartK = sLo;
+
+  // Tìm biên phải [lineEndK] của cùng dòng thị giác
+  let eLo = anchorK;
+  let eHi = vis.length - 1;
+  while (eLo < eHi) {
+    const mid = (eLo + eHi + 1) >> 1;
+    const r = rectAt(mid);
+    if (r && Math.abs((r.top + r.bottom) * 0.5 - lineMidY) <= tol) {
+      eLo = mid;
+    } else {
+      eHi = mid - 1;
+    }
+  }
+  const lineEndK = eLo;
+
+  const rStart = rectAt(lineStartK);
+  const rEnd = rectAt(lineEndK);
+  if (!rStart || !rEnd) return null;
+
+  if (clientX <= rStart.left) {
+    return vis[lineStartK];
+  }
+  if (clientX >= rEnd.right) {
+    const endCharIdx = vis[lineEndK];
+    const afterEnd = nextCharIdx(v, endCharIdx);
+    // Nếu cuối dòng wrap là dấu cách nối sang từ dòng dưới, dừng ở trước dấu cách để bút ở đúng cuối dòng này
+    if (v[endCharIdx] === ' ' && afterEnd < v.length && v[afterEnd] !== '\n') {
+      return endCharIdx;
+    }
+    return afterEnd;
+  }
+
+  // Binary search theo trục X trong dòng [lineStartK, lineEndK]
+  let xLo = lineStartK;
+  let xHi = lineEndK;
+  while (xLo < xHi) {
+    const mid = (xLo + xHi) >> 1;
+    const r = rectAt(mid);
+    if (!r) {
+      xLo = mid + 1;
+      continue;
+    }
+    if (r.right < clientX) {
+      xLo = mid + 1;
+    } else {
+      xHi = mid;
+    }
+  }
+
+  const rHit = rectAt(xLo);
+  if (!rHit) return vis[xLo];
+  const midX = (rHit.left + rHit.right) * 0.5;
+  return clientX < midX ? vis[xLo] : nextCharIdx(v, vis[xLo]);
+}
+
 function strokePoint(s: Stroke, p: number): { x: number; y: number } {
   const w = s.box ? s.box.w : 10;
   const ch = s.ch;
@@ -339,6 +635,7 @@ function stepPen(sim: PenSim, goalX: number, goalY: number, hover: number, h: nu
 const PENCIL_PAPER_STYLES = `
 .pp{position:relative;min-height:440px;background:#fbf6e8;border:1.5px solid #2b2418;box-shadow:4px 4px 0 #2b2418;overflow:visible;}
 .pp.pp-compact{min-height:0;}
+.pp.pp-compact::before{content:"";position:absolute;left:68px;right:1px;top:0;height:42px;z-index:4;pointer-events:none;background:linear-gradient(to bottom,#fbf6e8 72%,rgba(251,246,232,0) 100%);}
 .pp-scroll{position:relative;min-height:440px;}
 .pp.pp-compact .pp-scroll{min-height:0;height:100%;overflow:hidden;}
 .pp-surface{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;background-color:#fbf6e8;background-image:radial-gradient(ellipse at 50% 42%, transparent 58%, rgba(132,102,58,0.09) 100%);}
@@ -351,31 +648,39 @@ const PENCIL_PAPER_STYLES = `
 .pp-corner-tr{top:6px;right:6px;border-top:1px solid #9e8d71;border-right:1px solid #9e8d71;}
 .pp-corner-bl{bottom:6px;left:6px;border-bottom:1px solid #9e8d71;border-left:1px solid #9e8d71;}
 .pp-corner-br{bottom:6px;right:6px;border-bottom:1px solid #9e8d71;border-right:1px solid #9e8d71;}
-.pp-no{position:absolute;right:16px;top:11px;z-index:2;font:700 10.5px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;color:#8a7659;background:rgba(251,246,232,0.85);border:1px solid #b5a383;box-shadow:inset 0 0 0 1px rgba(181,163,131,0.35);padding:2px 7px;transform:rotate(2deg);pointer-events:none;user-select:none;}
-.pp-head{position:absolute;left:78px;top:13px;z-index:2;font:italic 600 13px 'Playfair Display',Georgia,serif;letter-spacing:0.02em;color:#8f7e64;pointer-events:none;user-select:none;}
-.pp-out{position:relative;z-index:2;padding:63px 28px 66px 78px;font:600 25px/36px 'Caveat',cursive;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;box-sizing:border-box;min-height:440px;margin-top:-1px;color:#383840;pointer-events:none;user-select:none;}
+.pp-no{position:absolute;right:16px;top:11px;z-index:5;font:700 10.5px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;color:#8a7659;background:rgba(251,246,232,0.92);border:1px solid #b5a383;box-shadow:inset 0 0 0 1px rgba(181,163,131,0.35);padding:2px 7px;transform:rotate(2deg);pointer-events:none;user-select:none;}
+.pp-head{position:absolute;left:78px;top:13px;z-index:5;font:italic 600 13px 'Playfair Display',Georgia,serif;letter-spacing:0.02em;color:#8f7e64;pointer-events:none;user-select:none;}
+.pp .pp-out,.pp .pp-ta{margin:0;border:0;padding:63px 28px 66px 78px;font:600 25px/36px 'Caveat',cursive;font-style:normal;font-variant:normal;font-kerning:normal;font-variant-ligatures:normal;letter-spacing:0;word-spacing:0;text-align:left;text-indent:0;text-transform:none;tab-size:4;direction:ltr;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;box-sizing:border-box;}
+.pp .pp-out{position:relative;z-index:2;min-height:440px;color:#383840;pointer-events:none;user-select:none;}
 .pp.pp-compact .pp-out{min-height:100%;padding:51px 26px 48px 74px;will-change:transform;}
 .pp-out span.pp-wet{color:transparent}
 .pp-ghosts{position:absolute;left:0;top:0;width:0;height:0;z-index:3;pointer-events:none;user-select:none;}
 .pp-ghosts span{position:absolute;display:block;white-space:pre;color:#1d1d24;clip-path:inset(0 100% 0 0);}
 .pp-out .ph{color:#b4a588;font-weight:500}
-.pp-tip{display:inline;font-style:normal;letter-spacing:0;pointer-events:none}
+.pp-tip,.pp-tail-eol{display:inline;font-style:normal;letter-spacing:0;pointer-events:none}
 .pp-pen{position:absolute;left:0;top:0;width:0;height:0;z-index:20;pointer-events:none;overflow:visible;will-change:transform;}
 .pp-pen-fx{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none;overflow:visible;opacity:0;will-change:transform,opacity;}
 .pp-pen-shadow{position:absolute;left:-4px;top:-5px;width:96px;height:14px;transform-origin:5px 50%;border-radius:999px;background:radial-gradient(ellipse at 14% 50%, rgba(35,26,15,0.32) 0%, rgba(35,26,15,0.14) 44%, rgba(35,26,15,0) 78%);pointer-events:none;will-change:transform,opacity;}
 .pp-pen-svg{position:absolute;left:-15px;bottom:0;width:30px;height:142px;overflow:visible;transform-origin:15px 100%;pointer-events:none;will-change:transform;}
-.pp-ink{position:absolute;right:14px;bottom:12px;width:42px;height:52px;z-index:2;pointer-events:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+.pp-ink{position:absolute;right:14px;bottom:12px;width:42px;height:52px;z-index:7;pointer-events:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
 .pp-ink svg{width:100%;height:100%;display:block;overflow:visible;}
-.pp-ta{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:5;resize:none;border:0;cursor:text;padding:63px 28px 66px 78px;font:600 25px/36px 'Caveat',cursive;overflow:hidden;box-sizing:border-box;background:transparent;outline:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+.pp .pp-ta{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:6;resize:none;cursor:text;overflow:hidden;background:transparent;outline:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
 .pp.pp-compact .pp-ta{padding:51px 26px 48px 74px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;}
-.pp.pp-compact .pp-ta::-webkit-scrollbar{display:none;}
+.pp.pp-compact .pp-ta::-webkit-scrollbar{width:0;height:0;display:none;}
 `;
 
 let pencilStylesInjected = false;
 function ensurePencilPaperStyles(): void {
-  if (pencilStylesInjected || typeof document === 'undefined') return;
+  if (typeof document === 'undefined') return;
+  const existing = document.getElementById('me-pencil-paper-styles');
+  if (existing) {
+    if (!pencilStylesInjected) {
+      existing.textContent = PENCIL_PAPER_STYLES;
+      pencilStylesInjected = true;
+    }
+    return;
+  }
   pencilStylesInjected = true;
-  if (document.getElementById('me-pencil-paper-styles')) return;
   const styleEl = document.createElement('style');
   styleEl.id = 'me-pencil-paper-styles';
   styleEl.textContent = PENCIL_PAPER_STYLES;
@@ -459,7 +764,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
     const tipMeasureRafRef = useRef<number>(0);
     const lastSyncScrollTopRef = useRef<number>(-1);
     const wakeLoopRef = useRef<(() => void) | null>(null);
-    // FIX 2: khi layout đổi (compact <-> thường), đặt bút xuống thẳng chỗ mới, không bay từ chỗ cũ
     const snapNextPlaceRef = useRef(false);
     const renderManuscriptRef = useRef<
       ((emitChange: boolean, allowScrollAdjust?: boolean, measureSync?: boolean) => void) | null
@@ -481,8 +785,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       penPhase: 'hidden' as 'hidden' | 'entering' | 'writing' | 'leaving',
       enterElapsed: 0,
       leaveElapsed: 0,
-      // FIX 1: điểm đặt bút bị đóng băng trong lúc bút đang nhấc lên (leaving)
       frozen: null as { x: number; y: number } | null,
+      pointerDown: null as { x: number; y: number } | null,
       pressPos: 0,
       pressVel: 0,
       lastKey: 0,
@@ -604,69 +908,76 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
     };
 
     /**
-     * Strict Read-Then-Write in-flow tip measurement.
+     * Strict Read-Then-Write measurement of caret and active stroke boxes.
      * NEVER runs inside the physics rAF loop.
      */
-    const placeTip = (tipEl?: Element | null, allowScrollAdjust = false) => {
+    const placeTip = (tipEl?: HTMLElement | null, allowScrollAdjust = false) => {
       const root = rootRef.current;
       const out = outRef.current;
       const ta = taRef.current;
-      if (!root || !out) return;
-      const tip = tipEl || tipElRef.current || out.querySelector('.pp-tip');
-      if (!tip || !tip.isConnected) return;
+      if (!root || !out || !ta) return;
+
+      const maxH = compactMaxHeightRef.current;
+      if (!maxH && ta.scrollTop !== 0) {
+        ta.scrollTop = 0;
+      }
+      const prevScrollTop = maxH ? ta.scrollTop : 0;
+      applyScrollTransforms(prevScrollTop);
 
       // Phase 1: Batch DOM layout reads first
       const b = root.getBoundingClientRect();
       if (b.width === 0) return;
-      const tipRects = tip.getClientRects();
-      const a = tipRects.length > 0 ? tipRects[tipRects.length - 1] : tip.getBoundingClientRect();
-      if (a.height === 0 && a.width === 0 && a.top === 0 && a.left === 0) return;
+
+      const st = engineRef.current;
+      const anchorEl = tipEl ?? tipElRef.current;
+      const caretPt = measureCaretPoint(out, ta.value, st.caretPos, anchorEl);
+      if (!caretPt) return;
+
+      const scaleX = root.offsetWidth > 0 ? b.width / root.offsetWidth : 1;
+      const scaleY = root.offsetHeight > 0 ? b.height / root.offsetHeight : 1;
 
       const layer = ghostsRef.current;
       const origin = layer ? layer.getBoundingClientRect() : b;
       const measured: { s: Stroke; r: DOMRect }[] = [];
-      engineRef.current.live.forEach((s) => {
+      st.live.forEach((s) => {
         const r = s.span?.isConnected ? s.span.getClientRects()[0] : undefined;
         if (r) measured.push({ s, r });
       });
       const cs = measured.length ? window.getComputedStyle(out) : null;
       const font = cs ? `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}` : '';
-      const maxH = compactMaxHeightRef.current;
-      const prevScrollTop = maxH && ta ? ta.scrollTop : 0;
-      const maxScrollTop =
-        maxH && ta ? Math.max(0, ta.scrollHeight - ta.clientHeight) : 0;
+      const maxScrollTop = maxH ? Math.max(0, ta.scrollHeight - ta.clientHeight) : 0;
 
       // Phase 2: Compute compact scroll adjustment arithmetically (clamped to actual bounds)
       let nextScrollTop = prevScrollTop;
       let deltaScroll = 0;
-      if (allowScrollAdjust && maxH && ta) {
-        const relBottom = a.bottom - b.top;
-        const relTop = a.top - b.top;
+      if (allowScrollAdjust && maxH) {
+        const relBottom = (caretPt.bottom - b.top) / scaleY;
+        const relTop = (caretPt.top - b.top) / scaleY;
         if (relBottom > maxH - 24) {
           nextScrollTop = Math.min(maxScrollTop, prevScrollTop + (relBottom - (maxH - 34)));
           deltaScroll = nextScrollTop - prevScrollTop;
           ta.scrollTop = nextScrollTop;
-        } else if (relTop < 32 && prevScrollTop > 0) {
-          nextScrollTop = Math.max(0, prevScrollTop - (36 - relTop));
+        } else if (relTop < 44 && prevScrollTop > 0) {
+          nextScrollTop = Math.max(0, prevScrollTop - (48 - relTop));
           deltaScroll = nextScrollTop - prevScrollTop;
           ta.scrollTop = nextScrollTop;
         }
       }
       applyScrollTransforms(nextScrollTop);
 
-      const st = engineRef.current;
-      const rawTy = a.top + a.height * 0.76 - deltaScroll - origin.top;
-      st.tx = a.left - origin.left;
+      const rawTy =
+        (caretPt.top + caretPt.height * 0.76 - origin.top) / scaleY - deltaScroll;
+      st.tx = (caretPt.x - origin.left) / scaleX;
       st.ty = maxH ? Math.max(28, Math.min(maxH - 14, rawTy)) : rawTy;
 
       const measuredAt = performance.now();
       measured.forEach(({ s, r }) => {
         const firstTime = !s.box;
         s.box = {
-          x: r.left - origin.left,
-          y: r.top - deltaScroll - origin.top,
-          w: r.width,
-          h: r.height
+          x: (r.left - origin.left) / scaleX,
+          y: (r.top - origin.top) / scaleY - deltaScroll,
+          w: r.width / scaleX,
+          h: r.height / scaleY
         };
         if (firstTime && s.start < measuredAt) s.start = measuredAt;
         if (s.kind !== 'write' || !layer) return;
@@ -682,7 +993,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         g.top = `${s.box.y}px`;
       });
 
-      // FIX 2: layout vừa đổi -> đặt bút xuống chỗ mới ngay, không trượt từ toạ độ cũ
       if (snapNextPlaceRef.current) {
         snapNextPlaceRef.current = false;
         st.sim.ready = false;
@@ -702,8 +1012,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       }
       tipMeasureRafRef.current = requestAnimationFrame(() => {
         tipMeasureRafRef.current = 0;
-        const ta = taRef.current;
-        applyScrollTransforms(compactMaxHeightRef.current && ta ? ta.scrollTop : 0);
         placeTip(tipElRef.current, allowScrollAdjust);
         wakeLoopRef.current?.();
       });
@@ -890,8 +1198,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
     };
 
     /**
-     * Renders manuscript overlay in-flow with <i class="pp-tip"> at exact caretPos.
-     * Coalesces dried text into plain TextNodes; only characters still being written get a span.
+     * Renders manuscript overlay cleanly without inserting zero-width characters inside words.
+     * Only inserts an empty-line anchor (<i class="pp-tip">) when text is empty or caret sits on a blank line.
      */
     const renderManuscript = (
       emitChange: boolean,
@@ -916,7 +1224,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         st.renderedCaretPos = 0;
         tipEl = document.createElement('i');
         tipEl.className = 'pp-tip';
-        tipEl.textContent = '\uFEFF';
+        tipEl.textContent = '\u200B';
         frag.appendChild(tipEl);
 
         const ph = document.createElement('span');
@@ -931,6 +1239,12 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             : Math.max(0, Math.min(v.length, st.caretPos));
         st.caretPos = caretPos;
         st.renderedCaretPos = caretPos;
+
+        const caretOnEmptyLine =
+          (caretPos === 0 && v[0] === '\n') ||
+          (caretPos > 0 &&
+            v[caretPos - 1] === '\n' &&
+            (caretPos === v.length || v[caretPos] === '\n'));
 
         const appendSlice = (start: number, end: number) => {
           let plainStart = start;
@@ -954,14 +1268,24 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           flushPlain(end);
         };
 
-        appendSlice(0, caretPos);
+        if (caretOnEmptyLine) {
+          appendSlice(0, caretPos);
+          tipEl = document.createElement('i');
+          tipEl.className = 'pp-tip';
+          tipEl.textContent = '\u200B';
+          frag.appendChild(tipEl);
+          appendSlice(caretPos, v.length);
+        } else {
+          appendSlice(0, v.length);
+        }
 
-        tipEl = document.createElement('i');
-        tipEl.className = 'pp-tip';
-        tipEl.textContent = '\uFEFF';
-        frag.appendChild(tipEl);
-
-        appendSlice(caretPos, v.length);
+        // Giữ chiều cao dòng trống cuối cùng khớp với <textarea>
+        if (v.endsWith('\n') && !(caretOnEmptyLine && caretPos === v.length)) {
+          const tail = document.createElement('i');
+          tail.className = 'pp-tail-eol';
+          tail.textContent = '\u200B';
+          frag.appendChild(tail);
+        }
       }
 
       out.textContent = '';
@@ -973,7 +1297,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           cancelAnimationFrame(tipMeasureRafRef.current);
           tipMeasureRafRef.current = 0;
         }
-        applyScrollTransforms(compactMaxHeightRef.current ? ta.scrollTop : 0);
         placeTip(tipEl, allowScrollAdjust);
       } else {
         schedulePlaceTip(allowScrollAdjust);
@@ -1008,7 +1331,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [targetWords]);
 
-    // Controlled value sync guard: ignores delayed parent debounce echoes, applies genuine external resets
+    // Controlled value sync guard
     useEffect(() => {
       if (value === undefined) return;
       if (value === lastEmittedValueRef.current) return;
@@ -1022,7 +1345,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         return;
       }
 
-      // If user is actively typing ahead while an older prefix transition commits, never clobber user text
       if (document.activeElement === ta && value.length > 0 && ta.value.startsWith(value)) {
         return;
       }
@@ -1055,6 +1377,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       st.enterElapsed = 0;
       st.leaveElapsed = 0;
       st.frozen = null;
+      st.pointerDown = null;
       st.pressPos = 0;
       st.pressVel = 0;
       st.sim = createPenSim();
@@ -1082,7 +1405,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       let rafId = 0;
       let lastFrameTime = performance.now();
 
-      // FIX 3: đo lại vị trí đầu bút sau khi layout đã ổn định (bàn phím ảo, resize, animation của cha)
       let settleT: ReturnType<typeof setTimeout> | null = null;
       const settle = (delay: number, allowScroll = false) => {
         if (settleT) clearTimeout(settleT);
@@ -1145,7 +1467,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         const h = dt / steps;
         for (let i = 1; i <= steps; i++) {
           const t = now - (steps - i) * h * 1000;
-          // FIX 1: trong lúc nhấc bút, giữ nguyên điểm đặt bút, không bám theo toạ độ đo mới
           const goal =
             st.penPhase === 'leaving' && st.frozen
               ? { x: st.frozen.x, y: st.frozen.y, writing: false }
@@ -1197,7 +1518,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             } else {
               st.penPhase = 'leaving';
               st.leaveElapsed = 0;
-              // FIX 1: chốt điểm đặt bút hiện tại
               st.frozen = { x: sim.tipX, y: sim.tipY };
             }
           }
@@ -1259,6 +1579,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       const wakePenForTyping = (withPressImpulse: boolean) => {
         const now = performance.now();
         st.lastKey = now;
+        st.frozen = null;
         if (st.penPhase === 'hidden') {
           st.penPhase = 'entering';
           st.enterElapsed = 0;
@@ -1267,8 +1588,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           const leaveProg = Math.min(1, st.leaveElapsed / PEN_LEAVE_MS);
           st.penPhase = 'entering';
           st.enterElapsed = Math.max(0, (1 - leaveProg) * PEN_ENTER_MS * 0.45);
-          // FIX 1: bút quay lại viết -> bỏ chốt điểm đặt bút
-          st.frozen = null;
         }
         if (withPressImpulse && !st.reducedMotion) {
           st.pressVel = Math.min(40, Math.max(20, st.pressVel + 28));
@@ -1285,7 +1604,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
         if (changed) {
           st.rub = nextVal.length < st.prev.length;
-          // Bút đang ẩn: cho nó kịp hạ xuống rồi mới ra mực
           if (wasHidden || (st.penPhase === 'entering' && st.enterElapsed < 40)) {
             st.queueEnd = Math.max(st.queueEnd, now + 70);
           }
@@ -1293,7 +1611,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           st.prev = nextVal;
         }
 
-        // Đo xong vị trí con trỏ & ký tự mới TRƯỚC khi đánh thức loop bút
         renderManuscript(emitChange, allowScrollAdjust, needsSyncMeasure);
 
         if (changed) {
@@ -1301,25 +1618,30 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           triggerScratch();
         }
 
-        // FIX 3: đo lại lần nữa khi layout đã yên (bàn phím ảo / scroll trễ)
         settle(180, Boolean(compactMaxHeightRef.current));
       };
 
-      const syncCaretFromTextarea = () => {
+      const syncCaretFromTextarea = (explicitNav = false) => {
         if (st.isComposing || document.activeElement !== ta) return;
+        if (!explicitNav && st.pointerDown) return;
+
         const pos =
           typeof ta.selectionEnd === 'number'
             ? Math.max(0, Math.min(ta.value.length, ta.selectionEnd))
             : ta.value.length;
-        if (pos !== st.renderedCaretPos) {
-          // FIX 5: tap vào giấy khi bút đang ẩn -> hiện bút đúng chỗ con trỏ
-          const wasHidden = st.penPhase === 'hidden';
-          renderManuscript(false, false, wasHidden);
-          if (wasHidden) wakePenForTyping(false);
+        const moved = pos !== st.renderedCaretPos;
+        const needsWake = explicitNav || (moved && st.penPhase !== 'writing');
+
+        if (moved) {
+          st.caretPos = pos;
+          renderManuscript(false, false, true);
         } else {
-          schedulePlaceTip(false);
+          placeTip(tipElRef.current, false);
         }
-        if (st.penPhase !== 'hidden') {
+
+        if (needsWake || (moved && st.penPhase === 'writing')) {
+          wakePenForTyping(false);
+        } else if (st.penPhase !== 'hidden') {
           ensureLoopRunning();
         }
       };
@@ -1350,24 +1672,75 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
       const handleKeyDownNative = (e: KeyboardEvent) => {
         ensurePencilLoopAudio(true);
-        // Không gọi wakePenForTyping ở keydown để tránh đánh thức bút ở tọa độ cũ trước khi input cập nhật
         onKeyDownRef.current?.(e as unknown as React.KeyboardEvent<HTMLTextAreaElement>);
       };
 
       const handleKeyUpCaret = (e: KeyboardEvent) => {
         onKeyUpRef.current?.(e as unknown as React.KeyboardEvent<HTMLTextAreaElement>);
         if (!st.isComposing && NAVIGATION_KEYS.has(e.key)) {
-          syncCaretFromTextarea();
+          syncCaretFromTextarea(true);
         }
       };
 
-      const handlePointerGesture = () => {
+      const handlePointerDown = (e: PointerEvent) => {
         ensurePencilLoopAudio(true);
+        st.pointerDown = { x: e.clientX, y: e.clientY };
+      };
+
+      const handleWindowPointerEnd = () => {
+        if (st.pointerDown) {
+          st.pointerDown = null;
+        }
+      };
+
+      const handleClick = (e: MouseEvent) => {
+        const down = st.pointerDown;
+        st.pointerDown = null;
+        if (st.isComposing) return;
+
+        const out = outRef.current;
+        const isSingleClick =
+          e.detail <= 1 &&
+          ta.selectionStart === ta.selectionEnd &&
+          (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6);
+
+        if (out && isSingleClick) {
+          if (!compactMaxHeightRef.current && ta.scrollTop !== 0) {
+            ta.scrollTop = 0;
+          }
+          applyScrollTransforms(compactMaxHeightRef.current ? ta.scrollTop : 0);
+          const visualIdx = hitTestCaretIndex(out, ta.value, e.clientX, e.clientY);
+          if (visualIdx !== null && visualIdx !== ta.selectionEnd) {
+            try {
+              ta.setSelectionRange(visualIdx, visualIdx);
+            } catch {
+              // Ignore if element is not selectable
+            }
+          }
+        }
+
+        syncCaretFromTextarea(true);
+      };
+
+      const handleFocus = () => {
+        if (!st.pointerDown) {
+          syncCaretFromTextarea(false);
+        }
+      };
+
+      const handleSelectionChange = () => {
+        if (!st.isComposing && !st.pointerDown && document.activeElement === ta) {
+          syncCaretFromTextarea(false);
+        }
       };
 
       const handleTaScroll = () => {
-        const scrollTop = compactMaxHeightRef.current ? ta.scrollTop : 0;
-        applyScrollTransforms(scrollTop);
+        if (!compactMaxHeightRef.current) {
+          if (ta.scrollTop !== 0) ta.scrollTop = 0;
+          applyScrollTransforms(0);
+          return;
+        }
+        applyScrollTransforms(ta.scrollTop);
         schedulePlaceTip(false);
         if (st.penPhase !== 'hidden') {
           ensureLoopRunning();
@@ -1375,11 +1748,11 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       };
 
       const handleBlur = () => {
+        st.pointerDown = null;
         if (st.isComposing) {
           st.isComposing = false;
           renderManuscript(true, false, false);
         }
-        // FIX 4: hết gõ -> nhấc bút ngay khi các nét đã viết xong
         st.lastKey = 0;
         onBlurRef.current?.();
       };
@@ -1404,7 +1777,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         }
       };
 
-      // FIX 3: các sự kiện làm layout đổi mà không đi qua input
       const onViewportChange = () => settle(120);
       const onAncestorAnim = (e: Event) => {
         const el = e.target;
@@ -1413,6 +1785,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
       window.addEventListener('pointerdown', handleWindowUnlock, { capture: true, passive: true });
       window.addEventListener('keydown', handleWindowUnlock, { capture: true, passive: true });
+      window.addEventListener('pointercancel', handleWindowPointerEnd, { passive: true });
 
       window.addEventListener('resize', onViewportChange);
       window.addEventListener('orientationchange', onViewportChange);
@@ -1426,13 +1799,12 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       ta.addEventListener('input', handleInput);
       ta.addEventListener('keydown', handleKeyDownNative);
       ta.addEventListener('keyup', handleKeyUpCaret);
-      ta.addEventListener('pointerdown', handlePointerGesture, { passive: true });
-      ta.addEventListener('focus', syncCaretFromTextarea);
-      ta.addEventListener('mouseup', syncCaretFromTextarea);
-      ta.addEventListener('click', syncCaretFromTextarea);
+      ta.addEventListener('pointerdown', handlePointerDown, { passive: true });
+      ta.addEventListener('focus', handleFocus);
+      ta.addEventListener('click', handleClick);
       ta.addEventListener('scroll', handleTaScroll, { passive: true });
       ta.addEventListener('blur', handleBlur);
-      document.addEventListener('selectionchange', syncCaretFromTextarea);
+      document.addEventListener('selectionchange', handleSelectionChange);
       document.addEventListener('visibilitychange', handleVisibilityChange);
 
       let ro: ResizeObserver | null = null;
@@ -1500,6 +1872,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
         window.removeEventListener('pointerdown', handleWindowUnlock, true);
         window.removeEventListener('keydown', handleWindowUnlock, true);
+        window.removeEventListener('pointercancel', handleWindowPointerEnd);
         window.removeEventListener('resize', onViewportChange);
         window.removeEventListener('orientationchange', onViewportChange);
         window.visualViewport?.removeEventListener('resize', onViewportChange);
@@ -1511,13 +1884,12 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         ta.removeEventListener('input', handleInput);
         ta.removeEventListener('keydown', handleKeyDownNative);
         ta.removeEventListener('keyup', handleKeyUpCaret);
-        ta.removeEventListener('pointerdown', handlePointerGesture);
-        ta.removeEventListener('focus', syncCaretFromTextarea);
-        ta.removeEventListener('mouseup', syncCaretFromTextarea);
-        ta.removeEventListener('click', syncCaretFromTextarea);
+        ta.removeEventListener('pointerdown', handlePointerDown);
+        ta.removeEventListener('focus', handleFocus);
+        ta.removeEventListener('click', handleClick);
         ta.removeEventListener('scroll', handleTaScroll);
         ta.removeEventListener('blur', handleBlur);
-        document.removeEventListener('selectionchange', syncCaretFromTextarea);
+        document.removeEventListener('selectionchange', handleSelectionChange);
         document.removeEventListener('visibilitychange', handleVisibilityChange);
         if (ro) ro.disconnect();
       };
@@ -1564,7 +1936,6 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         ta.scrollTop = 0;
       }
       applyScrollTransforms(compactMaxHeight && ta ? ta.scrollTop : 0);
-      // FIX 2: chế độ compact vừa bật/tắt -> lần đo tiếp theo đặt bút thẳng tại chỗ mới
       snapNextPlaceRef.current = true;
       schedulePlaceTip(Boolean(compactMaxHeight));
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1613,152 +1984,147 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
               >
-              <defs>
-                <linearGradient id={`${uid}-eraser`} x1="8" y1="8" x2="26" y2="8" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#EBC2B7" />
-                  <stop offset="32%" stopColor="#DC9A91" />
-                  <stop offset="72%" stopColor="#C4786F" />
-                  <stop offset="100%" stopColor="#9C5750" />
-                </linearGradient>
-                <linearGradient id={`${uid}-brass`} x1="7.5" y1="24" x2="26.5" y2="24" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#6D4E1A" />
-                  <stop offset="22%" stopColor="#D7B25E" />
-                  <stop offset="44%" stopColor="#F5E19E" />
-                  <stop offset="68%" stopColor="#B88B35" />
-                  <stop offset="88%" stopColor="#8A631F" />
-                  <stop offset="100%" stopColor="#563B11" />
-                </linearGradient>
-                <linearGradient id={`${uid}-facet-l`} x1="8" y1="78" x2="13.5" y2="78" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#D9A83A" />
-                  <stop offset="55%" stopColor="#ECC15C" />
-                  <stop offset="100%" stopColor="#DFAD3D" />
-                </linearGradient>
-                <linearGradient id={`${uid}-facet-c`} x1="13.5" y1="78" x2="20.5" y2="78" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#CF9726" />
-                  <stop offset="50%" stopColor="#C48B1E" />
-                  <stop offset="100%" stopColor="#B37B17" />
-                </linearGradient>
-                <linearGradient id={`${uid}-facet-r`} x1="20.5" y1="78" x2="26" y2="78" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#9E6B15" />
-                  <stop offset="65%" stopColor="#85560F" />
-                  <stop offset="100%" stopColor="#6A430B" />
-                </linearGradient>
-                <linearGradient id={`${uid}-wood`} x1="9" y1="134" x2="25" y2="134" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#F1DAB8" />
-                  <stop offset="38%" stopColor="#E4C193" />
-                  <stop offset="75%" stopColor="#C89B67" />
-                  <stop offset="100%" stopColor="#9E7345" />
-                </linearGradient>
-                <linearGradient id={`${uid}-lead`} x1="13.5" y1="152" x2="20.5" y2="152" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#686872" />
-                  <stop offset="40%" stopColor="#2F2F37" />
-                  <stop offset="100%" stopColor="#141418" />
-                </linearGradient>
-              </defs>
+                <defs>
+                  <linearGradient id={`${uid}-eraser`} x1="8" y1="8" x2="26" y2="8" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#EBC2B7" />
+                    <stop offset="32%" stopColor="#DC9A91" />
+                    <stop offset="72%" stopColor="#C4786F" />
+                    <stop offset="100%" stopColor="#9C5750" />
+                  </linearGradient>
+                  <linearGradient id={`${uid}-brass`} x1="7.5" y1="24" x2="26.5" y2="24" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#6D4E1A" />
+                    <stop offset="22%" stopColor="#D7B25E" />
+                    <stop offset="44%" stopColor="#F5E19E" />
+                    <stop offset="68%" stopColor="#B88B35" />
+                    <stop offset="88%" stopColor="#8A631F" />
+                    <stop offset="100%" stopColor="#563B11" />
+                  </linearGradient>
+                  <linearGradient id={`${uid}-facet-l`} x1="8" y1="78" x2="13.5" y2="78" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#D9A83A" />
+                    <stop offset="55%" stopColor="#ECC15C" />
+                    <stop offset="100%" stopColor="#DFAD3D" />
+                  </linearGradient>
+                  <linearGradient id={`${uid}-facet-c`} x1="13.5" y1="78" x2="20.5" y2="78" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#CF9726" />
+                    <stop offset="50%" stopColor="#C48B1E" />
+                    <stop offset="100%" stopColor="#B37B17" />
+                  </linearGradient>
+                  <linearGradient id={`${uid}-facet-r`} x1="20.5" y1="78" x2="26" y2="78" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#9E6B15" />
+                    <stop offset="65%" stopColor="#85560F" />
+                    <stop offset="100%" stopColor="#6A430B" />
+                  </linearGradient>
+                  <linearGradient id={`${uid}-wood`} x1="9" y1="134" x2="25" y2="134" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#F1DAB8" />
+                    <stop offset="38%" stopColor="#E4C193" />
+                    <stop offset="75%" stopColor="#C89B67" />
+                    <stop offset="100%" stopColor="#9E7345" />
+                  </linearGradient>
+                  <linearGradient id={`${uid}-lead`} x1="13.5" y1="152" x2="20.5" y2="152" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#686872" />
+                    <stop offset="40%" stopColor="#2F2F37" />
+                    <stop offset="100%" stopColor="#141418" />
+                  </linearGradient>
+                </defs>
 
-              <path
-                d="M9 17V7.2C9 4 11.4 2 14.5 2H19.5C22.6 2 25 4 25 7.2V17H9Z"
-                fill={`url(#${uid}-eraser)`}
-                stroke="#3A261E"
-                strokeWidth="0.9"
-              />
-              <path
-                d="M11.8 5.2C12.8 4.1 14.3 3.7 16 3.7"
-                stroke="#F6DCD5"
-                strokeWidth="1.1"
-                strokeLinecap="round"
-                opacity="0.72"
-              />
-              <line x1="9.5" y1="14.2" x2="24.5" y2="14.2" stroke="#8E4E48" strokeWidth="0.6" opacity="0.55" />
-
-              <rect
-                x="7.8"
-                y="16.2"
-                width="18.4"
-                height="18.4"
-                rx="1.2"
-                fill={`url(#${uid}-brass)`}
-                stroke="#2B2012"
-                strokeWidth="0.95"
-              />
-              <rect x="8.3" y="23.6" width="17.4" height="3.2" fill="#9E2422" opacity="0.9" />
-              <line x1="8.3" y1="23.6" x2="25.7" y2="23.6" stroke="#531413" strokeWidth="0.55" />
-              <line x1="8.3" y1="26.8" x2="25.7" y2="26.8" stroke="#F4DF9B" strokeWidth="0.55" opacity="0.7" />
-              <line x1="8.2" y1="19.2" x2="25.8" y2="19.2" stroke="#4D3510" strokeWidth="0.85" />
-              <line x1="8.2" y1="20.1" x2="25.8" y2="20.1" stroke="#FAF0BC" strokeWidth="0.6" opacity="0.75" />
-              <line x1="8.2" y1="21.5" x2="25.8" y2="21.5" stroke="#4D3510" strokeWidth="0.75" />
-              <line x1="8.2" y1="29.4" x2="25.8" y2="29.4" stroke="#4D3510" strokeWidth="0.85" />
-              <line x1="8.2" y1="30.3" x2="25.8" y2="30.3" stroke="#FAF0BC" strokeWidth="0.6" opacity="0.75" />
-              <line x1="8.2" y1="32.2" x2="25.8" y2="32.2" stroke="#4D3510" strokeWidth="0.8" />
-              <circle cx="12.2" cy="17.7" r="0.65" fill="#4D3510" opacity="0.65" />
-              <circle cx="17" cy="17.7" r="0.65" fill="#4D3510" opacity="0.65" />
-              <circle cx="21.8" cy="17.7" r="0.65" fill="#4D3510" opacity="0.65" />
-
-              <path d="M8 34.6H13.5V122.4Q10.75 125.2 8 122.4Z" fill={`url(#${uid}-facet-l)`} />
-              <path d="M13.5 34.6H20.5V122.4Q17 125.8 13.5 122.4Z" fill={`url(#${uid}-facet-c)`} />
-              <path d="M20.5 34.6H26V122.4Q23.25 125.2 20.5 122.4Z" fill={`url(#${uid}-facet-r)`} />
-
-              <line x1="13.5" y1="35" x2="13.5" y2="122.5" stroke="#F8E194" strokeWidth="0.7" opacity="0.78" />
-              <line x1="20.5" y1="35" x2="20.5" y2="122.5" stroke="#6B460C" strokeWidth="0.75" opacity="0.72" />
-              <line x1="9.6" y1="36" x2="9.6" y2="120" stroke="#FFF2BE" strokeWidth="0.55" opacity="0.45" />
-
-              <g transform="translate(17 77) rotate(-90)">
-                <text
-                  x="0"
-                  y="1.6"
-                  textAnchor="middle"
-                  fill="#F7E29C"
-                  opacity="0.45"
-                  fontFamily="'Playfair Display', Georgia, serif"
-                  fontWeight="700"
-                  fontSize="4.2"
-                  letterSpacing="1.25"
-                >
-                  MASTER • HB
-                </text>
-                <text
-                  x="-0.3"
-                  y="1.3"
-                  textAnchor="middle"
-                  fill="#5A3A09"
+                <path
+                  d="M9 17V7.2C9 4 11.4 2 14.5 2H19.5C22.6 2 25 4 25 7.2V17H9Z"
+                  fill={`url(#${uid}-eraser)`}
+                  stroke="#3A261E"
+                  strokeWidth="0.9"
+                />
+                <path
+                  d="M11.8 5.2C12.8 4.1 14.3 3.7 16 3.7"
+                  stroke="#F6DCD5"
+                  strokeWidth="1.1"
+                  strokeLinecap="round"
                   opacity="0.72"
-                  fontFamily="'Playfair Display', Georgia, serif"
-                  fontWeight="700"
-                  fontSize="4.2"
-                  letterSpacing="1.25"
-                >
-                  MASTER • HB
-                </text>
-              </g>
+                />
+                <line x1="9.5" y1="14.2" x2="24.5" y2="14.2" stroke="#8E4E48" strokeWidth="0.6" opacity="0.55" />
 
-              <path
-                d="M8 34.6H26V122.4"
-                stroke="#2B2115"
-                strokeWidth="0.9"
-                fill="none"
-              />
-              <line x1="8" y1="34.6" x2="8" y2="122.4" stroke="#2B2115" strokeWidth="0.9" />
+                <rect
+                  x="7.8"
+                  y="16.2"
+                  width="18.4"
+                  height="18.4"
+                  rx="1.2"
+                  fill={`url(#${uid}-brass)`}
+                  stroke="#2B2012"
+                  strokeWidth="0.95"
+                />
+                <rect x="8.3" y="23.6" width="17.4" height="3.2" fill="#9E2422" opacity="0.9" />
+                <line x1="8.3" y1="23.6" x2="25.7" y2="23.6" stroke="#531413" strokeWidth="0.55" />
+                <line x1="8.3" y1="26.8" x2="25.7" y2="26.8" stroke="#F4DF9B" strokeWidth="0.55" opacity="0.7" />
+                <line x1="8.2" y1="19.2" x2="25.8" y2="19.2" stroke="#4D3510" strokeWidth="0.85" />
+                <line x1="8.2" y1="20.1" x2="25.8" y2="20.1" stroke="#FAF0BC" strokeWidth="0.6" opacity="0.75" />
+                <line x1="8.2" y1="21.5" x2="25.8" y2="21.5" stroke="#4D3510" strokeWidth="0.75" />
+                <line x1="8.2" y1="29.4" x2="25.8" y2="29.4" stroke="#4D3510" strokeWidth="0.85" />
+                <line x1="8.2" y1="30.3" x2="25.8" y2="30.3" stroke="#FAF0BC" strokeWidth="0.6" opacity="0.75" />
+                <line x1="8.2" y1="32.2" x2="25.8" y2="32.2" stroke="#4D3510" strokeWidth="0.8" />
+                <circle cx="12.2" cy="17.7" r="0.65" fill="#4D3510" opacity="0.65" />
+                <circle cx="17" cy="17.7" r="0.65" fill="#4D3510" opacity="0.65" />
+                <circle cx="21.8" cy="17.7" r="0.65" fill="#4D3510" opacity="0.65" />
 
-              <path
-                d="M8 122.2Q10.75 125.4 13.5 122.2Q17 125.9 20.5 122.2Q23.25 125.4 26 122.2L19.9 145.6L14.1 145.6Z"
-                fill={`url(#${uid}-wood)`}
-                stroke="#2B2115"
-                strokeWidth="0.85"
-                strokeLinejoin="round"
-              />
-              <line x1="11.8" y1="125.5" x2="15.2" y2="144.8" stroke="#B68A57" strokeWidth="0.45" opacity="0.65" />
-              <line x1="16.2" y1="126.2" x2="16.8" y2="145" stroke="#B68A57" strokeWidth="0.45" opacity="0.55" />
-              <line x1="21.2" y1="125.5" x2="18.6" y2="144.8" stroke="#8E6538" strokeWidth="0.5" opacity="0.6" />
-              <line x1="9.6" y1="124.2" x2="14.7" y2="144.8" stroke="#FAF0DA" strokeWidth="0.6" opacity="0.55" />
+                <path d="M8 34.6H13.5V122.4Q10.75 125.2 8 122.4Z" fill={`url(#${uid}-facet-l)`} />
+                <path d="M13.5 34.6H20.5V122.4Q17 125.8 13.5 122.4Z" fill={`url(#${uid}-facet-c)`} />
+                <path d="M20.5 34.6H26V122.4Q23.25 125.2 20.5 122.4Z" fill={`url(#${uid}-facet-r)`} />
 
-              <path
-                d="M14.1 145.4Q17 146.5 19.9 145.4L17 158Z"
-                fill={`url(#${uid}-lead)`}
-                stroke="#181614"
-                strokeWidth="0.7"
-                strokeLinejoin="round"
-              />
-              <line x1="15.3" y1="146.4" x2="16.8" y2="155.4" stroke="#9B9BA6" strokeWidth="0.55" opacity="0.55" />
+                <line x1="13.5" y1="35" x2="13.5" y2="122.5" stroke="#F8E194" strokeWidth="0.7" opacity="0.78" />
+                <line x1="20.5" y1="35" x2="20.5" y2="122.5" stroke="#6B460C" strokeWidth="0.75" opacity="0.72" />
+                <line x1="9.6" y1="36" x2="9.6" y2="120" stroke="#FFF2BE" strokeWidth="0.55" opacity="0.45" />
+
+                <g transform="translate(17 77) rotate(-90)">
+                  <text
+                    x="0"
+                    y="1.6"
+                    textAnchor="middle"
+                    fill="#F7E29C"
+                    opacity="0.45"
+                    fontFamily="'Playfair Display', Georgia, serif"
+                    fontWeight="700"
+                    fontSize="4.2"
+                    letterSpacing="1.25"
+                  >
+                    MASTER • HB
+                  </text>
+                  <text
+                    x="-0.3"
+                    y="1.3"
+                    textAnchor="middle"
+                    fill="#5A3A09"
+                    opacity="0.72"
+                    fontFamily="'Playfair Display', Georgia, serif"
+                    fontWeight="700"
+                    fontSize="4.2"
+                    letterSpacing="1.25"
+                  >
+                    MASTER • HB
+                  </text>
+                </g>
+
+                <path d="M8 34.6H26V122.4" stroke="#2B2115" strokeWidth="0.9" fill="none" />
+                <line x1="8" y1="34.6" x2="8" y2="122.4" stroke="#2B2115" strokeWidth="0.9" />
+
+                <path
+                  d="M8 122.2Q10.75 125.4 13.5 122.2Q17 125.9 20.5 122.2Q23.25 125.4 26 122.2L19.9 145.6L14.1 145.6Z"
+                  fill={`url(#${uid}-wood)`}
+                  stroke="#2B2115"
+                  strokeWidth="0.85"
+                  strokeLinejoin="round"
+                />
+                <line x1="11.8" y1="125.5" x2="15.2" y2="144.8" stroke="#B68A57" strokeWidth="0.45" opacity="0.65" />
+                <line x1="16.2" y1="126.2" x2="16.8" y2="145" stroke="#B68A57" strokeWidth="0.45" opacity="0.55" />
+                <line x1="21.2" y1="125.5" x2="18.6" y2="144.8" stroke="#8E6538" strokeWidth="0.5" opacity="0.6" />
+                <line x1="9.6" y1="124.2" x2="14.7" y2="144.8" stroke="#FAF0DA" strokeWidth="0.6" opacity="0.55" />
+
+                <path
+                  d="M14.1 145.4Q17 146.5 19.9 145.4L17 158Z"
+                  fill={`url(#${uid}-lead)`}
+                  stroke="#181614"
+                  strokeWidth="0.7"
+                  strokeLinejoin="round"
+                />
+                <line x1="15.3" y1="146.4" x2="16.8" y2="155.4" stroke="#9B9BA6" strokeWidth="0.55" opacity="0.55" />
               </svg>
             </div>
           </div>
@@ -1766,7 +2132,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           <div
             className="pp-ink"
             aria-hidden="true"
-            style={{ pointerEvents: 'auto', zIndex: 6, cursor: 'default' }}
+            style={{ pointerEvents: 'auto', zIndex: 7, cursor: 'default' }}
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
               e.stopPropagation();
