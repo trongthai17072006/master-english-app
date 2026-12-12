@@ -459,6 +459,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
     const tipMeasureRafRef = useRef<number>(0);
     const lastSyncScrollTopRef = useRef<number>(-1);
     const wakeLoopRef = useRef<(() => void) | null>(null);
+    // FIX 2: khi layout đổi (compact <-> thường), đặt bút xuống thẳng chỗ mới, không bay từ chỗ cũ
+    const snapNextPlaceRef = useRef(false);
     const renderManuscriptRef = useRef<
       ((emitChange: boolean, allowScrollAdjust?: boolean, measureSync?: boolean) => void) | null
     >(null);
@@ -479,6 +481,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       penPhase: 'hidden' as 'hidden' | 'entering' | 'writing' | 'leaving',
       enterElapsed: 0,
       leaveElapsed: 0,
+      // FIX 1: điểm đặt bút bị đóng băng trong lúc bút đang nhấc lên (leaving)
+      frozen: null as { x: number; y: number } | null,
       pressPos: 0,
       pressVel: 0,
       lastKey: 0,
@@ -677,6 +681,12 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         g.left = `${s.box.x}px`;
         g.top = `${s.box.y}px`;
       });
+
+      // FIX 2: layout vừa đổi -> đặt bút xuống chỗ mới ngay, không trượt từ toạ độ cũ
+      if (snapNextPlaceRef.current) {
+        snapNextPlaceRef.current = false;
+        st.sim.ready = false;
+      }
 
       if (st.first) {
         st.first = false;
@@ -1044,6 +1054,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
       st.penPhase = 'hidden';
       st.enterElapsed = 0;
       st.leaveElapsed = 0;
+      st.frozen = null;
       st.pressPos = 0;
       st.pressVel = 0;
       st.sim = createPenSim();
@@ -1070,6 +1081,16 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
       let rafId = 0;
       let lastFrameTime = performance.now();
+
+      // FIX 3: đo lại vị trí đầu bút sau khi layout đã ổn định (bàn phím ảo, resize, animation của cha)
+      let settleT: ReturnType<typeof setTimeout> | null = null;
+      const settle = (delay: number, allowScroll = false) => {
+        if (settleT) clearTimeout(settleT);
+        settleT = setTimeout(() => {
+          settleT = null;
+          if (!st.disposed) schedulePlaceTip(allowScroll);
+        }, delay);
+      };
 
       const penGoal = (t: number) => {
         let active: Stroke | null = null;
@@ -1124,7 +1145,11 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         const h = dt / steps;
         for (let i = 1; i <= steps; i++) {
           const t = now - (steps - i) * h * 1000;
-          const goal = penGoal(t);
+          // FIX 1: trong lúc nhấc bút, giữ nguyên điểm đặt bút, không bám theo toạ độ đo mới
+          const goal =
+            st.penPhase === 'leaving' && st.frozen
+              ? { x: st.frozen.x, y: st.frozen.y, writing: false }
+              : penGoal(t);
           if (st.reducedMotion) {
             st.sim.tipX = goal.x;
             st.sim.tipY = goal.y;
@@ -1172,6 +1197,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             } else {
               st.penPhase = 'leaving';
               st.leaveElapsed = 0;
+              // FIX 1: chốt điểm đặt bút hiện tại
+              st.frozen = { x: sim.tipX, y: sim.tipY };
             }
           }
         } else if (st.penPhase === 'leaving') {
@@ -1184,6 +1211,7 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           fxOpacity = Math.max(0, 1 - e);
           if (u >= 1) {
             st.penPhase = 'hidden';
+            st.frozen = null;
             fxOpacity = 0;
           }
         }
@@ -1239,6 +1267,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           const leaveProg = Math.min(1, st.leaveElapsed / PEN_LEAVE_MS);
           st.penPhase = 'entering';
           st.enterElapsed = Math.max(0, (1 - leaveProg) * PEN_ENTER_MS * 0.45);
+          // FIX 1: bút quay lại viết -> bỏ chốt điểm đặt bút
+          st.frozen = null;
         }
         if (withPressImpulse && !st.reducedMotion) {
           st.pressVel = Math.min(40, Math.max(20, st.pressVel + 28));
@@ -1270,6 +1300,9 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           wakePenForTyping(true);
           triggerScratch();
         }
+
+        // FIX 3: đo lại lần nữa khi layout đã yên (bàn phím ảo / scroll trễ)
+        settle(180, Boolean(compactMaxHeightRef.current));
       };
 
       const syncCaretFromTextarea = () => {
@@ -1279,7 +1312,10 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             ? Math.max(0, Math.min(ta.value.length, ta.selectionEnd))
             : ta.value.length;
         if (pos !== st.renderedCaretPos) {
-          renderManuscript(false, false, false);
+          // FIX 5: tap vào giấy khi bút đang ẩn -> hiện bút đúng chỗ con trỏ
+          const wasHidden = st.penPhase === 'hidden';
+          renderManuscript(false, false, wasHidden);
+          if (wasHidden) wakePenForTyping(false);
         } else {
           schedulePlaceTip(false);
         }
@@ -1343,6 +1379,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           st.isComposing = false;
           renderManuscript(true, false, false);
         }
+        // FIX 4: hết gõ -> nhấc bút ngay khi các nét đã viết xong
+        st.lastKey = 0;
         onBlurRef.current?.();
       };
 
@@ -1366,8 +1404,21 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         }
       };
 
+      // FIX 3: các sự kiện làm layout đổi mà không đi qua input
+      const onViewportChange = () => settle(120);
+      const onAncestorAnim = (e: Event) => {
+        const el = e.target;
+        if (el instanceof Node && el.contains(root)) settle(60);
+      };
+
       window.addEventListener('pointerdown', handleWindowUnlock, { capture: true, passive: true });
       window.addEventListener('keydown', handleWindowUnlock, { capture: true, passive: true });
+
+      window.addEventListener('resize', onViewportChange);
+      window.addEventListener('orientationchange', onViewportChange);
+      window.visualViewport?.addEventListener('resize', onViewportChange);
+      document.addEventListener('transitionend', onAncestorAnim, true);
+      document.addEventListener('animationend', onAncestorAnim, true);
 
       ta.addEventListener('compositionstart', handleCompositionStart);
       ta.addEventListener('compositionupdate', handleCompositionUpdate);
@@ -1414,6 +1465,10 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
           cancelAnimationFrame(tipMeasureRafRef.current);
           tipMeasureRafRef.current = 0;
         }
+        if (settleT) {
+          clearTimeout(settleT);
+          settleT = null;
+        }
         silenceAudioImmediately();
         if (st.loopSource) {
           try {
@@ -1445,6 +1500,11 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
 
         window.removeEventListener('pointerdown', handleWindowUnlock, true);
         window.removeEventListener('keydown', handleWindowUnlock, true);
+        window.removeEventListener('resize', onViewportChange);
+        window.removeEventListener('orientationchange', onViewportChange);
+        window.visualViewport?.removeEventListener('resize', onViewportChange);
+        document.removeEventListener('transitionend', onAncestorAnim, true);
+        document.removeEventListener('animationend', onAncestorAnim, true);
         ta.removeEventListener('compositionstart', handleCompositionStart);
         ta.removeEventListener('compositionupdate', handleCompositionUpdate);
         ta.removeEventListener('compositionend', handleCompositionEnd);
@@ -1504,6 +1564,8 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
         ta.scrollTop = 0;
       }
       applyScrollTransforms(compactMaxHeight && ta ? ta.scrollTop : 0);
+      // FIX 2: chế độ compact vừa bật/tắt -> lần đo tiếp theo đặt bút thẳng tại chỗ mới
+      snapNextPlaceRef.current = true;
       schedulePlaceTip(Boolean(compactMaxHeight));
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [compactMaxHeight]);
@@ -1844,6 +1906,9 @@ const PencilPaperBase = forwardRef<PencilPaperHandle, PencilPaperProps>(
             ref={taRef}
             className="pp-ta"
             spellCheck={false}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
             aria-label={headerTitle}
           />
         </div>
