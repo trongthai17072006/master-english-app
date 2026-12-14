@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "master-english-app",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -14,6 +14,7 @@
   "dependencies": {
     "@google/genai": "^3.0.0",
     "@supabase/supabase-js": "^2.118.0",
+    "@vercel/functions": "^4.0.0",
     "canvas-confetti": "^1.9.4",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",

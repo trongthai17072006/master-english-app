@@ -71,6 +71,18 @@ export const CinematicSplashHero: React.FC<CinematicSplashHeroProps> = ({
             className="absolute z-20 left-[5.2%] top-[58%] w-[22.6%] h-[16%] cursor-pointer bg-transparent hover:bg-[#C92532]/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C92532] rounded-[4px] transition-colors"
           />
         </div>
+
+        {/* Dedicated high-tap-target mobile CTA below the 16:9 cover artwork (hidden on desktop/tablet) */}
+        <div className="sm:hidden w-full max-w-sm px-1">
+          <button
+            type="button"
+            onClick={() => onEnterWorkspace('dashboard')}
+            className="w-full py-3.5 px-5 bg-[#C92532] active:bg-[#991D27] text-[#F1E7D3] font-oswald uppercase tracking-[0.14em] text-sm font-bold border-2 border-[#181614] shadow-[3px_3px_0px_#181614] rounded-[2px] flex items-center justify-center gap-2 cursor-pointer transition-colors"
+          >
+            <span>Bắt đầu học ngay</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
       </div>
 
       {/* Editorial Colophon Footer (Only rendered when authenticated) */}

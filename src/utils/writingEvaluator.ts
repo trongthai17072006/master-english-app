@@ -27,7 +27,7 @@ export async function evaluateIeltsEssay(
     const res = await fetch('/api/evaluate-essay', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ essay: essayText, prompt, questionType })
+      body: JSON.stringify({ essay: essayText, prompt, questionType, targetCollocations })
     });
     if (res.ok) {
       const data = await res.json();

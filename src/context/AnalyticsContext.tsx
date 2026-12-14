@@ -30,16 +30,8 @@ import {
   createDefaultRoadmapDay,
   advanceRoadmapToNextDay
 } from '../services/milestoneEngine';
-import {
-  triggerPostSessionAutoEmail,
-  AutoEmailResult
-} from '../services/gmailService';
-import {
-  VOCAB_DATABASE,
-  getVocabDatabaseVersion,
-  VOCAB_DB_LOADED_EVENT
-} from '../data/vocabularyData';
-import { getOxford30AsVocabItems } from '../data/academicLexiconEnrichment';
+import type { AutoEmailResult } from '../services/gmailService';
+import type { VocabItem } from '../data/vocabularyData';
 import { getMistakes, getPendingMistakesCount } from '../utils/storage';
 import {
   getChallengeOverallSummary,
@@ -56,11 +48,6 @@ import {
   OWNER_EMAIL,
   ActiveAuthUserIdentity
 } from '../utils/userStorageScope';
-import {
-  ensureGrandMasterLoaded,
-  getGrandMasterVersion,
-  onGrandMasterLoaded
-} from '../utils/grandMasterAdapter';
 
 export interface UserProfileData {
   name: string;
@@ -339,35 +326,66 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return autoStarted;
   });
 
-  const [grandMasterVersion, setGrandMasterVersion] = useState<number>(() => getGrandMasterVersion());
-  const [vocabDbVersion, setVocabDbVersion] = useState<number>(() => getVocabDatabaseVersion());
+  const [totalUniqueWordsInDatabase, setTotalUniqueWordsInDatabase] = useState<number>(5213);
+  const loadedVocabRef = useRef<VocabItem[]>([]);
 
   useEffect(() => {
-    const onVocabDbLoaded = () => setVocabDbVersion(getVocabDatabaseVersion());
-    window.addEventListener(VOCAB_DB_LOADED_EVENT, onVocabDbLoaded);
-    return () => window.removeEventListener(VOCAB_DB_LOADED_EVENT, onVocabDbLoaded);
-  }, []);
+    let active = true;
+    let unsubGrandMaster: (() => void) | null = null;
+    let removeVocabListener: (() => void) | null = null;
 
-  useEffect(() => {
-    const unsubscribe = onGrandMasterLoaded(() => {
-      setGrandMasterVersion(getGrandMasterVersion());
-    });
     const win = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
     };
     let idleId: number | null = null;
     let timerId: number | null = null;
+
     const triggerLoad = () => {
-      void ensureGrandMasterLoaded();
+      void Promise.all([
+        import('../data/vocabularyData'),
+        import('../data/academicLexiconEnrichment'),
+        import('../utils/grandMasterAdapter')
+      ])
+        .then(([vocabMod, enrichMod, gmMod]) => {
+          if (!active) return;
+
+          const recomputeCount = () => {
+            loadedVocabRef.current = vocabMod.VOCAB_DATABASE;
+            const seen = new Set<string>();
+            for (const item of enrichMod.getOxford30AsVocabItems()) {
+              if (item.word) seen.add(item.word.toLowerCase().trim());
+            }
+            for (const item of vocabMod.VOCAB_DATABASE) {
+              if (item.word) seen.add(item.word.toLowerCase().trim());
+            }
+            if (seen.size > 0) {
+              setTotalUniqueWordsInDatabase(seen.size);
+            }
+          };
+
+          recomputeCount();
+          window.addEventListener(vocabMod.VOCAB_DB_LOADED_EVENT, recomputeCount);
+          removeVocabListener = () =>
+            window.removeEventListener(vocabMod.VOCAB_DB_LOADED_EVENT, recomputeCount);
+          unsubGrandMaster = gmMod.onGrandMasterLoaded(recomputeCount);
+          void gmMod.ensureGrandMasterLoaded();
+        })
+        .catch(() => {
+          // Non-blocking background lexicon warmup
+        });
     };
+
     if (typeof win.requestIdleCallback === 'function') {
-      idleId = win.requestIdleCallback(triggerLoad, { timeout: 600 });
+      idleId = win.requestIdleCallback(triggerLoad, { timeout: 1200 });
     } else {
-      timerId = window.setTimeout(triggerLoad, 120);
+      timerId = window.setTimeout(triggerLoad, 350);
     }
+
     return () => {
-      unsubscribe();
+      active = false;
+      unsubGrandMaster?.();
+      removeVocabListener?.();
       if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
         win.cancelIdleCallback(idleId);
       }
@@ -909,6 +927,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     ): Promise<AutoEmailResult> => {
       setIsAutoSendingEmail(true);
       try {
+        const { triggerPostSessionAutoEmail } = await import('../services/gmailService');
         const res = await triggerPostSessionAutoEmail({
           studentName: profile.name || 'Học viên MASTER English',
           targetBand: profile.targetBand || 'BAND 7.0+',
@@ -1064,8 +1083,9 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
 
     if (sessionMasteredIds.length > 0) {
+      const vocabList = loadedVocabRef.current;
       for (const wId of sessionMasteredIds) {
-        const vocabMatch = VOCAB_DATABASE.find(v => v.id === wId || v.word === wId);
+        const vocabMatch = vocabList.find(v => v.id === wId || v.word === wId);
         recordWordInteraction(
           wId,
           vocabMatch?.word || wId,
@@ -1380,17 +1400,6 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ).length,
     [wordProgressMap]
   );
-
-  const totalUniqueWordsInDatabase = React.useMemo(() => {
-    const seen = new Set<string>();
-    for (const item of getOxford30AsVocabItems()) {
-      if (item.word) seen.add(item.word.toLowerCase().trim());
-    }
-    for (const item of VOCAB_DATABASE) {
-      if (item.word) seen.add(item.word.toLowerCase().trim());
-    }
-    return seen.size || 5213;
-  }, [grandMasterVersion, vocabDbVersion]);
 
   const { currentStreak: sessionStreak, bestStreak: sessionBestStreak } = React.useMemo(
     () => calculateRealStreak(completedSessions),

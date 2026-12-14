@@ -7,11 +7,6 @@ import type { WorkspaceMode } from './components/WarmLightWorkspace';
 import { FloatingMascotHelper } from './components/FloatingMascotHelper';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { getSupabaseClient, signOutSupabase } from './services/supabaseClient';
-import {
-  subscribeToFirebaseAuth,
-  getCurrentAuthUser,
-  logout as logoutFirebase
-} from './services/gmailService';
 import { installGlobalSoundListeners } from './utils/soundManager';
 import {
   getActiveAuthUser,
@@ -333,12 +328,18 @@ function AppContent() {
     const active = getActiveAuthUser();
     return Boolean(active && (active.provider === 'supabase' || active.provider === 'local'));
   });
-  const [hasFirebaseUser, setHasFirebaseUser] = useState<boolean>(() => Boolean(getCurrentAuthUser()));
+  const [hasFirebaseUser, setHasFirebaseUser] = useState<boolean>(() => {
+    const active = getActiveAuthUser();
+    return Boolean(active && active.provider === 'firebase');
+  });
   const [supabaseEmail, setSupabaseEmail] = useState<string>(() => {
     const active = getActiveAuthUser();
     return active && (active.provider === 'supabase' || active.provider === 'local') ? active.email : '';
   });
-  const [firebaseEmail, setFirebaseEmail] = useState<string>(() => getCurrentAuthUser()?.email || '');
+  const [firebaseEmail, setFirebaseEmail] = useState<string>(() => {
+    const active = getActiveAuthUser();
+    return active && active.provider === 'firebase' ? active.email : '';
+  });
   const [isAuthReady, setIsAuthReady] = useState<boolean>(false);
 
   const isAuthenticated = hasSupabaseSession || hasFirebaseUser;
@@ -516,7 +517,7 @@ function AppContent() {
           savePendingAuthIntent(null);
           setHasSupabaseSession(false);
           setSupabaseEmail('');
-          void logoutFirebase();
+          void import('./services/gmailService').then((m) => m.logout()).catch(() => {});
           setHasFirebaseUser(false);
           setFirebaseEmail('');
         }
@@ -531,22 +532,47 @@ function AppContent() {
       supabaseChecked = true;
     }
 
-    const unsubscribeFirebase = subscribeToFirebaseAuth((fbUser) => {
-      if (fbUser?.email) {
-        setActiveAuthUser({
-          id: fbUser.uid,
-          email: fbUser.email,
-          name: fbUser.displayName || undefined,
-          provider: 'firebase'
+    let isMounted = true;
+    let unsubscribeFirebase: (() => void) | null = null;
+    const persistedBeforeFirebase = getActiveAuthUser();
+
+    // Only block initial auth readiness on Firebase if the user previously signed in via Firebase
+    if (persistedBeforeFirebase?.provider !== 'firebase') {
+      firebaseChecked = true;
+      markReadyIfBothChecked();
+    }
+
+    void import('./services/gmailService')
+      .then((gmailMod) => {
+        if (!isMounted) return;
+        const currentFb = gmailMod.getCurrentAuthUser();
+        if (currentFb) {
+          setHasFirebaseUser(true);
+          setFirebaseEmail(currentFb.email || '');
+        }
+        unsubscribeFirebase = gmailMod.subscribeToFirebaseAuth((fbUser) => {
+          if (fbUser?.email) {
+            setActiveAuthUser({
+              id: fbUser.uid,
+              email: fbUser.email,
+              name: fbUser.displayName || undefined,
+              provider: 'firebase'
+            });
+          }
+          setHasFirebaseUser(Boolean(fbUser));
+          setFirebaseEmail(fbUser?.email || '');
+          if (!firebaseChecked) {
+            firebaseChecked = true;
+            markReadyIfBothChecked();
+          }
         });
-      }
-      setHasFirebaseUser(Boolean(fbUser));
-      setFirebaseEmail(fbUser?.email || '');
-      if (!firebaseChecked) {
-        firebaseChecked = true;
-        markReadyIfBothChecked();
-      }
-    });
+      })
+      .catch(() => {
+        if (!firebaseChecked) {
+          firebaseChecked = true;
+          markReadyIfBothChecked();
+        }
+      });
 
     // Safety fallback in case network/IndexedDB takes longer than 600ms
     const fallbackTimer = window.setTimeout(() => {
@@ -554,9 +580,10 @@ function AppContent() {
     }, 600);
 
     return () => {
+      isMounted = false;
       window.clearTimeout(fallbackTimer);
       sbSubscription?.unsubscribe();
-      unsubscribeFirebase();
+      unsubscribeFirebase?.();
     };
   }, []);
 
@@ -798,7 +825,10 @@ function AppContent() {
   // 7. Global Sign Out: Revoke session, flush active user memory, close drawers, return to TRANG BÌA ('home')
   const handleGlobalSignOut = useCallback(async () => {
     try {
-      await Promise.allSettled([signOutSupabase(), logoutFirebase()]);
+      await Promise.allSettled([
+        signOutSupabase(),
+        import('./services/gmailService').then((m) => m.logout())
+      ]);
     } finally {
       clearActiveAuthUser();
       setHasSupabaseSession(false);

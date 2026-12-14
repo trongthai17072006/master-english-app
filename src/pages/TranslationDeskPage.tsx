@@ -1499,7 +1499,8 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
           prompt,
           systemInstruction,
           routedModel: 'gemini-2.5-flash',
-          enableTools: false
+          enableTools: false,
+          jsonMode: true
         })
       });
 

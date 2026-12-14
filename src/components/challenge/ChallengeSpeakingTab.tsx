@@ -17,8 +17,11 @@ import {
   Save,
   Tag,
   Languages,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Loader2,
+  Award
 } from 'lucide-react';
+import { logStudyActivity } from '../../services/cloudSyncModules';
 import { VstepSpeakingTask, ChallengeVocabWord } from '../../data/challenge60Data';
 import {
   updateDayTaskStatus,
@@ -38,6 +41,18 @@ import {
   AUTO_SAVE_DEBOUNCE_MS,
   registerImmediateUnloadFlush
 } from '../../utils/dataPreservationEngine';
+
+interface SpeakingAiFeedback {
+  estimatedBand: number;
+  cefrLevel: string;
+  overallSummary: string;
+  fluencyCoherence: string;
+  lexicalResource: string;
+  grammaticalRange: string;
+  spokenUpgrades: string[];
+  deliveryTips: string[];
+  model?: string;
+}
 
 interface ChallengeSpeakingTabProps {
   day: number;
@@ -93,6 +108,9 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [speakingHistory, setSpeakingHistory] = useState<WritingSubmissionRecord[]>([]);
   const [allSpeakingLogs, setAllSpeakingLogs] = useState<WritingSubmissionRecord[]>([]);
+  const [isEvaluatingSpeakingAi, setIsEvaluatingSpeakingAi] = useState<boolean>(false);
+  const [speakingAiFeedback, setSpeakingAiFeedback] = useState<SpeakingAiFeedback | null>(null);
+  const [speakingAiError, setSpeakingAiError] = useState<string | null>(null);
 
   const linkedPdf = useMemo(() => getLinkedPdfResourcesForDay(day), [day]);
 
@@ -235,6 +253,8 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
       getAllUserWritingLogs().filter(r => r.taskType && r.taskType.startsWith('speaking'))
     );
     setSaveNotice(null);
+    setSpeakingAiFeedback(null);
+    setSpeakingAiError(null);
     setOpenSupportKey(null);
     setOpenPart1RowKey(null);
     setOpenPart2RowKey(null);
@@ -328,6 +348,58 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
     setSaveNotice(
       `✓ Đã lưu kịch bản Speaking vào Lịch sử & hoàn thành Speaking Ngày ${day} (${totalWordCount} từ • ${usedTargetVocab.length} Target Vocab)!`
     );
+  };
+
+  const handleEvaluateSpeakingAi = async () => {
+    if (totalWordCount < 15) {
+      setSpeakingAiError(
+        'Hãy viết ít nhất 15 từ tiếng Anh ở Part 1, Part 2 hoặc Part 3 để Giám khảo AI có thể nhận xét chi tiết.'
+      );
+      return;
+    }
+
+    setIsEvaluatingSpeakingAi(true);
+    setSpeakingAiError(null);
+
+    try {
+      const resp = await fetch('/api/evaluate-speaking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          part1: part1Script,
+          part2: part2Script,
+          part3: part3Script,
+          topicTitle: `Ngày ${day}: ${speakingTask.part2?.situation || 'VSTEP / IELTS Speaking'}`,
+          targetVocab: dayVocabList.map(v => v.word).filter(Boolean).slice(0, 15)
+        })
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || typeof data?.estimatedBand !== 'number') {
+        throw new Error(
+          data?.message || 'Không thể kết nối Giám khảo Speaking AI lúc này. Vui lòng thử lại.'
+        );
+      }
+
+      setSpeakingAiFeedback(data as SpeakingAiFeedback);
+      void logStudyActivity({
+        module: 'issue_60',
+        action: 'speaking_ai_evaluated',
+        referenceId: `day_${day}_speaking`,
+        durationSeconds: Math.max(30, totalWordCount * 2),
+        metadata: {
+          day,
+          estimatedBand: data.estimatedBand,
+          cefrLevel: data.cefrLevel
+        }
+      });
+    } catch (err: any) {
+      setSpeakingAiError(
+        err?.message || 'Không thể chấm bài Speaking AI lúc này. Vui lòng thử lại sau.'
+      );
+    } finally {
+      setIsEvaluatingSpeakingAi(false);
+    }
   };
 
   // Prep timer countdown
@@ -1629,6 +1701,20 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
 
             <button
               type="button"
+              onClick={handleEvaluateSpeakingAi}
+              disabled={isEvaluatingSpeakingAi}
+              className="px-3.5 py-2 rounded-[2px] bg-[#C92532] hover:bg-[#991D27] disabled:opacity-60 border border-[#181614] text-[#F1E7D3] text-xs font-mono uppercase tracking-wider font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              {isEvaluatingSpeakingAi ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              <span>{isEvaluatingSpeakingAi ? 'AI đang chấm...' : 'Chấm Speaking AI'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleSaveAndCompleteSpeaking}
               className="px-4 py-2 rounded-[2px] bg-[#2E5A36] hover:bg-[#1E4620] border border-[#181614] text-[#F1E7D3] text-xs font-mono uppercase tracking-wider font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
@@ -1637,6 +1723,101 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
             </button>
           </div>
         </div>
+
+        {speakingAiError && (
+          <div className="p-3.5 rounded-[2px] bg-[#FDECEA] border border-[#C92532] text-[#991D27] text-xs font-bold flex items-center justify-between gap-2">
+            <span>{speakingAiError}</span>
+            <button
+              type="button"
+              onClick={() => setSpeakingAiError(null)}
+              className="hover:underline cursor-pointer shrink-0"
+            >
+              Đóng
+            </button>
+          </div>
+        )}
+
+        {speakingAiFeedback && (
+          <div className="p-4 sm:p-5 bg-[#FAF4E8] border-2 border-[#181614] rounded-[2px] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#493B2D]/40 pb-3">
+              <div className="flex items-center gap-2.5">
+                <Award className="w-5 h-5 text-[#C92532]" />
+                <div>
+                  <h4 className="font-serif font-extrabold text-sm sm:text-base text-[#181614]">
+                    Phiếu Thẩm Định Speaking — Giám Khảo AI (Gemini)
+                  </h4>
+                  <p className="text-[11px] font-mono text-[#51483D]">
+                    Đánh giá theo tiêu chuẩn IELTS / VSTEP Speaking
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-1 bg-[#C92532] text-[#F1E7D3] font-mono font-bold text-xs border border-[#181614] rounded-[2px]">
+                  BAND {speakingAiFeedback.estimatedBand.toFixed(1)}
+                </span>
+                <span className="px-2.5 py-1 bg-[#181614] text-[#F1E7D3] font-mono font-bold text-xs rounded-[2px]">
+                  {speakingAiFeedback.cefrLevel}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-xs sm:text-sm text-[#181614] font-serif leading-relaxed italic border-l-4 border-[#C92532] pl-3">
+              {speakingAiFeedback.overallSummary}
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div className="p-3 bg-[#F1E7D3] border border-[#493B2D] rounded-[2px] space-y-1">
+                <div className="font-mono font-bold uppercase text-[10px] tracking-wider text-[#C92532]">
+                  Fluency &amp; Coherence
+                </div>
+                <p className="text-[#2C2520] leading-relaxed">{speakingAiFeedback.fluencyCoherence}</p>
+              </div>
+              <div className="p-3 bg-[#F1E7D3] border border-[#493B2D] rounded-[2px] space-y-1">
+                <div className="font-mono font-bold uppercase text-[10px] tracking-wider text-[#2E5A36]">
+                  Lexical Resource
+                </div>
+                <p className="text-[#2C2520] leading-relaxed">{speakingAiFeedback.lexicalResource}</p>
+              </div>
+              <div className="p-3 bg-[#F1E7D3] border border-[#493B2D] rounded-[2px] space-y-1">
+                <div className="font-mono font-bold uppercase text-[10px] tracking-wider text-[#8A5A19]">
+                  Grammatical Range
+                </div>
+                <p className="text-[#2C2520] leading-relaxed">{speakingAiFeedback.grammaticalRange}</p>
+              </div>
+            </div>
+
+            {speakingAiFeedback.spokenUpgrades?.length > 0 && (
+              <div className="space-y-1.5 text-xs">
+                <div className="font-mono font-bold uppercase text-[11px] tracking-wider text-[#181614]">
+                  ✨ Gợi ý nâng cấp diễn đạt tự nhiên (Band 7.5–8.5)
+                </div>
+                <ul className="space-y-1.5">
+                  {speakingAiFeedback.spokenUpgrades.map((tip, idx) => (
+                    <li
+                      key={idx}
+                      className="p-2.5 bg-[#E9DCC2]/70 border border-[#493B2D]/40 rounded-[2px] text-[#181614] leading-relaxed"
+                    >
+                      {tip}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {speakingAiFeedback.deliveryTips?.length > 0 && (
+              <div className="space-y-1 text-xs">
+                <div className="font-mono font-bold uppercase text-[11px] tracking-wider text-[#51483D]">
+                  🎙️ Lưu ý phát âm, trọng âm &amp; nhịp điệu khi nói
+                </div>
+                <ul className="list-disc pl-5 space-y-1 text-[#2C2520]">
+                  {speakingAiFeedback.deliveryTips.map((tip, idx) => (
+                    <li key={idx}>{tip}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
 
         {showSpeakingHistory && (
           <div className="p-4 bg-[#E9DCC2] border border-[#493B2D] rounded-[2px] space-y-2.5 text-xs">

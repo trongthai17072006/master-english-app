@@ -78,7 +78,8 @@ function upsertVerifiedAccountRecord(
   email: string,
   password: string,
   fullName?: string,
-  explicitId?: string
+  explicitId?: string,
+  storePasswordHash = true
 ): LocalVerifiedAccountRecord {
   const cleanEmail = email.trim().toLowerCase();
   const map = loadVerifiedAccountsMap();
@@ -91,7 +92,7 @@ function upsertVerifiedAccountRecord(
     id: canonicalId,
     email: cleanEmail,
     fullName: cleanName,
-    passwordHash: hashPasswordSimple(password, cleanEmail),
+    passwordHash: storePasswordHash && password ? hashPasswordSimple(password, cleanEmail) : '',
     confirmed: true,
     createdAt: existing?.createdAt || now,
     updatedAt: now
@@ -311,7 +312,7 @@ export async function signInWithEmailPassword(
             data.user.user_metadata?.name ||
             localRecord?.fullName
         );
-        upsertVerifiedAccountRecord(cleanEmail, password, displayName, data.user.id);
+        upsertVerifiedAccountRecord(cleanEmail, '', displayName, data.user.id, false);
         setActiveAuthUser({
           id: data.user.id,
           email: cleanEmail,
@@ -333,8 +334,12 @@ export async function signInWithEmailPassword(
           errMsgLower.includes('email not confirmed') ||
           errMsgLower.includes('not confirmed');
 
-        // Fallback 1: If user already registered on this device and password matches, allow immediate login!
-        if (localRecord && localRecord.passwordHash === hashPasswordSimple(password, cleanEmail)) {
+        // Fallback 1: Only allow local fallback if a local-only record with stored hash exists
+        if (
+          localRecord &&
+          localRecord.passwordHash &&
+          localRecord.passwordHash === hashPasswordSimple(password, cleanEmail)
+        ) {
           const { user, session } = buildSynthesizedUserAndSession(localRecord);
           setActiveAuthUser({
             id: localRecord.id,
@@ -346,12 +351,11 @@ export async function signInWithEmailPassword(
             success: true,
             user,
             session,
-            message: `Đã xác thực và đăng nhập thành công tài khoản ${cleanEmail}!`
+            message: `Đã đăng nhập Chế độ cục bộ cho ${cleanEmail} (chưa đồng bộ Cloud — vui lòng xác nhận email hoặc kiểm tra kết nối).`
           };
         }
 
-        // Fallback 2: If Supabase specifically reports "Email not confirmed", auto-verify and sign in
-        // so the user is never permanently locked out by an undelivered confirmation email
+        // Fallback 2: If Supabase specifically reports "Email not confirmed", inform clearly while allowing offline continuity
         if (isEmailNotConfirmed) {
           const verifiedRec = upsertVerifiedAccountRecord(cleanEmail, password);
           const { user, session } = buildSynthesizedUserAndSession(verifiedRec);
@@ -365,9 +369,9 @@ export async function signInWithEmailPassword(
             success: true,
             user,
             session,
-            requiresEmailConfirmation: false,
+            requiresEmailConfirmation: true,
             pendingConfirmationEmail: cleanEmail,
-            message: `Tài khoản ${cleanEmail} đã được kích hoạt xác thực tự động và đăng nhập thành công!`
+            message: `Tài khoản ${cleanEmail} đang tạm mở ở Chế độ cục bộ vì email chưa xác nhận. Hãy mở hộp thư xác nhận để bật đồng bộ Cloud Supabase.`
           };
         }
 
