@@ -75,12 +75,41 @@ export function classifyGeminiApiError(err: unknown): {
     };
   }
 
+  const isOverloaded =
+    statusFromErr === 503 || /UNAVAILABLE|high demand|overloaded/i.test(rawMessage);
+  if (isOverloaded) {
+    return {
+      httpStatus: 503,
+      errorCode: 'GEMINI_OVERLOADED',
+      userMessage: 'Máy chủ AI đang có lượng truy cập cao tạm thời. Vui lòng thử lại sau vài giây.',
+      isAuthError: false,
+    };
+  }
+
   return {
     httpStatus: 502,
     errorCode: 'GEMINI_UPSTREAM_ERROR',
     userMessage: 'Không thể kết nối dịch vụ AI lúc này. Vui lòng thử lại.',
     isAuthError: false,
   };
+}
+
+async function generateContentResilient(
+  ai: GoogleGenAI,
+  params: Parameters<GoogleGenAI['models']['generateContent']>[0]
+) {
+  try {
+    return await ai.models.generateContent(params);
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : String(err || '');
+    const status = typeof (err as { status?: unknown })?.status === 'number'
+      ? (err as { status: number }).status
+      : 0;
+    const isTransient =
+      status === 503 || status === 429 || /UNAVAILABLE|high demand|overloaded/i.test(rawMsg);
+    if (!isTransient) throw err;
+    return await ai.models.generateContent(params);
+  }
 }
 
 export function parseJsonSafely<T>(rawText: string): T | null {
@@ -272,10 +301,12 @@ export async function handleAiHarness(payload: Record<string, unknown>): Promise
   }
 
   try {
-    const thinkingLevel =
-      routedModel === 'gemini-2.5-pro' ? ThinkingLevel.HIGH : ThinkingLevel.LOW;
+    const thinkingConfig =
+      routedModel === 'gemini-2.5-pro'
+        ? { thinkingLevel: ThinkingLevel.LOW }
+        : { thinkingBudget: 0 };
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentResilient(ai, {
       model: GEMINI_MODEL,
       contents: [
         {
@@ -285,7 +316,7 @@ export async function handleAiHarness(payload: Record<string, unknown>): Promise
       ],
       config: {
         systemInstruction: systemInstruction || undefined,
-        thinkingConfig: { thinkingLevel },
+        thinkingConfig,
         responseMimeType: jsonMode && !enableTools ? 'application/json' : undefined,
         tools: enableTools
           ? [{ functionDeclarations: EDITORIAL_FUNCTION_DECLARATIONS }]
@@ -346,7 +377,7 @@ export async function handleEvaluateEssay(payload: Record<string, unknown>): Pro
   }
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await generateContentResilient(ai, {
       model: GEMINI_MODEL,
       contents: `You are an official Senior IELTS Examiner. Evaluate this IELTS Writing Task 2 essay strictly according to the 4 official IELTS criteria: Task Response, Coherence & Cohesion, Lexical Resource, and Grammatical Range & Accuracy. Write feedback clearly in Vietnamese (with exact English quotes/upgrades from the candidate's essay).
 
@@ -357,7 +388,7 @@ Essay:
 ${essay}`,
       config: {
         responseMimeType: 'application/json',
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         responseSchema: {
           type: Type.OBJECT,
           properties: {
@@ -452,7 +483,7 @@ export async function handleEvaluateSpeaking(payload: Record<string, unknown>): 
   }
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await generateContentResilient(ai, {
       model: GEMINI_MODEL,
       contents: `Bạn là Giám khảo IELTS & VSTEP Speaking cấp cao của tòa soạn MASTER English.
 Hãy chấm duyệt kịch bản bài nói tiếng Anh dưới đây của học viên theo 4 tiêu chí chuẩn khảo thí (Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy, Spoken Naturalness / Delivery Tips).
@@ -468,7 +499,7 @@ Yêu cầu:
 - Đề xuất 2-4 câu/cụm nâng cấp tự nhiên chuẩn văn nói Band 7.5–8.5 (kèm nghĩa tiếng Việt ngắn gọn).`,
       config: {
         responseMimeType: 'application/json',
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        thinkingConfig: { thinkingBudget: 0 },
         responseSchema: {
           type: Type.OBJECT,
           properties: {
@@ -557,7 +588,7 @@ export async function handleEvaluateStructureDraft(
   const ai = getSharedGeminiClient();
   if (ai) {
     try {
-      const response = await ai.models.generateContent({
+      const response = await generateContentResilient(ai, {
         model: GEMINI_MODEL,
         contents: `Bạn là Tổng Biên Tập Học Thuật IELTS của tờ báo MASTER English.
 Hãy chấm duyệt câu tiếng Anh của học viên xem đã áp dụng ĐÚNG cấu trúc ngữ pháp quy định và đúng văn phong học thuật IELTS chưa.
@@ -574,7 +605,7 @@ Tiêu chí duyệt (approved = true):
 2. Ngữ pháp câu hoàn chỉnh, có ý nghĩa hợp lý.`,
         config: {
           responseMimeType: 'application/json',
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          thinkingConfig: { thinkingBudget: 0 },
           responseSchema: {
             type: Type.OBJECT,
             properties: {
@@ -713,13 +744,13 @@ export async function handleTranslateCollocations(
       .filter(Boolean)
       .join('\n');
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentResilient(ai, {
       model: GEMINI_MODEL,
       contents: prompt,
       config: {
         systemInstruction:
           'Bạn là biên tập viên từ điển Anh–Việt chuyên nghiệp. Luôn dịch collocation theo đúng sắc thái và ngữ cảnh thực tế, tuyệt đối không dịch word-by-word.',
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        thinkingConfig: { thinkingBudget: 0 },
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
