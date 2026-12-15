@@ -33,6 +33,7 @@ import {
   Maximize2,
   X,
   Mail,
+  Newspaper,
   LineChart as LineChartIcon,
   Trophy,
   BookOpen,
@@ -55,6 +56,7 @@ import { downloadBackupJson } from '../services/backupService';
 import { RealtimeFocusClock } from './analytics/RealtimeFocusClock';
 import { AnalyticsDetailDrawer, DrawerDetailData } from './analytics/AnalyticsDetailDrawer';
 import { GmailWorkspaceModal } from './analytics/GmailWorkspaceModal';
+import { WeeklyBroadsheetModal } from './editorial/WeeklyBroadsheetModal';
 import { MascotDisplay } from './MascotDisplay';
 import {
   VintageScholarCatIllustration,
@@ -402,6 +404,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
   const [selectedDrawerData, setSelectedDrawerData] = useState<DrawerDetailData | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [isGmailModalOpen, setIsGmailModalOpen] = useState<boolean>(false);
+  const [isBroadsheetOpen, setIsBroadsheetOpen] = useState<boolean>(false);
   const [backupToastText, setBackupToastText] = useState<string | null>(null);
   const [isArchiveLogOpen, setIsArchiveLogOpen] = useState<boolean>(false);
   const [activityLogs, setActivityLogs] = useState<StudyActivityLogRecord[]>(() =>
@@ -1699,8 +1702,18 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
               })}
             </div>
 
-            {/* Right Quick Actions: Sao Lưu Hồ Sơ, Gửi Báo Cáo Gmail & Thẩm Định Chuyên Sâu */}
+            {/* Right Quick Actions: Xuất Ấn Phẩm Báo Giấy, Sao Lưu Hồ Sơ, Gửi Báo Cáo Gmail & Thẩm Định Chuyên Sâu */}
             <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setIsBroadsheetOpen(true)}
+                className="px-3.5 py-1.5 rounded-[3px] border border-[#181614] bg-[#C92532] hover:bg-[#991D27] text-xs font-extrabold text-[#F5EBD6] transition-all flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#181614]"
+                title="Dàn trang Trang Nhất báo giấy cá nhân và tải ảnh PNG (Post 4:5 / Story 9:16)"
+              >
+                <Newspaper className="w-3.5 h-3.5 text-[#F5EBD6]" />
+                <span>Xuất Ấn Phẩm Báo Giấy</span>
+              </button>
+
               <button
                 type="button"
                 onClick={handleQuickExportBackup}
@@ -3239,6 +3252,12 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         data={selectedDrawerData}
+      />
+
+      {/* WEEKLY MASTERE BROADSHEET PNG STUDIO */}
+      <WeeklyBroadsheetModal
+        isOpen={isBroadsheetOpen}
+        onClose={() => setIsBroadsheetOpen(false)}
       />
 
       {/* GMAIL WORKSPACE MODAL */}

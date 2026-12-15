@@ -12,6 +12,8 @@ import {
   handleEvaluateSpeaking,
   handleEvaluateStructureDraft,
   handleTranslateCollocations,
+  handleBroadsheetEdition,
+  handleWordConstellation,
 } from './lib/server/geminiCore.js';
 import {
   DEFAULT_ELEVENLABS_VOICE_ID,
@@ -141,6 +143,18 @@ async function startServer() {
 
   app.post('/api/ai-harness', async (req, res) => {
     const result = await handleAiHarness((req.body || {}) as Record<string, unknown>);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/broadsheet-edition', async (req, res) => {
+    const result = await handleBroadsheetEdition((req.body || {}) as Record<string, unknown>);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/word-constellation', async (req, res) => {
+    const result = await handleWordConstellation((req.body || {}) as Record<string, unknown>);
     res.setHeader('Cache-Control', 'no-store');
     return res.status(result.status).json(result.body);
   });

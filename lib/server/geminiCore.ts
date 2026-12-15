@@ -809,3 +809,216 @@ export async function handleTranslateCollocations(
     };
   }
 }
+
+export async function handleBroadsheetEdition(
+  payload: Record<string, unknown>
+): Promise<HandlerJsonResult> {
+  const startedAt = performance.now();
+  const studentName =
+    typeof payload?.studentName === 'string' && payload.studentName.trim()
+      ? payload.studentName.trim().slice(0, 80)
+      : 'Mastere Correspondent';
+  const totalMinutes = Math.max(0, Number(payload?.totalMinutes) || 0);
+  const streak = Math.max(0, Number(payload?.streak) || 0);
+  const level = Math.max(1, Number(payload?.level) || 1);
+  const targetBand =
+    typeof payload?.targetBand === 'string' && payload.targetBand.trim()
+      ? payload.targetBand.trim().slice(0, 30)
+      : 'BAND 7.5+';
+  const masteredWords = Array.isArray(payload?.masteredWords)
+    ? payload.masteredWords
+        .filter((w): w is string => typeof w === 'string' && w.trim().length > 0)
+        .slice(0, 12)
+    : [];
+  const bestQuote =
+    typeof payload?.bestQuote === 'string' ? payload.bestQuote.trim().slice(0, 400) : '';
+
+  const ai = getSharedGeminiClient();
+  if (!ai) {
+    recordAiMetric('broadsheet_edition', 'unconfigured', startedAt);
+    return {
+      status: 503,
+      body: {
+        error: 'GEMINI_API_KEY_NOT_CONFIGURED',
+        message: 'GEMINI_API_KEY chưa được cấu hình trên máy chủ.',
+      },
+    };
+  }
+
+  try {
+    const response = await generateContentResilient(ai, {
+      model: GEMINI_MODEL,
+      contents: `Bạn là Tổng Biên Tập tờ báo học thuật cổ điển "THE MASTERE CHRONICLE" (phong cách The Economist / The New Yorker).
+Hãy viết nội dung Trang Nhất ấn phẩm cá nhân cho học viên sau dựa trên thành tích học tiếng Anh thực tế của họ:
+
+- Nhà báo / Học viên: ${studentName}
+- Cấp độ: Lv.${level} | Mục tiêu: ${targetBand}
+- Thời lượng tập trung tuần qua: ${totalMinutes} phút | Chuỗi học: ${streak} ngày liên tiếp
+- Các từ vựng học thuật vừa chinh phục: ${masteredWords.length > 0 ? masteredWords.join(', ') : 'academic mastery, resilience, nuance'}
+- Trích dẫn học viên từng viết (nếu có): ${bestQuote || '(chưa có — hãy tạo 1 câu châm ngôn tiếng Anh học thuật ngắn gọn, sang trọng có lồng 1-2 từ học viên vừa học)'}
+
+Yêu cầu:
+- headlineEn: Tiêu đề trang nhất tiếng Anh IN HOA, ngắn gọn 6-11 từ, sắc sảo, đậm chất báo chí học thuật (KHÔNG dùng emoji).
+- subheadlineVi: 1 câu tít phụ tiếng Việt trang trọng (14-24 từ).
+- editorNoteVi: 2 câu nhận xét tinh tế của Tổng Biên Tập bằng tiếng Việt, khích lệ kỷ luật học thuật.
+- quoteHighlight: 1 câu trích dẫn tiếng Anh xuất sắc (12-26 từ; nếu học viên đã có câu viết, giữ tinh thần và trau chuốt nhẹ cho chuẩn Band 8.0+).`,
+      config: {
+        responseMimeType: 'application/json',
+        thinkingConfig: { thinkingBudget: 0 },
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            headlineEn: { type: Type.STRING },
+            subheadlineVi: { type: Type.STRING },
+            editorNoteVi: { type: Type.STRING },
+            quoteHighlight: { type: Type.STRING },
+          },
+          required: ['headlineEn', 'subheadlineVi', 'editorNoteVi', 'quoteHighlight'],
+        },
+      },
+    });
+
+    const parsed = parseJsonSafely<{
+      headlineEn?: string;
+      subheadlineVi?: string;
+      editorNoteVi?: string;
+      quoteHighlight?: string;
+    }>(response.text || '');
+
+    if (parsed?.headlineEn) {
+      recordAiMetric('broadsheet_edition', 'success', startedAt);
+      return { status: 200, body: { ...parsed, model: GEMINI_MODEL } };
+    }
+
+    recordAiMetric('broadsheet_edition', 'parse_error', startedAt);
+    return { status: 502, body: { error: 'EMPTY_AI_RESPONSE' } };
+  } catch (err) {
+    const classified = classifyGeminiApiError(err);
+    console.error(
+      `[Broadsheet Edition Error] (${classified.errorCode}):`,
+      err instanceof Error ? err.message : String(err)
+    );
+    recordAiMetric('broadsheet_edition', classified.errorCode.toLowerCase(), startedAt);
+    return {
+      status: classified.httpStatus,
+      body: { error: classified.errorCode, message: classified.userMessage },
+    };
+  }
+}
+
+export async function handleWordConstellation(
+  payload: Record<string, unknown>
+): Promise<HandlerJsonResult> {
+  const startedAt = performance.now();
+  const word = typeof payload?.word === 'string' ? payload.word.trim().slice(0, 80) : '';
+  const pos = typeof payload?.pos === 'string' ? payload.pos.trim().slice(0, 40) : '';
+  const meaning = typeof payload?.meaning === 'string' ? payload.meaning.trim().slice(0, 240) : '';
+
+  if (!word) {
+    recordAiMetric('word_constellation', 'bad_request', startedAt);
+    return { status: 400, body: { error: 'MISSING_WORD' } };
+  }
+
+  const ai = getSharedGeminiClient();
+  if (!ai) {
+    recordAiMetric('word_constellation', 'unconfigured', startedAt);
+    return {
+      status: 503,
+      body: {
+        error: 'GEMINI_API_KEY_NOT_CONFIGURED',
+        message: 'GEMINI_API_KEY chưa được cấu hình trên máy chủ.',
+      },
+    };
+  }
+
+  try {
+    const response = await generateContentResilient(ai, {
+      model: GEMINI_MODEL,
+      contents: `Bạn là nhà từ điển học thuật IELTS/Oxford của MASTER English.
+Hãy lập bản đồ mạng lưới từ vựng (Lexical Constellation) chính xác cho từ: "${word}"${pos ? ` (${pos})` : ''}${meaning ? ` — nghĩa: ${meaning}` : ''}.
+Trả về JSON chuẩn gồm:
+- synonyms: 3-4 từ đồng nghĩa học thuật xếp theo cấp độ (B2, C1, C2) kèm nghĩa tiếng Việt ngắn (3-8 từ)
+- antonyms: 2-3 từ trái nghĩa chuẩn xác kèm nghĩa tiếng Việt ngắn
+- collocations: 3-4 cụm phối ngữ IELTS ăn điểm kèm nghĩa tiếng Việt ngắn
+- wordFamily: 2-3 từ cùng họ (danh/động/tính/trạng từ) kèm loại từ và nghĩa ngắn
+- nuanceTipVi: 1-2 câu mẹo phân biệt sắc thái thực chiến bằng tiếng Việt.`,
+      config: {
+        responseMimeType: 'application/json',
+        thinkingConfig: { thinkingBudget: 0 },
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            synonyms: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  term: { type: Type.STRING },
+                  level: { type: Type.STRING },
+                  vi: { type: Type.STRING },
+                },
+                required: ['term', 'level', 'vi'],
+              },
+            },
+            antonyms: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  term: { type: Type.STRING },
+                  vi: { type: Type.STRING },
+                },
+                required: ['term', 'vi'],
+              },
+            },
+            collocations: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  phrase: { type: Type.STRING },
+                  vi: { type: Type.STRING },
+                },
+                required: ['phrase', 'vi'],
+              },
+            },
+            wordFamily: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  term: { type: Type.STRING },
+                  pos: { type: Type.STRING },
+                  vi: { type: Type.STRING },
+                },
+                required: ['term', 'pos', 'vi'],
+              },
+            },
+            nuanceTipVi: { type: Type.STRING },
+          },
+          required: ['synonyms', 'antonyms', 'collocations', 'wordFamily', 'nuanceTipVi'],
+        },
+      },
+    });
+
+    const parsed = parseJsonSafely<Record<string, unknown>>(response.text || '');
+    if (parsed) {
+      recordAiMetric('word_constellation', 'success', startedAt);
+      return { status: 200, body: { ...parsed, model: GEMINI_MODEL } };
+    }
+
+    recordAiMetric('word_constellation', 'parse_error', startedAt);
+    return { status: 502, body: { error: 'EMPTY_AI_RESPONSE' } };
+  } catch (err) {
+    const classified = classifyGeminiApiError(err);
+    console.error(
+      `[Word Constellation Error] (${classified.errorCode}):`,
+      err instanceof Error ? err.message : String(err)
+    );
+    recordAiMetric('word_constellation', classified.errorCode.toLowerCase(), startedAt);
+    return {
+      status: classified.httpStatus,
+      body: { error: classified.errorCode, message: classified.userMessage },
+    };
+  }
+}

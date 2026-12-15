@@ -20,6 +20,8 @@ import {
 import { MascotPose } from './MascotDisplay';
 import { ContentImporterModal } from './ContentImporterModal';
 import { VINTAGE_EDITORIAL_ASSETS } from './VintageNewspaperIllustrations';
+import { Interactive3DPressCard } from './editorial/Interactive3DPressCard';
+import { WeeklyBroadsheetModal } from './editorial/WeeklyBroadsheetModal';
 import { GoogleColorIcon } from './EditorialAccents';
 import { useAnalytics, UserProfileData } from '../context/AnalyticsContext';
 import {
@@ -96,6 +98,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
   const [formData, setFormData] = useState<UserProfileData>({ ...userProfile });
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [showAvatarPicker, setShowAvatarPicker] = useState<boolean>(false);
+  const [isBroadsheetOpen, setIsBroadsheetOpen] = useState<boolean>(false);
 
   // Backup & Restore state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -414,107 +417,24 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
 
         {/* SCROLLABLE EDITORIAL NEWSPRINT BODY */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-[#F4EFE6]">
-          {/* 1. REPORTER IDENTITY HEADER (Clean 2-Column Ink Frame, Zero Clutter) */}
-          <section className="border border-[#1C1917] bg-[#EAE2D1] p-4 sm:p-5 rounded-none">
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-              {/* Left Column: Engraved Portrait + Square Wax Seal "M" */}
-              <div className="relative shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowAvatarPicker((prev) => !prev)}
-                  className="group relative block p-1 border border-[#1C1917] bg-[#F4EFE6] rounded-none cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
-                  title="Đổi chân dung học thuật"
-                >
-                  <div className="relative w-28 h-28 sm:w-32 sm:h-32 aspect-square border border-[#1C1917] overflow-hidden bg-[#F4EFE6] rounded-none">
-                    <img
-                      src={avatarSrc}
-                      alt={displayName}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover scale-[1.08] mix-blend-multiply block"
-                    />
-                    <div className="absolute inset-0 bg-[#1C1917]/65 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-[#F4EFE6] gap-1">
-                      <Camera className="w-4 h-4" />
-                      <span className="text-[10px] font-semibold uppercase tracking-widest">
-                        Đổi chân dung
-                      </span>
-                    </div>
-                  </div>
-                </button>
-
-                {/* Editorial Crimson Wax Stamp "M" */}
-                <div
-                  translate="no"
-                  className="notranslate absolute -bottom-2 -right-2 w-8 h-8 bg-[#991B1B] text-[#F4EFE6] border border-[#1C1917] rounded-none flex items-center justify-center font-serif font-black text-sm select-none"
-                >
-                  M
-                </div>
-              </div>
-
-              {/* Right Column: Serif Name, Italic Motto, Level & Role, Square Edit Button */}
-              <div className="flex-1 min-w-0 text-center sm:text-left space-y-2.5">
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                  <span
-                    translate="no"
-                    className="notranslate px-2 py-0.5 bg-[#F4EFE6] border border-[#1C1917] text-[#1C1917] font-mono text-[11px] font-bold uppercase tracking-wider rounded-none"
-                  >
-                    {`Lv.${levelNum} • ${pressRole}`}
-                  </span>
-                  <span
-                    translate="no"
-                    className="notranslate px-2 py-0.5 bg-[#1C1917] text-[#F4EFE6] border border-[#1C1917] font-mono text-[11px] font-bold uppercase tracking-wider rounded-none"
-                  >
-                    {formData.targetBand || 'BAND 8.0+'}
-                  </span>
-                </div>
-
-                <div>
-                  <h2 className="font-serif font-black text-2xl sm:text-3xl text-[#1C1917] leading-tight tracking-tight truncate">
-                    {displayName}
-                  </h2>
-                  <p className="font-serif italic text-xs sm:text-sm text-[#57534E] mt-1">
-                    “{formData.bio?.trim() || 'Better Me. Everyday.'}”
-                  </p>
-                </div>
-
-                <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isEditing) {
-                        handleSave();
-                      } else {
-                        setIsEditing(true);
-                      }
-                    }}
-                    className="px-4 py-2 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-widest inline-flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
-                  >
-                    {isEditing ? (
-                      <>
-                        <Save className="w-3.5 h-3.5" />
-                        <span>LƯU HỒ SƠ</span>
-                      </>
-                    ) : (
-                      <>
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>CHỈNH SỬA HỒ SƠ</span>
-                      </>
-                    )}
-                  </button>
-
-                  {isEditing && (
-                    <button
-                      type="button"
-                      onClick={handleCancelEdit}
-                      className="px-3.5 py-2 rounded-none border border-[#1C1917] bg-[#F4EFE6] hover:bg-[#EAE2D1] text-[#1C1917] text-xs font-semibold uppercase tracking-widest cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
-                    >
-                      HỦY
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </section>
+          {/* 1. INTERACTIVE 3D FOIL PRESS CARD & WAX SEAL */}
+          <Interactive3DPressCard
+            displayName={displayName}
+            motto={formData.bio?.trim() || 'Better Me. Everyday.'}
+            avatarSrc={avatarSrc}
+            levelNum={levelNum}
+            pressRole={pressRole}
+            targetBand={formData.targetBand || 'BAND 8.0+'}
+            streak={realStreak}
+            bestStreak={bestStreak}
+            masteredWords={totalUniqueMasteredWords}
+            isEditing={isEditing}
+            onToggleAvatarPicker={() => setShowAvatarPicker((prev) => !prev)}
+            onStartEdit={() => setIsEditing(true)}
+            onSaveEdit={handleSave}
+            onCancelEdit={handleCancelEdit}
+            onOpenBroadsheet={() => setIsBroadsheetOpen(true)}
+          />
 
           {/* AVATAR PORTRAIT PICKER PANEL */}
           <AnimatePresence>
@@ -1289,6 +1209,11 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
         isOpen={isContentImporterOpen}
         onClose={() => setIsContentImporterOpen(false)}
         defaultTab="vocab"
+      />
+
+      <WeeklyBroadsheetModal
+        isOpen={isBroadsheetOpen}
+        onClose={() => setIsBroadsheetOpen(false)}
       />
     </div>
   );

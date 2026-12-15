@@ -33,6 +33,11 @@ import {
   X
 } from 'lucide-react';
 import { PencilPaper, PencilPaperHandle } from '../components/PencilPaper';
+import {
+  RedPenManuscriptSheet,
+  RedPenAnnotation,
+  extractRedPenAnnotations
+} from '../components/editorial/RedPenManuscriptSheet';
 import { TypingDeskStage, TypingDeskStageHandle } from '../components/RubyWritingBox';
 import { EditorialCardGridSkeleton } from '../components/EditorialSkeleton';
 import { getActiveAuthUser, OWNER_EMAIL } from '../utils/userStorageScope';
@@ -90,6 +95,7 @@ interface AiEditorialReview {
   completenessAndMeaning: string;
   grammarAndNaturalness: string[];
   optionalVocabUpgrades: string[];
+  redPenAnnotations?: RedPenAnnotation[];
   rawFallback?: string;
   reviewedAt: string;
 }
@@ -333,6 +339,33 @@ function parseAiReviewResponse(rawText: string): AiEditorialReview {
     const jsonSlice =
       startIdx >= 0 && endIdx > startIdx ? cleaned.slice(startIdx, endIdx + 1) : cleaned;
     const parsed = JSON.parse(jsonSlice);
+    const rawRedPen: RedPenAnnotation[] = Array.isArray(parsed.redPenAnnotations)
+      ? parsed.redPenAnnotations
+          .filter(
+            (item: any) =>
+              item &&
+              typeof item.original === 'string' &&
+              item.original.trim() &&
+              typeof item.replacement === 'string' &&
+              item.replacement.trim()
+          )
+          .map((item: any) => ({
+            original: String(item.original).trim(),
+            replacement: String(item.replacement).trim(),
+            reasonVi:
+              typeof item.reasonVi === 'string' && item.reasonVi.trim()
+                ? item.reasonVi.trim()
+                : 'Gợi ý biên tập từ Tổng Biên Tập.',
+            severity:
+              item.severity === 'grammar' || item.severity === 'upgrade'
+                ? item.severity
+                : 'naturalness'
+          }))
+      : [];
+
+    const grammarAndNaturalness = toStringList(parsed.grammarAndNaturalness);
+    const optionalVocabUpgrades = toStringList(parsed.optionalVocabUpgrades);
+
     return {
       estimatedLevel:
         typeof parsed.estimatedLevel === 'string' && parsed.estimatedLevel.trim()
@@ -346,8 +379,13 @@ function parseAiReviewResponse(rawText: string): AiEditorialReview {
         typeof parsed.completenessAndMeaning === 'string' && parsed.completenessAndMeaning.trim()
           ? parsed.completenessAndMeaning.trim()
           : 'Các ý chính được thể hiện tương đối đầy đủ.',
-      grammarAndNaturalness: toStringList(parsed.grammarAndNaturalness),
-      optionalVocabUpgrades: toStringList(parsed.optionalVocabUpgrades),
+      grammarAndNaturalness,
+      optionalVocabUpgrades,
+      redPenAnnotations: extractRedPenAnnotations(
+        rawRedPen,
+        grammarAndNaturalness,
+        optionalVocabUpgrades
+      ),
       reviewedAt
     };
   } catch {
@@ -889,9 +927,14 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
   const [isReferenceOpen, setIsReferenceOpen] = useState<boolean>(false);
   const [confirmResetDraft, setConfirmResetDraft] = useState<boolean>(false);
 
-  // AI editorial review state
+  // AI editorial review & Live Red-Pen Proofreader state
   const [isEvaluatingAi, setIsEvaluatingAi] = useState<boolean>(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [isRedPenMode, setIsRedPenMode] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsRedPenMode(false);
+  }, [activeStoryId]);
 
   const paperRef = useRef<PencilPaperHandle | null>(null);
   const typingDeskRef = useRef<TypingDeskStageHandle | null>(null);
@@ -1391,6 +1434,31 @@ export const TranslationDeskPage: React.FC<TranslationDeskPageProps> = ({
     persistStoryDraft(activeStoryId, '', { completed: false, aiReview: null }, { syncWordCount: 0 });
     setConfirmResetDraft(false);
     setAiError(null);
+    setIsRedPenMode(false);
+  };
+
+  // Apply a single Red-Pen Chief Editor suggestion directly into the manuscript
+  const handleApplyRedPenSuggestion = (original: string, replacement: string) => {
+    if (activeStoryId === null || !original || !replacement) return;
+    const baseText =
+      latestDraftRef.current.storyId === activeStoryId
+        ? latestDraftRef.current.text
+        : currentDraftText;
+    const escaped = original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const nextText = baseText.replace(new RegExp(escaped, 'i'), replacement);
+    if (nextText === baseText) return;
+
+    const nextWords = countWords(nextText);
+    setCurrentDraftText(nextText);
+    setCurrentWordCount(nextWords);
+    paperRef.current?.setText(nextText);
+    latestDraftRef.current = {
+      storyId: activeStoryId,
+      text: nextText,
+      wordCount: nextWords,
+      updatedAtMs: Date.now()
+    };
+    persistStoryDraft(activeStoryId, nextText, undefined, { syncWordCount: nextWords });
   };
 
   const deferredDraftText = useDeferredValue(currentDraftText);
@@ -1477,8 +1545,17 @@ NGUYÊN TẮC BẮT BUỘC:
   ],
   "optionalVocabUpgrades": [
     "Gợi ý diễn đạt tự nhiên hơn (tùy chọn, phù hợp giọng văn của học viên)"
+  ],
+  "redPenAnnotations": [
+    {
+      "original": "Cụm từ NGUYÊN VĂN trích chính xác 100% từ bản thảo tiếng Anh của học viên (tối đa 3-7 từ)",
+      "replacement": "Cụm nâng cấp tự nhiên chuẩn Band 7.5–8.5",
+      "reasonVi": "Giải thích ngắn gọn 1 câu bằng tiếng Việt vì sao nên sửa",
+      "severity": "grammar | naturalness | upgrade"
+    }
   ]
-}`;
+}
+(Trả về 2–5 mục tiêu biểu nhất trong redPenAnnotations, mỗi "original" phải xuất hiện đúng nguyên văn trong bản thảo của học viên.)`;
 
     const prompt = `Tiêu đề bài gốc (#${activeStory.id} — Mục tiêu ${activeStory.level}): ${activeStory.title_vi}
 Chủ đề: ${activeStory.group}
@@ -1532,6 +1609,7 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
         aiReview: parsedReview,
         score: numericScore
       });
+      setIsRedPenMode(true);
       void logStudyActivity({
         module: 'translation_desk',
         action: 'ai_review_received',
@@ -1775,35 +1853,91 @@ Hãy chấm chữa theo đúng 4 mục JSON yêu cầu.`;
                   BẢN THẢO PHÓNG VIÊN
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => paperRef.current?.focus()}
-                className="text-xs font-mono font-bold text-[#A67C37] hover:text-[#2b2418] underline cursor-pointer"
-              >
-                Đặt bút viết ngay
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                {aiReview && (
+                  <div className="inline-flex border border-[#2b2418] bg-[#fbf6e8] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setIsRedPenMode(false)}
+                      className={`px-2.5 py-1 text-[11px] font-mono font-bold uppercase cursor-pointer transition-colors ${
+                        !isRedPenMode
+                          ? 'bg-[#2b2418] text-[#fbf6e8]'
+                          : 'text-[#51483D] hover:bg-[#E9DCC2]'
+                      }`}
+                    >
+                      ✍️ Bút chì
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsRedPenMode(true)}
+                      className={`px-2.5 py-1 text-[11px] font-mono font-bold uppercase cursor-pointer transition-colors ${
+                        isRedPenMode
+                          ? 'bg-[#C92532] text-[#fbf6e8]'
+                          : 'text-[#C92532] hover:bg-[#FDECEA]'
+                      }`}
+                    >
+                      🖊️ Bút Đỏ (
+                      {extractRedPenAnnotations(
+                        aiReview.redPenAnnotations,
+                        aiReview.grammarAndNaturalness,
+                        aiReview.optionalVocabUpgrades
+                      ).length}
+                      )
+                    </button>
+                  </div>
+                )}
+                {!isRedPenMode && (
+                  <button
+                    type="button"
+                    onClick={() => paperRef.current?.focus()}
+                    className="text-xs font-mono font-bold text-[#A67C37] hover:text-[#2b2418] underline cursor-pointer"
+                  >
+                    Đặt bút viết ngay
+                  </button>
+                )}
+              </div>
             </div>
 
-            {/* PENCIL PAPER MANUSCRIPT (210px compact scrollable sheet when Typing Desk is active) */}
+            {/* PENCIL PAPER MANUSCRIPT OR LIVE RED-PEN PROOFREADER SHEET */}
             <div>
-              <PencilPaper
-                key={activeStory.id}
-                ref={paperRef}
-                issueLabel={`NHÁP SỐ #${String(activeStory.id).padStart(2, '0')}`}
-                headerTitle="Bản dịch của phóng viên"
-                placeholder="Bắt đầu viết bản dịch tiếng Anh của bạn tại đây…"
-                soundSrc="/pencil.mp3"
-                targetWords={activeStory.en_words}
-                value={currentDraftText}
-                initialValue={initialStoryDraft}
-                muted={isMuted}
-                compactMaxHeight={isTypingDeskOpen ? 210 : undefined}
-                onChange={handlePaperChange}
-                onBlur={handlePaperBlur}
-                onKeyDown={handlePaperKeyDown}
-                onKeyUp={handlePaperKeyUp}
-                onInkwellClick={isSecretKbOwner ? handleSecretInkwellClick : undefined}
-              />
+              {isRedPenMode && aiReview ? (
+                <RedPenManuscriptSheet
+                  issueLabel={`NHÁP SỐ #${String(activeStory.id).padStart(2, '0')}`}
+                  draftText={currentDraftText}
+                  estimatedLevel={aiReview.estimatedLevel}
+                  reviewedAt={aiReview.reviewedAt}
+                  annotations={extractRedPenAnnotations(
+                    aiReview.redPenAnnotations,
+                    aiReview.grammarAndNaturalness,
+                    aiReview.optionalVocabUpgrades
+                  )}
+                  muted={isMuted}
+                  onApplySuggestion={handleApplyRedPenSuggestion}
+                  onBackToPencil={() => {
+                    setIsRedPenMode(false);
+                    setTimeout(() => paperRef.current?.focus(), 60);
+                  }}
+                />
+              ) : (
+                <PencilPaper
+                  key={activeStory.id}
+                  ref={paperRef}
+                  issueLabel={`NHÁP SỐ #${String(activeStory.id).padStart(2, '0')}`}
+                  headerTitle="Bản dịch của phóng viên"
+                  placeholder="Bắt đầu viết bản dịch tiếng Anh của bạn tại đây…"
+                  soundSrc="/pencil.mp3"
+                  targetWords={activeStory.en_words}
+                  value={currentDraftText}
+                  initialValue={initialStoryDraft}
+                  muted={isMuted}
+                  compactMaxHeight={isTypingDeskOpen ? 210 : undefined}
+                  onChange={handlePaperChange}
+                  onBlur={handlePaperBlur}
+                  onKeyDown={handlePaperKeyDown}
+                  onKeyUp={handlePaperKeyUp}
+                  onInkwellClick={isSecretKbOwner ? handleSecretInkwellClick : undefined}
+                />
+              )}
             </div>
 
             {/* ENCOURAGING CLIENT-SIDE OPTIONAL PHRASE BONUS TRACKER */}

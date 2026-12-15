@@ -10,8 +10,10 @@ import {
   Layers,
   MessageSquareQuote,
   Check,
-  Star
+  Star,
+  Compass
 } from 'lucide-react';
+import { CartographyWordMap } from './editorial/CartographyWordMap';
 import { VocabItem } from '../data/vocabularyData';
 import {
   EnrichedWordEntry,
@@ -67,11 +69,13 @@ export const AcademicWordDetailModal: React.FC<AcademicWordDetailModalProps> = (
 }) => {
   const [speakingText, setSpeakingText] = useState<string | null>(null);
   const [livePhonetics, setLivePhonetics] = useState<DictionaryPhoneticsResult | null>(null);
+  const [activeTab, setActiveTab] = useState<'dossier' | 'cartography'>('dossier');
 
   useEffect(() => {
     let active = true;
     if (isOpen && item?.word) {
       setLivePhonetics(null);
+      setActiveTab('dossier');
       fetchFreeDictionaryPhonetics(item.word).then((res) => {
         if (active) setLivePhonetics(res);
       });
@@ -262,6 +266,45 @@ export const AcademicWordDetailModal: React.FC<AcademicWordDetailModalProps> = (
               </div>
             </div>
 
+            {/* VIEW SWITCHER: DOSSIER vs VINTAGE CARTOGRAPHY WORD-WEB */}
+            <div className="flex items-center gap-2 border-b border-[#493B2D]/40 pb-3">
+              <button
+                type="button"
+                onClick={() => setActiveTab('dossier')}
+                className={`px-3.5 py-1.5 border-2 border-[#181614] font-oswald text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  activeTab === 'dossier'
+                    ? 'bg-[#181614] text-[#F1E7D3] shadow-[2px_2px_0_#C92532]'
+                    : 'bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614]'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Hồ Sơ Từ Vựng</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('cartography')}
+                className={`px-3.5 py-1.5 border-2 border-[#181614] font-oswald text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  activeTab === 'cartography'
+                    ? 'bg-[#C92532] text-[#F1E7D3] shadow-[2px_2px_0_#181614]'
+                    : 'bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614]'
+                }`}
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>Hải Đồ Tri Thức (Word-Web)</span>
+              </button>
+            </div>
+
+            {activeTab === 'cartography' ? (
+              <CartographyWordMap
+                item={item}
+                entry={entry}
+                isCenterMastered={isMastered}
+                onToggleCenterMastered={
+                  onToggleMastered ? () => onToggleMastered(item.id) : undefined
+                }
+              />
+            ) : (
+            <>
             {/* 3. FEYNMAN EXPLANATION & ACADEMIC NUANCE GRID */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Feynman Explanation */}
@@ -548,6 +591,8 @@ export const AcademicWordDetailModal: React.FC<AcademicWordDetailModalProps> = (
                 </div>
               );
             })()}
+            </>
+            )}
           </div>
           </motion.div>
         </motion.div>

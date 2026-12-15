@@ -37,6 +37,8 @@ An independent EdTech web platform designed as a calm academic newsroom, helping
 | `/api/evaluate-speaking` | `POST` | IELTS / VSTEP Speaking Part 1–3 AI Examiner |
 | `/api/evaluate-structure-draft` | `POST` | Quy Chuẩn Hành Văn (#1–#101) sentence verifier with deterministic fallback |
 | `/api/translate-collocations` | `POST` | Batch context-aware Vietnamese collocation translator |
+| `/api/broadsheet-edition` | `POST` | Personalized front-page newspaper headlines & quotes for Weekly Broadsheet PNG export |
+| `/api/word-constellation` | `POST` | AI lexical constellation expander for the Vintage Cartography Word-Web map |
 | `/api/tts` & `/api/tts/status` | `POST` / `GET` | ElevenLabs pronunciation proxy with resilient audio fallback |
 
 ---
