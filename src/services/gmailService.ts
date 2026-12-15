@@ -1,29 +1,20 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, User } from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
 import { SessionRecord, WordProgressRecord, getLocalDateString } from './learningStorage';
 import { VOCAB_DATABASE } from '../data/vocabularyData';
-import {
-  setActiveAuthUser,
-  getActiveAuthUser,
-  OWNER_EMAIL
-} from '../utils/userStorageScope';
+import { getActiveAuthUser, OWNER_EMAIL } from '../utils/userStorageScope';
+import { getSupabaseClient } from './supabaseClient';
 
+/**
+ * Gmail Workspace client.
+ *
+ * Uses direct Google OAuth 2.0 (Authorization Code + PKCE) handled by the
+ * `/api/gmail/*` Vercel Function. The browser never holds Google access or
+ * refresh tokens, nor the OAuth client secret: it only sends its Supabase
+ * session token so the server can locate the user's encrypted Gmail grant.
+ */
 export const SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
   'https://www.googleapis.com/auth/gmail.send'
 ];
-
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-const auth = getAuth(app);
-
-const provider = new GoogleAuthProvider();
-SCOPES.forEach(scope => provider.addScope(scope));
-
-// Flag to indicate if we are in the middle of a sign-in flow.
-let isSigningIn = false;
-// Cache the access token strictly in memory (never in localStorage or sessionStorage).
-let cachedAccessToken: string | null = null;
 
 // Deduplication set for auto-triggered session emails (prevents StrictMode / re-render duplicate sends)
 const emailedSessionIdsMemory = new Set<string>();
@@ -55,14 +46,7 @@ function markSessionEmailed(sessionId: string): void {
 }
 
 export function getSavedRecipientEmail(fallbackEmail = ''): string {
-  const activeUserEmail = (
-    auth.currentUser?.email ||
-    getActiveAuthUser()?.email ||
-    fallbackEmail ||
-    ''
-  )
-    .trim()
-    .toLowerCase();
+  const activeUserEmail = (getActiveAuthUser()?.email || fallbackEmail || '').trim().toLowerCase();
 
   try {
     const saved = localStorage.getItem(RECIPIENT_EMAIL_STORAGE_KEY);
@@ -86,81 +70,145 @@ export function saveRecipientEmail(email: string): void {
   } catch {}
 }
 
-export const initAuth = (
-  onAuthSuccess?: (user: User, token: string) => void,
-  onAuthFailure?: () => void
-) => {
-  return onAuthStateChanged(auth, async (user: User | null) => {
-    if (user) {
-      if (user.email) {
-        setActiveAuthUser({
-          id: user.uid,
-          email: user.email,
-          name: user.displayName || user.email.split('@')[0],
-          provider: 'firebase'
-        });
-      }
-      if (cachedAccessToken) {
-        if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
-      } else if (!isSigningIn) {
-        cachedAccessToken = null;
-        if (onAuthFailure) onAuthFailure();
-      }
-    } else {
-      cachedAccessToken = null;
-      if (onAuthFailure) onAuthFailure();
-    }
-  });
-};
+// ============================================================================
+// GMAIL OAUTH 2.0 CLIENT (server-mediated)
+// ============================================================================
 
-export const googleSignIn = async (): Promise<{ user: User; accessToken: string } | null> => {
-  try {
-    isSigningIn = true;
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) {
-      throw new Error('Không lấy được OAuth access token từ Google.');
-    }
+export type GmailErrorCode =
+  | 'NO_ACCESS_TOKEN' // Gmail not connected / grant expired → user must (re)connect
+  | 'APP_AUTH_REQUIRED' // No Supabase session → user must sign in to Master English
+  | 'GMAIL_NOT_CONFIGURED'
+  | 'GMAIL_REQUEST_FAILED';
 
-    cachedAccessToken = credential.accessToken;
-    if (result.user.email) {
-      setActiveAuthUser({
-        id: result.user.uid,
-        email: result.user.email,
-        name: result.user.displayName || result.user.email.split('@')[0],
-        provider: 'firebase'
-      });
-      saveRecipientEmail(result.user.email);
-    }
-    return { user: result.user, accessToken: cachedAccessToken };
-  } catch (error: any) {
-    console.error('Sign in error:', error);
-    throw error;
-  } finally {
-    isSigningIn = false;
+export class GmailClientError extends Error {
+  constructor(
+    public code: GmailErrorCode,
+    message: string
+  ) {
+    // Keep `message === 'NO_ACCESS_TOKEN'` for existing callers that check it.
+    super(code === 'NO_ACCESS_TOKEN' ? 'NO_ACCESS_TOKEN' : message);
   }
-};
+}
 
-export const getAccessToken = async (): Promise<string | null> => {
-  return cachedAccessToken;
-};
+export interface GmailConnectionStatus {
+  configured: boolean;
+  connected: boolean;
+  email: string | null;
+  appAuthRequired: boolean;
+}
 
-export const hasActiveGmailToken = (): boolean => {
-  return Boolean(cachedAccessToken);
-};
+async function getSupabaseAccessToken(): Promise<string | null> {
+  const sb = getSupabaseClient();
+  if (!sb) return null;
+  try {
+    const { data } = await sb.auth.getSession();
+    return data.session?.access_token || null;
+  } catch {
+    return null;
+  }
+}
 
-export const getCurrentAuthUser = (): User | null => {
-  return auth.currentUser;
-};
+async function gmailApi<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const sbToken = await getSupabaseAccessToken();
+  if (!sbToken) {
+    throw new GmailClientError(
+      'APP_AUTH_REQUIRED',
+      'Vui lòng đăng nhập tài khoản Master English (Email hoặc Google) trước khi kết nối Gmail.'
+    );
+  }
 
-export const subscribeToFirebaseAuth = (callback: (user: User | null) => void) => {
-  return onAuthStateChanged(auth, callback);
-};
+  let res: Response;
+  try {
+    res = await fetch(`/api/gmail/${path}`, {
+      ...init,
+      credentials: 'same-origin',
+      headers: {
+        Authorization: `Bearer ${sbToken}`,
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init.headers || {})
+      }
+    });
+  } catch {
+    throw new GmailClientError('GMAIL_REQUEST_FAILED', 'Không kết nối được máy chủ Gmail. Kiểm tra mạng và thử lại.');
+  }
 
-export const logout = async () => {
-  await auth.signOut();
-  cachedAccessToken = null;
-};
+  const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string } & T;
+  if (!res.ok) {
+    const msg = body?.message || `Yêu cầu Gmail thất bại (${res.status}).`;
+    if (body?.error === 'GMAIL_NEEDS_AUTH') throw new GmailClientError('NO_ACCESS_TOKEN', msg);
+    if (body?.error === 'APP_AUTH_REQUIRED') throw new GmailClientError('APP_AUTH_REQUIRED', msg);
+    if (body?.error === 'GMAIL_NOT_CONFIGURED') throw new GmailClientError('GMAIL_NOT_CONFIGURED', msg);
+    throw new GmailClientError('GMAIL_REQUEST_FAILED', msg);
+  }
+  return body as T;
+}
+
+export async function getGmailConnectionStatus(): Promise<GmailConnectionStatus> {
+  try {
+    const s = await gmailApi<{ configured: boolean; connected: boolean; email: string | null }>('status');
+    return { configured: s.configured, connected: Boolean(s.connected), email: s.email, appAuthRequired: false };
+  } catch (err) {
+    if (err instanceof GmailClientError && err.code === 'APP_AUTH_REQUIRED') {
+      return { configured: true, connected: false, email: null, appAuthRequired: true };
+    }
+    throw err;
+  }
+}
+
+/**
+ * Starts Google OAuth consent for gmail.readonly + gmail.send.
+ * Navigates the whole tab to Google and returns to `returnTo` with `?gmail=<status>`.
+ */
+export async function connectGmail(returnTo?: string): Promise<void> {
+  const target = returnTo || `${window.location.pathname}${window.location.search}`;
+  const { url } = await gmailApi<{ url: string }>('connect', {
+    method: 'POST',
+    body: JSON.stringify({ returnTo: target })
+  });
+  if (!url || !url.startsWith('https://accounts.google.com/')) {
+    throw new GmailClientError('GMAIL_REQUEST_FAILED', 'Máy chủ trả về URL xác thực không hợp lệ.');
+  }
+  window.location.assign(url);
+}
+
+/** Revokes the Google grant and deletes the stored (encrypted) refresh token. */
+export async function disconnectGmail(): Promise<void> {
+  await gmailApi<{ disconnected: boolean }>('disconnect', { method: 'POST', body: '{}' });
+}
+
+/**
+ * Reads and clears the `?gmail=<status>` marker that the OAuth callback appends,
+ * so it is shown once and does not stay in the address bar.
+ */
+export function consumeGmailOAuthResult(): string | null {
+  try {
+    const url = new URL(window.location.href);
+    const value = url.searchParams.get('gmail');
+    if (!value) return null;
+    url.searchParams.delete('gmail');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+export function describeGmailOAuthResult(result: string): { ok: boolean; text: string } {
+  const map: Record<string, string> = {
+    connected: 'Đã kết nối Gmail thành công.',
+    denied: 'Bạn đã từ chối cấp quyền Gmail.',
+    error_scope: 'Cần cấp đủ 2 quyền: đọc Gmail và gửi email thay bạn. Vui lòng kết nối lại và tick cả hai quyền.',
+    error_refresh: 'Google không trả về refresh token. Vui lòng kết nối lại.',
+    error_expired: 'Phiên kết nối đã quá hạn 10 phút. Vui lòng thử lại.',
+    error_state: 'Phiên kết nối không hợp lệ (state). Vui lòng thử lại.',
+    error_session: 'Không tìm thấy phiên kết nối trên trình duyệt này. Vui lòng thử lại.',
+    error_token: 'Không đổi được mã xác thực Google. Kiểm tra Client ID/Secret và Redirect URI.',
+    error_profile: 'Không đọc được hồ sơ Gmail (Gmail API có thể chưa được bật).',
+    error_save: 'Không lưu được kết nối Gmail. Vui lòng đăng nhập lại và thử lại.',
+    error_config: 'Máy chủ chưa cấu hình Google OAuth.'
+  };
+  return { ok: result === 'connected', text: map[result] || `Kết nối Gmail thất bại (${result}).` };
+}
 
 export interface GmailMessageSummary {
   id: string;
@@ -172,105 +220,34 @@ export interface GmailMessageSummary {
 }
 
 export async function fetchRecentEmails(maxResults = 6): Promise<GmailMessageSummary[]> {
-  const token = await getAccessToken();
-  if (!token) throw new Error('NO_ACCESS_TOKEN');
-
-  const listRes = await fetch(
-    `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=${maxResults}`,
-    {
-      headers: { Authorization: `Bearer ${token}` }
-    }
+  const { messages } = await gmailApi<{ messages: GmailMessageSummary[] }>(
+    `messages?max=${encodeURIComponent(String(maxResults))}`
   );
-
-  if (!listRes.ok) {
-    throw new Error(`Gmail API error: ${listRes.status}`);
-  }
-
-  const listData = await listRes.json();
-  const messages = listData.messages || [];
-
-  const details: GmailMessageSummary[] = await Promise.all(
-    messages.map(async (m: { id: string; threadId: string }) => {
-      const detailRes = await fetch(
-        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`,
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
-      );
-      if (!detailRes.ok) {
-        return {
-          id: m.id,
-          threadId: m.threadId,
-          snippet: '',
-          subject: '(Không có tiêu đề)',
-          from: 'Unknown',
-          date: ''
-        };
-      }
-      const d = await detailRes.json();
-      const headers: { name: string; value: string }[] = d.payload?.headers || [];
-      const getHeader = (name: string) =>
-        headers.find(h => h.name.toLowerCase() === name.toLowerCase())?.value || '';
-
-      return {
-        id: d.id,
-        threadId: d.threadId,
-        snippet: d.snippet || '',
-        subject: getHeader('Subject') || '(Không có tiêu đề)',
-        from: getHeader('From') || 'Unknown',
-        date: getHeader('Date') || ''
-      };
-    })
-  );
-
-  return details;
+  return messages || [];
 }
 
-function encodeBase64Url(str: string): string {
-  const utf8Bytes = new TextEncoder().encode(str);
-  let binary = '';
-  utf8Bytes.forEach(b => {
-    binary += String.fromCharCode(b);
-  });
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export interface GmailSendResult {
+  id: string;
+  threadId: string;
+  labelIds: string[];
+  from: string;
+  to: string;
 }
 
+/** Sends a real email through Gmail API. Resolves only when Gmail returns a message id. */
 export async function sendStudyReportEmail(
   toEmail: string,
   subject: string,
   htmlContent: string
-): Promise<void> {
-  const token = await getAccessToken();
-  if (!token) throw new Error('NO_ACCESS_TOKEN');
-
-  const encodedSubject = `=?utf-8?B?${btoa(
-    Array.from(new TextEncoder().encode(subject), b => String.fromCharCode(b)).join('')
-  )}?=`;
-
-  const rawMime = [
-    `To: ${toEmail}`,
-    `Subject: ${encodedSubject}`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/html; charset="UTF-8"',
-    '',
-    htmlContent
-  ].join('\r\n');
-
-  const raw = encodeBase64Url(rawMime);
-
-  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+): Promise<GmailSendResult> {
+  const result = await gmailApi<GmailSendResult>('send', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ raw })
+    body: JSON.stringify({ to: toEmail, subject, html: htmlContent })
   });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Không thể gửi email (${res.status}): ${errText}`);
+  if (!result?.id) {
+    throw new GmailClientError('GMAIL_REQUEST_FAILED', 'Gmail API không trả về mã thư đã gửi.');
   }
+  return result;
 }
 
 // ============================================================================
@@ -824,16 +801,6 @@ export async function triggerPostSessionAutoEmail(
     };
   }
 
-  if (!hasActiveGmailToken()) {
-    return {
-      status: 'needs_auth',
-      message: 'Đã lưu phiên học thành công!',
-      toEmail,
-      subject,
-      htmlBody
-    };
-  }
-
   try {
     await sendStudyReportEmail(toEmail, subject, htmlBody);
     if (input.latestSession) {
@@ -847,6 +814,19 @@ export async function triggerPostSessionAutoEmail(
       htmlBody
     };
   } catch (err: any) {
+    // Gmail not connected, grant revoked/expired, or no app session → ask user to (re)connect.
+    if (
+      err instanceof GmailClientError &&
+      (err.code === 'NO_ACCESS_TOKEN' || err.code === 'APP_AUTH_REQUIRED' || err.code === 'GMAIL_NOT_CONFIGURED')
+    ) {
+      return {
+        status: 'needs_auth',
+        message: 'Đã lưu phiên học thành công!',
+        toEmail,
+        subject,
+        htmlBody
+      };
+    }
     return {
       status: 'failed',
       message: `Phiên học đã lưu, nhưng gửi email tự động thất bại: ${

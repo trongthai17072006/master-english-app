@@ -3,11 +3,12 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   X, Mail, Send, Inbox, RefreshCw, CheckCircle2, AlertTriangle, LogOut, Sparkles, Eye
 } from 'lucide-react';
-import { User } from 'firebase/auth';
 import {
-  initAuth,
-  googleSignIn,
-  logout,
+  getGmailConnectionStatus,
+  connectGmail,
+  disconnectGmail,
+  consumeGmailOAuthResult,
+  describeGmailOAuthResult,
   fetchRecentEmails,
   sendStudyReportEmail,
   buildMagazineEditorialEmailHtml,
@@ -51,8 +52,10 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
   } = useAnalytics();
 
   const [needsAuth, setNeedsAuth] = useState<boolean>(true);
-  const [user, setUser] = useState<User | null>(null);
+  const [connectedEmail, setConnectedEmail] = useState<string | null>(null);
+  const [isCheckingStatus, setIsCheckingStatus] = useState<boolean>(false);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
+  const [isDisconnecting, setIsDisconnecting] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'send-report' | 'preview' | 'inbox'>('send-report');
 
   // Email sending state
@@ -96,22 +99,67 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
   }, [isOpen, onClose]);
 
   useEffect(() => {
-    const unsubscribe = initAuth(
-      (authedUser) => {
-        setUser(authedUser);
-        setNeedsAuth(false);
-        if (!recipientEmail && authedUser.email) {
-          setRecipientEmail(authedUser.email);
-          saveRecipientEmail(authedUser.email);
-        }
-      },
-      () => {
-        setUser(null);
-        setNeedsAuth(true);
+    if (!isOpen) return;
+    let cancelled = false;
+
+    const oauthResult = consumeGmailOAuthResult();
+    if (oauthResult) {
+      const desc = describeGmailOAuthResult(oauthResult);
+      if (desc.ok) {
+        setErrorMsg(null);
+        showToast(desc.text);
+      } else {
+        setErrorMsg(desc.text);
       }
-    );
-    return () => unsubscribe();
-  }, []);
+    }
+
+    const refreshStatus = async () => {
+      setIsCheckingStatus(true);
+      try {
+        const status = await getGmailConnectionStatus();
+        if (cancelled) return;
+        if (!status.configured) {
+          setConnectedEmail(null);
+          setNeedsAuth(true);
+          setErrorMsg('Máy chủ chưa cấu hình đủ biến môi trường Google OAuth cho Gmail Workspace.');
+          return;
+        }
+        if (status.appAuthRequired) {
+          setConnectedEmail(null);
+          setNeedsAuth(true);
+          setErrorMsg('Vui lòng đăng nhập tài khoản Master English trước khi kết nối Gmail.');
+          return;
+        }
+        if (status.connected && status.email) {
+          setConnectedEmail(status.email);
+          setNeedsAuth(false);
+          if (!recipientEmail) {
+            setRecipientEmail(status.email);
+            saveRecipientEmail(status.email);
+          }
+          if (oauthResult === 'connected' && lastEmailReportStatus?.status === 'needs_auth') {
+            void retryLastSessionEmail();
+          }
+        } else {
+          setConnectedEmail(null);
+          setNeedsAuth(true);
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setConnectedEmail(null);
+          setNeedsAuth(true);
+          setErrorMsg(err?.message || 'Không kiểm tra được trạng thái kết nối Gmail.');
+        }
+      } finally {
+        if (!cancelled) setIsCheckingStatus(false);
+      }
+    };
+
+    void refreshStatus();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   // Build Vintage Newspaper Editorial HTML Preview from real data
   const editorialHtmlPreview = useMemo(() => {
@@ -141,23 +189,28 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
     setIsLoggingIn(true);
     setErrorMsg(null);
     try {
-      const result = await googleSignIn();
-      if (result) {
-        setUser(result.user);
-        setNeedsAuth(false);
-        if (result.user.email) {
-          setRecipientEmail(result.user.email);
-          saveRecipientEmail(result.user.email);
-        }
-        // If there was a pending post-session auto-email waiting for OAuth, trigger retry automatically!
-        if (lastEmailReportStatus?.status === 'needs_auth') {
-          await retryLastSessionEmail();
-        }
-      }
+      await connectGmail();
+      // Browser navigates to Google OAuth consent screen.
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Đăng nhập Google không thành công. Vui lòng thử lại.');
-    } finally {
+      setErrorMsg(err?.message || 'Không thể khởi tạo kết nối Google OAuth. Vui lòng thử lại.');
       setIsLoggingIn(false);
+    }
+  };
+
+  const handleDisconnectGmail = async () => {
+    setIsDisconnecting(true);
+    setErrorMsg(null);
+    try {
+      await disconnectGmail();
+      setConnectedEmail(null);
+      setNeedsAuth(true);
+      setEmails([]);
+      setActiveTab('send-report');
+      showToast('Đã ngắt kết nối và thu hồi quyền Gmail.');
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Không thể ngắt kết nối Gmail. Vui lòng thử lại.');
+    } finally {
+      setIsDisconnecting(false);
     }
   };
 
@@ -169,9 +222,11 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
       setEmails(list);
     } catch (err: any) {
       if (err?.message === 'NO_ACCESS_TOKEN') {
+        setConnectedEmail(null);
         setNeedsAuth(true);
+        setErrorMsg('Quyền Gmail đã hết hạn hoặc bị thu hồi. Vui lòng kết nối lại Google.');
       } else {
-        setErrorMsg('Không thể tải hộp thư Gmail. Vui lòng kiểm tra quyền truy cập.');
+        setErrorMsg(err?.message || 'Không thể tải hộp thư Gmail. Vui lòng kiểm tra quyền truy cập.');
       }
     } finally {
       setIsLoadingEmails(false);
@@ -209,8 +264,9 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
       setTimeout(() => setSendSuccess(false), 5000);
     } catch (err: any) {
       if (err?.message === 'NO_ACCESS_TOKEN') {
+        setConnectedEmail(null);
         setNeedsAuth(true);
-        setErrorMsg('Phiên OAuth Gmail đã hết hạn hoặc chưa kết nối. Vui lòng đăng nhập Google để gửi.');
+        setErrorMsg('Phiên OAuth Gmail đã hết hạn hoặc bị thu hồi. Vui lòng kết nối lại Google để gửi.');
       } else {
         setErrorMsg(err?.message || 'Gửi email thất bại. Vui lòng thử lại.');
       }
@@ -373,18 +429,16 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
                 )}
               </div>
 
-              {!needsAuth && user && (
+              {!needsAuth && connectedEmail && (
                 <div className="flex items-center gap-2 text-xs pr-2">
                   <span className="w-2 h-2 rounded-full bg-[#2E5A36]" />
-                  <span className="text-[#181614] font-mono font-bold text-[11px]">{user.email}</span>
+                  <span className="text-[#181614] font-mono font-bold text-[11px]">{connectedEmail}</span>
                   <button
                     type="button"
-                    onClick={async () => {
-                      await logout();
-                      setNeedsAuth(true);
-                    }}
-                    className="p-1 text-[#51483D] hover:text-[#C92532] cursor-pointer"
-                    title="Đăng xuất Gmail"
+                    disabled={isDisconnecting}
+                    onClick={() => void handleDisconnectGmail()}
+                    className="p-1 text-[#51483D] hover:text-[#C92532] cursor-pointer disabled:opacity-50"
+                    title="Ngắt kết nối & thu hồi quyền Gmail"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                   </button>
@@ -414,7 +468,7 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
                     Cấu Hình Nhận Bản Tin Tự Động &amp; Kết Nối Gmail OAuth
                   </h3>
                   <p className="text-xs text-[#51483D] leading-relaxed">
-                    Sau khi bạn đăng nhập Google và cấp quyền Gmail API (chỉ lưu token trong bộ nhớ phiên làm việc để bảo mật tuyệt đối), mỗi khi kết thúc phiên làm việc trên đồng hồ Tòa Soạn, hệ thống sẽ <strong>tự động gửi Bản Tin Kỳ Xuất Bản</strong> về địa chỉ email bên dưới.
+                    Sau khi bạn kết nối Google OAuth 2.0 và cấp quyền Gmail API (<code>gmail.readonly</code>, <code>gmail.send</code>), refresh token được mã hóa an toàn trên máy chủ và đồng bộ theo tài khoản của bạn. Mỗi khi kết thúc phiên học, hệ thống sẽ <strong>tự động gửi Bản Tin Kỳ Xuất Bản</strong> về địa chỉ email bên dưới.
                   </p>
                 </div>
 
@@ -441,7 +495,7 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
                   <button
                     type="button"
                     onClick={handleGoogleLogin}
-                    disabled={isLoggingIn}
+                    disabled={isLoggingIn || isCheckingStatus}
                     className="gsi-material-button"
                   >
                     <div className="gsi-material-button-state"></div>
@@ -456,7 +510,11 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
                         </svg>
                       </div>
                       <span className="gsi-material-button-contents">
-                        {isLoggingIn ? 'Đang kết nối...' : 'Sign in with Google'}
+                        {isCheckingStatus
+                          ? 'Đang kiểm tra kết nối...'
+                          : isLoggingIn
+                            ? 'Đang chuyển sang Google...'
+                            : 'Connect Gmail with Google'}
                       </span>
                     </div>
                   </button>
@@ -621,7 +679,7 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
                     Xác nhận gửi Báo cáo Magazine Editorial qua Gmail?
                   </h3>
                   <p className="text-xs text-[#51483D] leading-relaxed">
-                    Hệ thống sẽ gửi email HTML định dạng Magazine Editorial từ tài khoản <strong>{user?.email}</strong> tới địa chỉ{' '}
+                    Hệ thống sẽ gửi email HTML định dạng Magazine Editorial từ tài khoản <strong>{connectedEmail}</strong> tới địa chỉ{' '}
                     <strong>{recipientEmail}</strong> với tiêu đề:
                     <br />
                     <span className="italic font-serif text-[#C92532]">"{emailSubject}"</span>

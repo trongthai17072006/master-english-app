@@ -542,3 +542,40 @@ CREATE POLICY "storage_user_uploads_own" ON storage.objects
   FOR ALL TO authenticated
   USING (bucket_id = 'user-uploads' AND (storage.foldername(name))[1] = (SELECT auth.uid())::text)
   WITH CHECK (bucket_id = 'user-uploads' AND (storage.foldername(name))[1] = (SELECT auth.uid())::text);
+
+-- ----------------------------------------------------------------------------
+-- 15. public.gmail_connections (Google OAuth 2.0 encrypted refresh token store)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.gmail_connections (
+  user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  google_email TEXT NOT NULL,
+  encrypted_refresh_token TEXT NOT NULL,
+  granted_scopes TEXT[] NOT NULL DEFAULT '{}'::text[],
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE public.gmail_connections IS 'Gmail OAuth connection per user. encrypted_refresh_token is AES-256-GCM ciphertext; the key exists only in server env GMAIL_TOKEN_ENCRYPTION_KEY.';
+
+ALTER TABLE public.gmail_connections ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.gmail_connections FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.gmail_connections TO authenticated;
+
+DROP POLICY IF EXISTS "gmail_connections_select_own" ON public.gmail_connections;
+CREATE POLICY "gmail_connections_select_own" ON public.gmail_connections
+  FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "gmail_connections_insert_own" ON public.gmail_connections;
+CREATE POLICY "gmail_connections_insert_own" ON public.gmail_connections
+  FOR INSERT TO authenticated WITH CHECK ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "gmail_connections_update_own" ON public.gmail_connections;
+CREATE POLICY "gmail_connections_update_own" ON public.gmail_connections
+  FOR UPDATE TO authenticated
+  USING ((SELECT auth.uid()) = user_id)
+  WITH CHECK ((SELECT auth.uid()) = user_id);
+
+DROP POLICY IF EXISTS "gmail_connections_delete_own" ON public.gmail_connections;
+CREATE POLICY "gmail_connections_delete_own" ON public.gmail_connections
+  FOR DELETE TO authenticated USING ((SELECT auth.uid()) = user_id);

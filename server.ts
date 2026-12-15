@@ -21,6 +21,7 @@ import {
   getTtsStatusPayload,
   handleTtsSynthesize,
 } from './lib/server/ttsCore.js';
+import { handleGmailRequest } from './lib/server/gmailOAuthCore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -112,6 +113,32 @@ async function startServer() {
       return res.status(result.status).send(result.audioBuffer);
     }
     return res.status(result.status).json(result.jsonBody || { error: 'TTS_ERROR' });
+  });
+
+  // --------------------------------------------------------------------------
+  // Gmail Workspace OAuth 2.0 + Gmail API proxy (shared lib/server/gmailOAuthCore)
+  // --------------------------------------------------------------------------
+  app.all('/api/gmail/:action', async (req, res) => {
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const headers = new Headers();
+    Object.entries(req.headers).forEach(([k, v]) => {
+      if (typeof v === 'string') headers.set(k, v);
+      else if (Array.isArray(v)) headers.set(k, v.join(', '));
+    });
+    const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+    const webRequest = new Request(`${origin}${req.originalUrl}`, {
+      method: req.method,
+      headers,
+      body: hasBody ? JSON.stringify(req.body || {}) : undefined,
+    });
+    const webResponse = await handleGmailRequest(webRequest);
+    res.status(webResponse.status);
+    webResponse.headers.forEach((value, key) => {
+      if (key.toLowerCase() !== 'set-cookie') res.setHeader(key, value);
+    });
+    const cookies = webResponse.headers.getSetCookie();
+    if (cookies.length) res.setHeader('Set-Cookie', cookies);
+    res.send(Buffer.from(await webResponse.arrayBuffer()));
   });
 
   // --------------------------------------------------------------------------

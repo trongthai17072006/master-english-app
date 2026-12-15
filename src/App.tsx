@@ -323,26 +323,18 @@ function AppContent() {
   const initialRouteRef = useRef<ResolvedRoute>(resolveRouteFromPath(window.location.pathname));
   const isInitialAuthCallbackRef = useRef<boolean>(detectAuthCallbackInUrl());
 
-  // Auth states (Supabase Session + Firebase Auth User + Verified Account Registry)
+  // Auth states (Supabase Session + Verified Account Registry)
   const [hasSupabaseSession, setHasSupabaseSession] = useState<boolean>(() => {
     const active = getActiveAuthUser();
     return Boolean(active && (active.provider === 'supabase' || active.provider === 'local'));
-  });
-  const [hasFirebaseUser, setHasFirebaseUser] = useState<boolean>(() => {
-    const active = getActiveAuthUser();
-    return Boolean(active && active.provider === 'firebase');
   });
   const [supabaseEmail, setSupabaseEmail] = useState<string>(() => {
     const active = getActiveAuthUser();
     return active && (active.provider === 'supabase' || active.provider === 'local') ? active.email : '';
   });
-  const [firebaseEmail, setFirebaseEmail] = useState<string>(() => {
-    const active = getActiveAuthUser();
-    return active && active.provider === 'firebase' ? active.email : '';
-  });
   const [isAuthReady, setIsAuthReady] = useState<boolean>(false);
 
-  const isAuthenticated = hasSupabaseSession || hasFirebaseUser;
+  const isAuthenticated = hasSupabaseSession;
 
   // Always start on 'home' (TRANG BÌA) until auth is verified so unauthenticated users NEVER see a white screen or protected flash
   const [activeView, setActiveView] = useState<AppView>('home');
@@ -377,7 +369,7 @@ function AppContent() {
   } = useAnalytics();
 
   // Owner-only text selection & copy permission (trongthai17072006@gmail.com)
-  const activeAuthEmail = (supabaseEmail || firebaseEmail || (isAuthenticated ? userProfile?.email || '' : ''))
+  const activeAuthEmail = (supabaseEmail || (isAuthenticated ? userProfile?.email || '' : ''))
     .toLowerCase()
     .trim();
   const isOwnerAllowedToCopy = isAuthenticated && activeAuthEmail === OWNER_EMAIL;
@@ -417,17 +409,8 @@ function AppContent() {
     return () => cleanupSounds();
   }, []);
 
-  // 1. Check Supabase & Firebase Auth sessions on mount and subscribe to changes
+  // 1. Check Supabase Auth session on mount and subscribe to changes
   useEffect(() => {
-    let supabaseChecked = false;
-    let firebaseChecked = false;
-
-    const markReadyIfBothChecked = () => {
-      if (supabaseChecked && firebaseChecked) {
-        setIsAuthReady(true);
-      }
-    };
-
     const sb = getSupabaseClient();
     let sbSubscription: { unsubscribe: () => void } | null = null;
 
@@ -496,8 +479,7 @@ function AppContent() {
           }
         })
         .finally(() => {
-          supabaseChecked = true;
-          markReadyIfBothChecked();
+          setIsAuthReady(true);
         });
 
       const { data: listener } = sb.auth.onAuthStateChange((event, session) => {
@@ -517,9 +499,6 @@ function AppContent() {
           savePendingAuthIntent(null);
           setHasSupabaseSession(false);
           setSupabaseEmail('');
-          void import('./services/gmailService').then((m) => m.logout()).catch(() => {});
-          setHasFirebaseUser(false);
-          setFirebaseEmail('');
         }
       });
       sbSubscription = listener.subscription;
@@ -529,50 +508,8 @@ function AppContent() {
         setHasSupabaseSession(true);
         setSupabaseEmail(persistedActive.email);
       }
-      supabaseChecked = true;
+      setIsAuthReady(true);
     }
-
-    let isMounted = true;
-    let unsubscribeFirebase: (() => void) | null = null;
-    const persistedBeforeFirebase = getActiveAuthUser();
-
-    // Only block initial auth readiness on Firebase if the user previously signed in via Firebase
-    if (persistedBeforeFirebase?.provider !== 'firebase') {
-      firebaseChecked = true;
-      markReadyIfBothChecked();
-    }
-
-    void import('./services/gmailService')
-      .then((gmailMod) => {
-        if (!isMounted) return;
-        const currentFb = gmailMod.getCurrentAuthUser();
-        if (currentFb) {
-          setHasFirebaseUser(true);
-          setFirebaseEmail(currentFb.email || '');
-        }
-        unsubscribeFirebase = gmailMod.subscribeToFirebaseAuth((fbUser) => {
-          if (fbUser?.email) {
-            setActiveAuthUser({
-              id: fbUser.uid,
-              email: fbUser.email,
-              name: fbUser.displayName || undefined,
-              provider: 'firebase'
-            });
-          }
-          setHasFirebaseUser(Boolean(fbUser));
-          setFirebaseEmail(fbUser?.email || '');
-          if (!firebaseChecked) {
-            firebaseChecked = true;
-            markReadyIfBothChecked();
-          }
-        });
-      })
-      .catch(() => {
-        if (!firebaseChecked) {
-          firebaseChecked = true;
-          markReadyIfBothChecked();
-        }
-      });
 
     // Safety fallback in case network/IndexedDB takes longer than 600ms
     const fallbackTimer = window.setTimeout(() => {
@@ -580,10 +517,8 @@ function AppContent() {
     }, 600);
 
     return () => {
-      isMounted = false;
       window.clearTimeout(fallbackTimer);
       sbSubscription?.unsubscribe();
-      unsubscribeFirebase?.();
     };
   }, []);
 
@@ -610,10 +545,11 @@ function AppContent() {
       setWorkspaceMode(initialRoute.mode);
       const canonicalPath = getPathForState(initialRoute.view, initialRoute.mode);
       if (window.location.pathname !== canonicalPath) {
+        const preservedSearch = window.location.search.includes('gmail=') ? window.location.search : '';
         window.history.replaceState(
           { view: initialRoute.view, mode: initialRoute.mode },
           '',
-          canonicalPath
+          `${canonicalPath}${preservedSearch}`
         );
       }
     } else {
@@ -749,13 +685,8 @@ function AppContent() {
         provider: userInfo.provider
       });
 
-      if (userInfo.provider === 'supabase') {
-        setHasSupabaseSession(true);
-        if (userInfo.email) setSupabaseEmail(userInfo.email);
-      } else {
-        setHasFirebaseUser(true);
-        if (userInfo.email) setFirebaseEmail(userInfo.email);
-      }
+      setHasSupabaseSession(true);
+      if (userInfo.email) setSupabaseEmail(userInfo.email);
 
       // Read any existing profile strictly from THIS user's isolated namespace
       let existingUserScopedProfile: Record<string, any> = {};
@@ -825,16 +756,11 @@ function AppContent() {
   // 7. Global Sign Out: Revoke session, flush active user memory, close drawers, return to TRANG BÌA ('home')
   const handleGlobalSignOut = useCallback(async () => {
     try {
-      await Promise.allSettled([
-        signOutSupabase(),
-        import('./services/gmailService').then((m) => m.logout())
-      ]);
+      await Promise.allSettled([signOutSupabase()]);
     } finally {
       clearActiveAuthUser();
       setHasSupabaseSession(false);
-      setHasFirebaseUser(false);
       setSupabaseEmail('');
-      setFirebaseEmail('');
       setIsProfileOpen(false);
       setIsAiTutorOpen(false);
       setPendingIntent(null);

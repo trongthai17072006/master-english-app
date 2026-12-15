@@ -24,8 +24,6 @@ export default defineConfig(() => {
         'recharts',
         'canvas-confetti',
         '@supabase/supabase-js',
-        'firebase/app',
-        'firebase/auth',
       ],
     },
     build: {

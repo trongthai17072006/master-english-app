@@ -403,7 +403,10 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
   // Slide-over detail drawer & Gmail modal
   const [selectedDrawerData, setSelectedDrawerData] = useState<DrawerDetailData | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
-  const [isGmailModalOpen, setIsGmailModalOpen] = useState<boolean>(false);
+  const [isGmailModalOpen, setIsGmailModalOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).has('gmail');
+  });
   const [isBroadsheetOpen, setIsBroadsheetOpen] = useState<boolean>(false);
   const [backupToastText, setBackupToastText] = useState<string | null>(null);
   const [isArchiveLogOpen, setIsArchiveLogOpen] = useState<boolean>(false);
