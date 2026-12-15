@@ -705,26 +705,10 @@ class DataRepositoryService {
       localStorage.setItem(LEARNING_KEYS.SESSIONS, JSON.stringify(mergedSessions));
 
       // 2.2. Active Session (`master_english_active_session_v2`)
+      // Never resurrect a stale cloud active_session from a previously closed visit/tab:
+      // a fresh website open must always begin at 00:00 without accruing away time.
       const localActive = safeReadJson<ActiveSessionState | null>(LEARNING_KEYS.ACTIVE_SESSION, null);
-      const cloudActiveRow = activeSessionRes.data;
-      let mergedActive: ActiveSessionState | null = localActive;
-      if (
-        !localActive &&
-        cloudActiveRow &&
-        cloudActiveRow.is_active &&
-        cloudActiveRow.payload &&
-        cloudActiveRow.payload.id
-      ) {
-        mergedActive = deepNormalizeText(cloudActiveRow.payload);
-        localStorage.setItem(LEARNING_KEYS.ACTIVE_SESSION, JSON.stringify(mergedActive));
-      } else if (
-        localActive &&
-        cloudActiveRow?.payload?.id === localActive.id &&
-        Number(cloudActiveRow.last_active_timestamp || 0) > Number(localActive.lastActiveTimestamp || 0)
-      ) {
-        mergedActive = deepNormalizeText(cloudActiveRow.payload);
-        localStorage.setItem(LEARNING_KEYS.ACTIVE_SESSION, JSON.stringify(mergedActive));
-      }
+      const mergedActive: ActiveSessionState | null = localActive;
 
       // 2.6. 60-Day Challenge (`ielts_60_day_challenge_state_v1`)
       const emptyChallenge: ChallengeProgressData = {

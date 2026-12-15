@@ -299,31 +299,44 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   // 4. Active Session State (Single Source of Truth for all clocks)
+  // Strict study-time rules:
+  // - Never auto-start a running timer on website open.
+  // - If a stale unclosed session remained from a previous crashed/closed visit,
+  //   archive its exact frozen accumulatedSeconds (never adding away time) and start fresh at 00:00.
   const [activeSession, setActiveSession] = useState<ActiveSessionState | null>(() => {
     const existing = getActiveSession();
-    if (existing) return existing;
-    const now = Date.now();
-    const initialGoal = userProfile.dailyStudyMinutesGoal || 45;
-    const autoStarted: ActiveSessionState = {
-      id: `session_${now}_${Math.random().toString(36).substring(2, 6)}`,
-      startTime: now,
-      lastActiveTimestamp: now,
-      accumulatedSeconds: 0,
-      targetMinutes: initialGoal,
-      status: 'active',
-      pausedAt: null,
-      topics: ['Academic Focus'],
-      wordsMastered: [],
-      wordsReviewed: [],
-      quizQuestionsAnswered: 0,
-      quizQuestionsCorrect: 0,
-      flashcardsFlipped: 0,
-      mistakesResolved: 0
-    };
-    try {
-      localStorage.setItem('master_english_active_session_v2', JSON.stringify(autoStarted));
-    } catch {}
-    return autoStarted;
+    if (existing) {
+      const frozenSec = Math.max(0, Math.floor(Number(existing.accumulatedSeconds) || 0));
+      if (frozenSec >= 5) {
+        const endTs =
+          existing.pausedAt ||
+          existing.lastActiveTimestamp ||
+          existing.startTime + frozenSec * 1000;
+        const archived: SessionRecord = {
+          id: existing.id,
+          startTime: existing.startTime,
+          endTime: Math.max(existing.startTime, endTs),
+          durationSeconds: frozenSec,
+          targetMinutes: existing.targetMinutes || userProfile.dailyStudyMinutesGoal || 45,
+          dateString: getLocalDateString(new Date(existing.startTime)),
+          topics: existing.topics?.length ? existing.topics : ['Academic Focus'],
+          wordsMastered: existing.wordsMastered || [],
+          wordsReviewed: existing.wordsReviewed || [],
+          quizQuestionsAnswered: existing.quizQuestionsAnswered || 0,
+          quizQuestionsCorrect: existing.quizQuestionsCorrect || 0,
+          flashcardsFlipped: existing.flashcardsFlipped || 0,
+          mistakesResolved: existing.mistakesResolved || 0,
+          status: 'completed'
+        };
+        try {
+          saveCompletedSession(archived);
+        } catch {
+          // Non-blocking boot archive
+        }
+      }
+      saveActiveSession(null);
+    }
+    return null;
   });
 
   const [totalUniqueWordsInDatabase, setTotalUniqueWordsInDatabase] = useState<number>(5213);
@@ -395,16 +408,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   }, []);
 
-  useEffect(() => {
-    const current = getActiveSession();
-    if (current && current.status === 'active') {
-      saveActiveSession(current);
-    }
-  }, []);
-  const [activeSessionSeconds, setActiveSessionSeconds] = useState<number>(() => {
-    const saved = getActiveSession();
-    return saved ? saved.accumulatedSeconds : 0;
-  });
+  const [activeSessionSeconds, setActiveSessionSeconds] = useState<number>(0);
   const activeSessionSecondsRef = useRef<number>(activeSessionSeconds);
   const activeSessionRef = useRef<ActiveSessionState | null>(activeSession);
   useEffect(() => {
@@ -763,38 +767,27 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setMilestoneStore(loadedMs);
 
     const savedActive = getActiveSession();
-    if (savedActive) {
+    const inMemoryActive = activeSessionRef.current;
+    if (savedActive && inMemoryActive && savedActive.id === inMemoryActive.id) {
       setActiveSession(savedActive);
-      setActiveSessionSeconds(savedActive.accumulatedSeconds || 0);
+      const safeSec = Math.max(0, Math.floor(Number(savedActive.accumulatedSeconds) || 0));
+      activeSessionSecondsRef.current = safeSec;
+      setActiveSessionSeconds(safeSec);
+      syncTimerSecondsRef.current?.(safeSec);
       if (savedActive.targetMinutes) {
         setTargetMinutesState(savedActive.targetMinutes);
       }
-    } else if (activeUser) {
-      const now = Date.now();
-      const initialGoal = resolvedProfile.dailyStudyMinutesGoal || 45;
-      const freshSession: ActiveSessionState = {
-        id: `session_${now}_${Math.random().toString(36).substring(2, 6)}`,
-        startTime: now,
-        lastActiveTimestamp: now,
-        accumulatedSeconds: 0,
-        targetMinutes: initialGoal,
-        status: 'active',
-        pausedAt: null,
-        topics: ['Academic Focus'],
-        wordsMastered: [],
-        wordsReviewed: [],
-        quizQuestionsAnswered: 0,
-        quizQuestionsCorrect: 0,
-        flashcardsFlipped: 0,
-        mistakesResolved: 0
-      };
-      saveActiveSession(freshSession);
-      setActiveSession(freshSession);
-      setActiveSessionSeconds(0);
-      setTargetMinutesState(initialGoal);
-    } else {
+    } else if (!inMemoryActive) {
+      // Never auto-start or resurrect a stale active session on refresh/sync:
+      // a new session must always start cleanly from 00:00 when the user begins studying.
+      if (savedActive) {
+        saveActiveSession(null);
+      }
       setActiveSession(null);
+      activeSessionSecondsRef.current = 0;
       setActiveSessionSeconds(0);
+      syncTimerSecondsRef.current?.(0);
+      setTargetMinutesState(resolvedProfile.dailyStudyMinutesGoal || 45);
     }
   }, []);
 
@@ -1033,28 +1026,100 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   }, []);
 
+  const pauseSessionInternal = useCallback(
+    (silent = false) => {
+      const curr = activeSessionRef.current;
+      if (!curr || curr.status === 'paused') return;
+
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+
+      const exactFrozenSeconds = activeSessionSecondsRef.current;
+      const now = Date.now();
+      const updated: ActiveSessionState = {
+        ...curr,
+        accumulatedSeconds: exactFrozenSeconds,
+        status: 'paused',
+        pausedAt: now,
+        lastActiveTimestamp: now
+      };
+      activeSessionRef.current = updated;
+      setSyncedTimerSeconds(exactFrozenSeconds);
+      setActiveSession(updated);
+      saveActiveSession(updated);
+      if (!silent) {
+        showToast('⏸ Đã tạm dừng phiên học tại đúng thời điểm hiện tại.');
+      }
+    },
+    [setSyncedTimerSeconds, showToast]
+  );
+
   const pauseSession = useCallback(() => {
-    const curr = activeSessionRef.current;
-    if (!curr || curr.status === 'paused') return;
+    pauseSessionInternal(false);
+  }, [pauseSessionInternal]);
 
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
+  const pauseSessionSilent = useCallback(() => {
+    pauseSessionInternal(true);
+  }, [pauseSessionInternal]);
 
-    const exactFrozenSeconds = activeSessionSecondsRef.current;
-    const updated: ActiveSessionState = {
-      ...curr,
-      accumulatedSeconds: exactFrozenSeconds,
-      status: 'paused',
-      pausedAt: Date.now()
+  // Stop & persist study time synchronously when closing or reloading the website,
+  // and clear ACTIVE_SESSION so reopening always starts a new session from 00:00.
+  useEffect(() => {
+    const finalizeSessionOnUnload = () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      const curr = activeSessionRef.current;
+      if (!curr) {
+        saveActiveSession(null);
+        return;
+      }
+      if (endingSessionIdRef.current === curr.id) {
+        saveActiveSession(null);
+        return;
+      }
+      endingSessionIdRef.current = curr.id;
+
+      const frozenSeconds = Math.max(0, Math.floor(activeSessionSecondsRef.current || 0));
+      if (frozenSeconds >= 5) {
+        const now = Date.now();
+        const completed: SessionRecord = {
+          id: curr.id,
+          startTime: curr.startTime,
+          endTime: now,
+          durationSeconds: frozenSeconds,
+          targetMinutes: curr.targetMinutes || userProfile.dailyStudyMinutesGoal || 45,
+          dateString: getLocalDateString(new Date(curr.startTime)),
+          topics: curr.topics?.length ? curr.topics : ['Academic Focus'],
+          wordsMastered: curr.wordsMastered || [],
+          wordsReviewed: curr.wordsReviewed || [],
+          quizQuestionsAnswered: curr.quizQuestionsAnswered || 0,
+          quizQuestionsCorrect: curr.quizQuestionsCorrect || 0,
+          flashcardsFlipped: curr.flashcardsFlipped || 0,
+          mistakesResolved: curr.mistakesResolved || 0,
+          status: 'completed'
+        };
+        try {
+          saveCompletedSession(completed);
+        } catch {
+          // Best-effort synchronous save during unload
+        }
+      }
+      activeSessionRef.current = null;
+      activeSessionSecondsRef.current = 0;
+      saveActiveSession(null);
     };
-    activeSessionRef.current = updated;
-    setSyncedTimerSeconds(exactFrozenSeconds);
-    setActiveSession(updated);
-    saveActiveSession(updated);
-    showToast('⏸ Đã tạm dừng phiên học tại đúng thời điểm hiện tại.');
-  }, [setSyncedTimerSeconds, showToast]);
+
+    window.addEventListener('pagehide', finalizeSessionOnUnload);
+    window.addEventListener('beforeunload', finalizeSessionOnUnload);
+    return () => {
+      window.removeEventListener('pagehide', finalizeSessionOnUnload);
+      window.removeEventListener('beforeunload', finalizeSessionOnUnload);
+    };
+  }, [userProfile.dailyStudyMinutesGoal]);
 
   const endSession = useCallback((): SessionRecord | null => {
     const curr = activeSessionRef.current;
@@ -1611,6 +1676,7 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         togglePause={togglePause}
         startSession={startSession}
         pauseSession={pauseSession}
+        pauseSessionSilent={pauseSessionSilent}
         resumeSession={resumeSession}
         endAndSaveSession={endAndSaveSession}
         activeSessionRef={activeSessionRef}
@@ -1655,6 +1721,7 @@ interface FocusTimerEngineProviderProps {
   togglePause: (modeLabel?: string) => void;
   startSession: (initialMode?: string, targetMinutes?: number) => void;
   pauseSession: () => void;
+  pauseSessionSilent: () => void;
   resumeSession: () => void;
   endAndSaveSession: () => SessionRecord | null;
   activeSessionRef: React.MutableRefObject<ActiveSessionState | null>;
@@ -1675,6 +1742,7 @@ const FocusTimerEngineProvider: React.FC<FocusTimerEngineProviderProps> = React.
     togglePause,
     startSession,
     pauseSession,
+    pauseSessionSilent,
     resumeSession,
     endAndSaveSession,
     activeSessionRef,
@@ -1703,25 +1771,65 @@ const FocusTimerEngineProvider: React.FC<FocusTimerEngineProviderProps> = React.
       }
     }, [activeSession?.id, activeSession?.status, activeSessionSecondsRef]);
 
+    const lastUserInteractionRef = useRef<number>(Date.now());
+    const IDLE_AUTO_PAUSE_MS = 5 * 60 * 1000; // Auto-pause after 5 minutes of no real user activity
+
+    // Track real studying activity (clicks, typing, scrolling, touch, mouse)
+    useEffect(() => {
+      let lastRecorded = 0;
+      const markActive = () => {
+        const now = Date.now();
+        if (now - lastRecorded >= 1000) {
+          lastRecorded = now;
+          lastUserInteractionRef.current = now;
+        }
+      };
+      const events: (keyof WindowEventMap)[] = [
+        'pointerdown',
+        'keydown',
+        'scroll',
+        'wheel',
+        'touchstart',
+        'mousemove'
+      ];
+      events.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
+      return () => {
+        events.forEach((ev) => window.removeEventListener(ev, markActive));
+      };
+    }, []);
+
     useEffect(() => {
       if (!activeSession || activeSession.status !== 'active') {
         if (timerRef.current) clearInterval(timerRef.current);
         return;
       }
 
-      lastTickTimeRef.current = Date.now();
+      const startedAt = Date.now();
+      lastTickTimeRef.current = startedAt;
+      lastUserInteractionRef.current = startedAt;
 
       timerRef.current = setInterval(() => {
-        if (document.visibilityState === 'hidden') {
+        // Strictly refuse to count while tab is hidden
+        if (document.visibilityState !== 'visible') {
+          lastTickTimeRef.current = Date.now();
           return;
         }
 
         const now = Date.now();
-        const elapsed = Math.round((now - lastTickTimeRef.current) / 1000);
-        const increment = elapsed >= 1 && elapsed <= 3 ? elapsed : 1;
+
+        // Auto-pause if user walked away (idle >= 5 minutes)
+        if (now - lastUserInteractionRef.current >= IDLE_AUTO_PAUSE_MS) {
+          pauseSessionSilent();
+          return;
+        }
+
+        // Always advance strictly by +1 real active second — never jump across away/sleep gaps
+        if (now - lastTickTimeRef.current < 850) {
+          return;
+        }
         lastTickTimeRef.current = now;
 
-        const nextSec = activeSessionSecondsRef.current + increment;
+        const nextSec = activeSessionSecondsRef.current + 1;
         activeSessionSecondsRef.current = nextSec;
         setLiveSeconds(nextSec);
 
@@ -1740,15 +1848,32 @@ const FocusTimerEngineProvider: React.FC<FocusTimerEngineProviderProps> = React.
       return () => {
         if (timerRef.current) clearInterval(timerRef.current);
       };
-    }, [activeSession?.status, activeSession?.id, activeSessionRef, activeSessionSecondsRef, lastTickTimeRef, timerRef]);
+    }, [
+      activeSession?.status,
+      activeSession?.id,
+      activeSessionRef,
+      activeSessionSecondsRef,
+      lastTickTimeRef,
+      pauseSessionSilent,
+      timerRef
+    ]);
 
+    // Freeze & pause immediately when switching tabs / minimizing; never add away time on return
     useEffect(() => {
       const handleVisibilityChange = () => {
-        lastTickTimeRef.current = Date.now();
+        const now = Date.now();
+        lastTickTimeRef.current = now;
+        if (document.visibilityState === 'hidden') {
+          if (activeSessionRef.current?.status === 'active') {
+            pauseSessionSilent();
+          }
+        } else {
+          lastUserInteractionRef.current = now;
+        }
       };
       document.addEventListener('visibilitychange', handleVisibilityChange);
       return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-    }, [lastTickTimeRef]);
+    }, [activeSessionRef, lastTickTimeRef, pauseSessionSilent]);
 
     const elapsedSeconds = activeSession ? liveSeconds : 0;
     const remainingSeconds = Math.max(0, effectiveTargetMinutes * 60 - elapsedSeconds);
