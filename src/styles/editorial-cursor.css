@@ -1,0 +1,150 @@
+/* ============================================================================
+   MASTER ENGLISH — PREMIUM VINTAGE ACADEMIC EDITORIAL CURSOR SYSTEM
+   Strictly isolated under `html.me-cursor-active` and fine-pointer desktops.
+   - Zero layout / typography / color mutations
+   - Disabled automatically on touch devices
+   - Native cursors preserved inside inputs, textareas, selects, contenteditable,
+     and specialized writing canvases (.pp, .pp-ta, [data-native-cursor])
+   - Subtle pressed feedback respects prefers-reduced-motion
+   ============================================================================ */
+
+@media (hover: hover) and (pointer: fine) {
+  html.me-cursor-active {
+    /* Palette: Antique Ivory #F4EAD5 · Burgundy #A61C24 · Ink #181614 · Lead #5C5549 */
+
+    /* 1. Default — Big Ben-inspired editorial arrow (hotspot: 2 2) */
+    --me-cur-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M3 2.5L24.5 17.8L16.3 19.2L20.4 27.6L16.7 29.4L12.6 21L6.2 26.2Z' fill='%23F4EAD5' stroke='%23181614' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M6.8 18.6L11.4 20.6L7.2 24.1Z' fill='%23A61C24'/%3E%3Cg stroke='%23181614' stroke-width='0.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.6 10.2L11.6 12.1M10.4 13.4L11.6 11.4L12.8 13.4Z' fill='%235C5549'/%3E%3Crect x='10.1' y='13.4' width='3' height='3.1' fill='%23E9DCC2'/%3E%3Ccircle cx='11.6' cy='14.95' r='0.95' fill='%23F4EAD5' stroke='%23181614' stroke-width='0.6'/%3E%3Cpath d='M10.3 16.5H12.9V19.1H10.3Z' fill='%23D6C4A3'/%3E%3C/g%3E%3C/svg%3E") 2 2, default;
+
+    /* 2. Pointer / Hover — Elegant hand cursor with Burgundy cuff accent (hotspot: 10 2) */
+    --me-cur-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M10.5 3.2C10.5 2.1 11.4 1.4 12.4 1.4C13.5 1.4 14.3 2.2 14.3 3.2V12.2H15.2V10.7C15.2 9.7 16 9 17 9C18 9 18.8 9.7 18.8 10.7V12.5H19.6V11.6C19.6 10.6 20.4 9.9 21.4 9.9C22.4 9.9 23.1 10.6 23.1 11.6V13.4H23.8C24.8 13.4 25.6 14.2 25.6 15.2V20.5C25.6 24.4 22.8 27.2 18.8 27.2H14.2C11.4 27.2 9.3 25.6 8 23.1L5.1 17.6C4.6 16.6 5 15.4 6 14.9C6.9 14.4 8 14.8 8.6 15.6L10.5 18.4V3.2Z' fill='%23F4EAD5' stroke='%23181614' stroke-width='1.9' stroke-linejoin='round'/%3E%3Cpath d='M11.6 25.8H22.2V29.3C22.2 29.8 21.8 30.2 21.3 30.2H12.5C12 30.2 11.6 29.8 11.6 29.3V25.8Z' fill='%23A61C24' stroke='%23181614' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cline x1='15.2' y1='12.2' x2='15.2' y2='16.4' stroke='%23181614' stroke-width='1.2' stroke-linecap='round'/%3E%3Cline x1='19.2' y1='12.5' x2='19.2' y2='16.4' stroke='%23181614' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") 11 2, pointer;
+
+    /* 3. Text — Minimalist serif-flared I-beam cursor (hotspot: 12 16) */
+    --me-cur-text: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='32' viewBox='0 0 24 32'%3E%3Cpath d='M7 4H17V6.6H13.6V25.4H17V28H7V25.4H10.4V6.6H7V4Z' fill='%23F4EAD5' stroke='%23181614' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M12 7.5L12 24.5' stroke='%23A61C24' stroke-width='1.1' stroke-linecap='round'/%3E%3Cpath d='M9.5 26.2L12 23.6L14.5 26.2Z' fill='%23A61C24'/%3E%3C/svg%3E") 12 16, text;
+
+    /* 4. Loading — Burgundy circular loading indicator (hotspot: 14 14) */
+    --me-cur-loading: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='10.2' fill='none' stroke='%23181614' stroke-width='5.2'/%3E%3Ccircle cx='14' cy='14' r='10.2' fill='none' stroke='%23F4EAD5' stroke-width='2.8'/%3E%3Cpath d='M14 3.8A10.2 10.2 0 0 1 24.2 14' fill='none' stroke='%23A61C24' stroke-width='3.2' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%23A61C24' stroke='%23181614' stroke-width='0.9'/%3E%3C/svg%3E") 14 14, wait;
+
+    /* 5. Move — Four-direction movement cursor with Burgundy diamond center (hotspot: 14 14) */
+    --me-cur-move: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 2L18.2 6.8H15.6V12.4H21.2V9.8L26 14L21.2 18.2V15.6H15.6V21.2H18.2L14 26L9.8 21.2H12.4V15.6H6.8V18.2L2 14L6.8 9.8V12.4H12.4V6.8H9.8Z' fill='%23F4EAD5' stroke='%23181614' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpath d='M14 10.8L17.2 14L14 17.2L10.8 14Z' fill='%23A61C24'/%3E%3C/svg%3E") 14 14, move;
+
+    /* 6. Not Allowed — Black and Burgundy prohibition symbol (hotspot: 14 14) */
+    --me-cur-not-allowed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='10.5' fill='none' stroke='%23181614' stroke-width='5.2'/%3E%3Ccircle cx='14' cy='14' r='10.5' fill='none' stroke='%23F4EAD5' stroke-width='2.6'/%3E%3Cline x1='7.6' y1='7.6' x2='20.4' y2='20.4' stroke='%23181614' stroke-width='4.6' stroke-linecap='butt'/%3E%3Cline x1='7.8' y1='7.8' x2='20.2' y2='20.2' stroke='%23A61C24' stroke-width='2.4' stroke-linecap='butt'/%3E%3C/svg%3E") 14 14, not-allowed;
+  }
+
+  /* Base Default Cursor */
+  html.me-cursor-active,
+  html.me-cursor-active body {
+    cursor: var(--me-cur-default);
+  }
+
+  /* Pointer / Hover — clearly communicates clickable elements */
+  html.me-cursor-active a[href],
+  html.me-cursor-active button:not(:disabled):not([aria-disabled="true"]),
+  html.me-cursor-active summary,
+  html.me-cursor-active label[for],
+  html.me-cursor-active [role="button"]:not([aria-disabled="true"]),
+  html.me-cursor-active [role="tab"]:not([aria-disabled="true"]),
+  html.me-cursor-active [role="menuitem"]:not([aria-disabled="true"]),
+  html.me-cursor-active [role="link"],
+  html.me-cursor-active .cursor-pointer,
+  html.me-cursor-active [data-cursor="pointer"] {
+    cursor: var(--me-cur-pointer);
+  }
+
+  /* Text — editorial text cursor for explicit selectable prose & .cursor-text */
+  html.me-cursor-active .cursor-text,
+  html.me-cursor-active [data-cursor="text"] {
+    cursor: var(--me-cur-text);
+  }
+
+  /* Loading — Burgundy circular loading indicator */
+  html.me-cursor-active .cursor-wait,
+  html.me-cursor-active .cursor-progress,
+  html.me-cursor-active [aria-busy="true"],
+  html.me-cursor-active [data-cursor="loading"] {
+    cursor: var(--me-cur-loading);
+  }
+
+  /* Move — Four-direction movement cursor */
+  html.me-cursor-active .cursor-move,
+  html.me-cursor-active .cursor-grab,
+  html.me-cursor-active .cursor-grabbing,
+  html.me-cursor-active [draggable="true"],
+  html.me-cursor-active [data-cursor="move"] {
+    cursor: var(--me-cur-move);
+  }
+
+  /* Not Allowed — Black & Burgundy prohibition symbol */
+  html.me-cursor-active :disabled,
+  html.me-cursor-active [aria-disabled="true"],
+  html.me-cursor-active .cursor-not-allowed,
+  html.me-cursor-active [data-cursor="not-allowed"] {
+    cursor: var(--me-cur-not-allowed);
+  }
+
+  /* SAFETY RULE #6: Preserve native cursors inside form controls & specialized editors */
+  html.me-cursor-active input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  html.me-cursor-active textarea,
+  html.me-cursor-active [contenteditable="true"],
+  html.me-cursor-active [contenteditable=""],
+  html.me-cursor-active .pp-ta {
+    cursor: text;
+  }
+
+  html.me-cursor-active select,
+  html.me-cursor-active input[type="range"],
+  html.me-cursor-active [data-native-cursor] {
+    cursor: auto;
+  }
+
+  /* Preserve native resize cursors */
+  html.me-cursor-active .cursor-col-resize { cursor: col-resize; }
+  html.me-cursor-active .cursor-row-resize { cursor: row-resize; }
+  html.me-cursor-active .cursor-ew-resize { cursor: ew-resize; }
+  html.me-cursor-active .cursor-ns-resize { cursor: ns-resize; }
+  html.me-cursor-active .cursor-nwse-resize { cursor: nwse-resize; }
+  html.me-cursor-active .cursor-nesw-resize { cursor: nesw-resize; }
+}
+
+/* ============================================================================
+   SUBTLE PRESSED ANIMATION (replaces a separate Click cursor)
+   ============================================================================ */
+.me-cursor-press-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  margin-top: -9px;
+  border-radius: 9999px;
+  border: 1.5px solid #A61C24;
+  background: rgba(244, 234, 213, 0.22);
+  pointer-events: none;
+  z-index: 2147483647;
+  opacity: 0;
+  transform: translate3d(-100px, -100px, 0) scale(0.55);
+  will-change: transform, opacity;
+}
+
+.me-cursor-press-ring.is-active {
+  animation: me-cursor-press-pulse 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes me-cursor-press-pulse {
+  0% {
+    opacity: 0.62;
+    transform: translate3d(var(--me-px, 0px), var(--me-py, 0px), 0) scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--me-px, 0px), var(--me-py, 0px), 0) scale(1.35);
+  }
+}
+
+/* Respect reduced-motion & touch devices strictly */
+@media (prefers-reduced-motion: reduce), (hover: none), (pointer: coarse) {
+  .me-cursor-press-ring {
+    display: none !important;
+  }
+}
