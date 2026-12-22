@@ -1,34 +1,32 @@
 /* ============================================================================
-   MASTER ENGLISH — PREMIUM VINTAGE ACADEMIC EDITORIAL CURSOR SYSTEM
-   Strictly isolated under `html.me-cursor-active` and fine-pointer desktops.
-   - Zero layout / typography / color mutations
-   - Disabled automatically on touch devices
-   - Native cursors preserved inside inputs, textareas, selects, contenteditable,
-     and specialized writing canvases (.pp, .pp-ta, [data-native-cursor])
-   - Subtle pressed feedback respects prefers-reduced-motion
+   MASTER ENGLISH — REFINED BRITISH BROADSHEET EDITORIAL CURSOR SYSTEM (v2)
+   Palette matched 1:1 with src/index.css tokens:
+     - Parchment Cream:  #F3EAD6 (--paper-editorial) & #E1D2B5 (--paper-writing)
+     - Carbon Ink:       #181614 (--ink-primary)
+     - Faded Lead:       #5C5549 (--ink-secondary)
+     - Editorial Crimson:#8C1D18 (--editorial-red) & #6E1511 (--editorial-red-dark)
+   Strictly scoped under `html.me-cursor-active` + fine-pointer desktop only.
    ============================================================================ */
 
 @media (hover: hover) and (pointer: fine) {
   html.me-cursor-active {
-    /* Palette: Antique Ivory #F4EAD5 · Burgundy #A61C24 · Ink #181614 · Lead #5C5549 */
+    /* 1. Default — Slender Editorial Spire / Fountain-Nib Arrow (hotspot: 3 2) */
+    --me-cur-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4.2 3.2L21.4 16.5L14.2 17.5L17.4 24.4L14.7 25.7L11.5 18.8L6.2 23.1Z' fill='%23181614' fill-opacity='0.22'/%3E%3Cpath d='M3.2 2.2L20.4 15.5L13.2 16.5L16.4 23.4L13.7 24.7L10.5 17.8L5.2 22.1Z' fill='%23F3EAD6' stroke='%23181614' stroke-width='1.45' stroke-linejoin='round'/%3E%3Cpath d='M4.7 4.9L11.6 15.9L5.8 20.5Z' fill='%23E1D2B5'/%3E%3Cpath d='M6 16.8L9.8 17.6L6.3 20.6Z' fill='%238C1D18'/%3E%3Cpath d='M8.8 9.2L9.9 11.4H7.7Z' fill='%23181614'/%3E%3Crect x='7.8' y='11.4' width='2' height='2.2' fill='%23F3EAD6' stroke='%23181614' stroke-width='0.75'/%3E%3Ccircle cx='8.8' cy='12.5' r='0.5' fill='%238C1D18'/%3E%3Cline x1='8.8' y1='7.8' x2='8.8' y2='9.2' stroke='%23181614' stroke-width='0.75' stroke-linecap='round'/%3E%3C/svg%3E") 3 2, default;
 
-    /* 1. Default — Big Ben-inspired editorial arrow (hotspot: 2 2) */
-    --me-cur-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M3 2.5L24.5 17.8L16.3 19.2L20.4 27.6L16.7 29.4L12.6 21L6.2 26.2Z' fill='%23F4EAD5' stroke='%23181614' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M6.8 18.6L11.4 20.6L7.2 24.1Z' fill='%23A61C24'/%3E%3Cg stroke='%23181614' stroke-width='0.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.6 10.2L11.6 12.1M10.4 13.4L11.6 11.4L12.8 13.4Z' fill='%235C5549'/%3E%3Crect x='10.1' y='13.4' width='3' height='3.1' fill='%23E9DCC2'/%3E%3Ccircle cx='11.6' cy='14.95' r='0.95' fill='%23F4EAD5' stroke='%23181614' stroke-width='0.6'/%3E%3Cpath d='M10.3 16.5H12.9V19.1H10.3Z' fill='%23D6C4A3'/%3E%3C/g%3E%3C/svg%3E") 2 2, default;
+    /* 2. Pointer / Hover — Classic Broadsheet Manicule / Slender Editorial Hand (hotspot: 10 2) */
+    --me-cur-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M10.8 3.2C10.8 2.4 11.4 1.9 12.1 1.9C12.8 1.9 13.4 2.4 13.4 3.2V11.2H14.2V9.8C14.2 9.1 14.8 8.6 15.5 8.6C16.2 8.6 16.8 9.1 16.8 9.8V11.4H17.5V10.6C17.5 9.9 18.1 9.4 18.8 9.4C19.5 9.4 20.1 9.9 20.1 10.6V12.2H20.7C21.4 12.2 22 12.8 22 13.5V18.1C22 21.1 19.8 23.4 16.7 23.4H13.3C11.1 23.4 9.5 22.2 8.4 20.2L6.1 15.8C5.7 15.1 6 14.2 6.8 13.8C7.5 13.5 8.3 13.7 8.8 14.4L10.8 17.1V3.2Z' fill='%23181614' fill-opacity='0.2'/%3E%3Cpath d='M9.8 2.3C9.8 1.5 10.4 1 11.1 1C11.8 1 12.4 1.5 12.4 2.3V10.3H13.2V8.9C13.2 8.2 13.8 7.7 14.5 7.7C15.2 7.7 15.8 8.2 15.8 8.9V10.5H16.5V9.7C16.5 9 17.1 8.5 17.8 8.5C18.5 8.5 19.1 9 19.1 9.7V11.3H19.7C20.4 11.3 21 11.9 21 12.6V17.2C21 20.2 18.8 22.5 15.7 22.5H12.3C10.1 22.5 8.5 21.3 7.4 19.3L5.1 14.9C4.7 14.2 5 13.3 5.8 12.9C6.5 12.6 7.3 12.8 7.8 13.5L9.8 16.2V2.3Z' fill='%23F3EAD6' stroke='%23181614' stroke-width='1.35' stroke-linejoin='round'/%3E%3Cpath d='M10.7 21.7H18.9V24.4C18.9 24.9 18.5 25.3 18 25.3H11.6C11.1 25.3 10.7 24.9 10.7 24.4V21.7Z' fill='%238C1D18' stroke='%23181614' stroke-width='1.25' stroke-linejoin='round'/%3E%3Cline x1='13.2' y1='10.3' x2='13.2' y2='14.2' stroke='%235C5549' stroke-width='1' stroke-linecap='round'/%3E%3Cline x1='16.5' y1='10.5' x2='16.5' y2='14.2' stroke='%235C5549' stroke-width='1' stroke-linecap='round'/%3E%3Ccircle cx='14.8' cy='23.5' r='0.75' fill='%23F3EAD6'/%3E%3C/svg%3E") 11 2, pointer;
 
-    /* 2. Pointer / Hover — Elegant hand cursor with Burgundy cuff accent (hotspot: 10 2) */
-    --me-cur-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M10.5 3.2C10.5 2.1 11.4 1.4 12.4 1.4C13.5 1.4 14.3 2.2 14.3 3.2V12.2H15.2V10.7C15.2 9.7 16 9 17 9C18 9 18.8 9.7 18.8 10.7V12.5H19.6V11.6C19.6 10.6 20.4 9.9 21.4 9.9C22.4 9.9 23.1 10.6 23.1 11.6V13.4H23.8C24.8 13.4 25.6 14.2 25.6 15.2V20.5C25.6 24.4 22.8 27.2 18.8 27.2H14.2C11.4 27.2 9.3 25.6 8 23.1L5.1 17.6C4.6 16.6 5 15.4 6 14.9C6.9 14.4 8 14.8 8.6 15.6L10.5 18.4V3.2Z' fill='%23F4EAD5' stroke='%23181614' stroke-width='1.9' stroke-linejoin='round'/%3E%3Cpath d='M11.6 25.8H22.2V29.3C22.2 29.8 21.8 30.2 21.3 30.2H12.5C12 30.2 11.6 29.8 11.6 29.3V25.8Z' fill='%23A61C24' stroke='%23181614' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cline x1='15.2' y1='12.2' x2='15.2' y2='16.4' stroke='%23181614' stroke-width='1.2' stroke-linecap='round'/%3E%3Cline x1='19.2' y1='12.5' x2='19.2' y2='16.4' stroke='%23181614' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") 11 2, pointer;
+    /* 3. Text — Fine Editorial Serif I-Beam (hotspot: 12 14) */
+    --me-cur-text: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='28' viewBox='0 0 24 28'%3E%3Cpath d='M7.5 3.5H16.5V5.7H13.1V22.3H16.5V24.5H7.5V22.3H10.9V5.7H7.5V3.5Z' fill='%23F3EAD6' stroke='%23181614' stroke-width='1.35' stroke-linejoin='round'/%3E%3Cline x1='12' y1='6.4' x2='12' y2='21.6' stroke='%238C1D18' stroke-width='1' stroke-linecap='round'/%3E%3Cpath d='M12 12.4L13.4 14L12 15.6L10.6 14Z' fill='%238C1D18'/%3E%3C/svg%3E") 12 14, text;
 
-    /* 3. Text — Minimalist serif-flared I-beam cursor (hotspot: 12 16) */
-    --me-cur-text: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='32' viewBox='0 0 24 32'%3E%3Cpath d='M7 4H17V6.6H13.6V25.4H17V28H7V25.4H10.4V6.6H7V4Z' fill='%23F4EAD5' stroke='%23181614' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M12 7.5L12 24.5' stroke='%23A61C24' stroke-width='1.1' stroke-linecap='round'/%3E%3Cpath d='M9.5 26.2L12 23.6L14.5 26.2Z' fill='%23A61C24'/%3E%3C/svg%3E") 12 16, text;
+    /* 4. Loading — Minimalist Broadsheet Oxblood Ring Indicator (hotspot: 14 14) */
+    --me-cur-loading: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='9.5' fill='none' stroke='%23181614' stroke-width='3.8'/%3E%3Ccircle cx='14' cy='14' r='9.5' fill='none' stroke='%23F3EAD6' stroke-width='2.1'/%3E%3Cpath d='M14 4.5A9.5 9.5 0 0 1 23.5 14' fill='none' stroke='%238C1D18' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='14' r='1.5' fill='%238C1D18' stroke='%23181614' stroke-width='0.8'/%3E%3C/svg%3E") 14 14, wait;
 
-    /* 4. Loading — Burgundy circular loading indicator (hotspot: 14 14) */
-    --me-cur-loading: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='10.2' fill='none' stroke='%23181614' stroke-width='5.2'/%3E%3Ccircle cx='14' cy='14' r='10.2' fill='none' stroke='%23F4EAD5' stroke-width='2.8'/%3E%3Cpath d='M14 3.8A10.2 10.2 0 0 1 24.2 14' fill='none' stroke='%23A61C24' stroke-width='3.2' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='14' r='1.7' fill='%23A61C24' stroke='%23181614' stroke-width='0.9'/%3E%3C/svg%3E") 14 14, wait;
+    /* 5. Move — Antique British Cartography 4-Point Compass (hotspot: 14 14) */
+    --me-cur-move: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 2.5L17.4 6.6H15.2V12.8H21.4V10.6L25.5 14L21.4 17.4V15.2H15.2V21.4H17.4L14 25.5L10.6 21.4H12.8V15.2H6.6V17.4L2.5 14L6.6 10.6V12.8H12.8V6.6H10.6Z' fill='%23F3EAD6' stroke='%23181614' stroke-width='1.35' stroke-linejoin='round'/%3E%3Cpath d='M14 11.1L16.9 14L14 16.9L11.1 14Z' fill='%238C1D18' stroke='%23181614' stroke-width='0.75'/%3E%3C/svg%3E") 14 14, move;
 
-    /* 5. Move — Four-direction movement cursor with Burgundy diamond center (hotspot: 14 14) */
-    --me-cur-move: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 2L18.2 6.8H15.6V12.4H21.2V9.8L26 14L21.2 18.2V15.6H15.6V21.2H18.2L14 26L9.8 21.2H12.4V15.6H6.8V18.2L2 14L6.8 9.8V12.4H12.4V6.8H9.8Z' fill='%23F4EAD5' stroke='%23181614' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpath d='M14 10.8L17.2 14L14 17.2L10.8 14Z' fill='%23A61C24'/%3E%3C/svg%3E") 14 14, move;
-
-    /* 6. Not Allowed — Black and Burgundy prohibition symbol (hotspot: 14 14) */
-    --me-cur-not-allowed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='10.5' fill='none' stroke='%23181614' stroke-width='5.2'/%3E%3Ccircle cx='14' cy='14' r='10.5' fill='none' stroke='%23F4EAD5' stroke-width='2.6'/%3E%3Cline x1='7.6' y1='7.6' x2='20.4' y2='20.4' stroke='%23181614' stroke-width='4.6' stroke-linecap='butt'/%3E%3Cline x1='7.8' y1='7.8' x2='20.2' y2='20.2' stroke='%23A61C24' stroke-width='2.4' stroke-linecap='butt'/%3E%3C/svg%3E") 14 14, not-allowed;
+    /* 6. Not Allowed — Carbon Ink & Editorial Crimson Prohibition Seal (hotspot: 14 14) */
+    --me-cur-not-allowed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='9.6' fill='none' stroke='%23181614' stroke-width='4'/%3E%3Ccircle cx='14' cy='14' r='9.6' fill='none' stroke='%23F3EAD6' stroke-width='2'/%3E%3Cline x1='8.1' y1='8.1' x2='19.9' y2='19.9' stroke='%23181614' stroke-width='3.6' stroke-linecap='butt'/%3E%3Cline x1='8.3' y1='8.3' x2='19.7' y2='19.7' stroke='%238C1D18' stroke-width='1.9' stroke-linecap='butt'/%3E%3C/svg%3E") 14 14, not-allowed;
   }
 
   /* Base Default Cursor */
@@ -37,7 +35,7 @@
     cursor: var(--me-cur-default);
   }
 
-  /* Pointer / Hover — clearly communicates clickable elements */
+  /* Pointer / Hover — clickable editorial actions */
   html.me-cursor-active a[href],
   html.me-cursor-active button:not(:disabled):not([aria-disabled="true"]),
   html.me-cursor-active summary,
@@ -51,13 +49,13 @@
     cursor: var(--me-cur-pointer);
   }
 
-  /* Text — editorial text cursor for explicit selectable prose & .cursor-text */
+  /* Text — explicit editorial text cursor */
   html.me-cursor-active .cursor-text,
   html.me-cursor-active [data-cursor="text"] {
     cursor: var(--me-cur-text);
   }
 
-  /* Loading — Burgundy circular loading indicator */
+  /* Loading — oxblood circular loading indicator */
   html.me-cursor-active .cursor-wait,
   html.me-cursor-active .cursor-progress,
   html.me-cursor-active [aria-busy="true"],
@@ -65,7 +63,7 @@
     cursor: var(--me-cur-loading);
   }
 
-  /* Move — Four-direction movement cursor */
+  /* Move — cartographic 4-direction movement cursor */
   html.me-cursor-active .cursor-move,
   html.me-cursor-active .cursor-grab,
   html.me-cursor-active .cursor-grabbing,
@@ -74,7 +72,7 @@
     cursor: var(--me-cur-move);
   }
 
-  /* Not Allowed — Black & Burgundy prohibition symbol */
+  /* Not Allowed — ink & crimson prohibition seal */
   html.me-cursor-active :disabled,
   html.me-cursor-active [aria-disabled="true"],
   html.me-cursor-active .cursor-not-allowed,
@@ -107,38 +105,53 @@
 }
 
 /* ============================================================================
-   SUBTLE PRESSED ANIMATION (replaces a separate Click cursor)
+   REFINED EDITORIAL PRESS GESTURE (Ink-Nib Touch on Parchment)
+   Zero neon glow, razor-sharp 1px oxblood + carbon ink hairline, 190ms decay
    ============================================================================ */
 .me-cursor-press-ring {
   position: fixed;
   top: 0;
   left: 0;
-  width: 18px;
-  height: 18px;
-  margin-left: -9px;
-  margin-top: -9px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
   border-radius: 9999px;
-  border: 1.5px solid #A61C24;
-  background: rgba(244, 234, 213, 0.22);
+  border: 1.25px solid #8C1D18;
+  box-shadow: inset 0 0 0 1px rgba(24, 22, 20, 0.25);
+  background: rgba(243, 234, 214, 0.14);
   pointer-events: none;
   z-index: 2147483647;
   opacity: 0;
-  transform: translate3d(-100px, -100px, 0) scale(0.55);
+  transform: translate3d(-100px, -100px, 0) scale(0.42);
   will-change: transform, opacity;
 }
 
-.me-cursor-press-ring.is-active {
-  animation: me-cursor-press-pulse 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.me-cursor-press-ring::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 9999px;
+  background: #8C1D18;
+  opacity: 0.7;
 }
 
-@keyframes me-cursor-press-pulse {
+.me-cursor-press-ring.is-active {
+  animation: me-cursor-press-stamp 190ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes me-cursor-press-stamp {
   0% {
-    opacity: 0.62;
-    transform: translate3d(var(--me-px, 0px), var(--me-py, 0px), 0) scale(0.55);
+    opacity: 0.72;
+    transform: translate3d(var(--me-px, 0px), var(--me-py, 0px), 0) scale(0.42);
+  }
+  55% {
+    opacity: 0.42;
+    transform: translate3d(var(--me-px, 0px), var(--me-py, 0px), 0) scale(1.08);
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--me-px, 0px), var(--me-py, 0px), 0) scale(1.35);
+    transform: translate3d(var(--me-px, 0px), var(--me-py, 0px), 0) scale(1.32);
   }
 }
 
