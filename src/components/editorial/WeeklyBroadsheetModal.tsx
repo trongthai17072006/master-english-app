@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { X, Download, Sparkles, Loader2, Newspaper, Check, Quote } from 'lucide-react';
 import { useAnalytics } from '../../context/AnalyticsContext';
 import { getLocalDateString } from '../../services/learningStorage';
+import { VOCAB_DATABASE, useVocabDatabase } from '../../data/vocabularyData';
 
 export interface WeeklyBroadsheetModalProps {
   isOpen: boolean;
@@ -61,13 +62,27 @@ function extractBestUserQuote(): string {
   return '';
 }
 
+function nfc(text: string): string {
+  return String(text || '').normalize('NFC');
+}
+
+function isInternalCodeToken(raw: string): boolean {
+  const s = raw.trim();
+  if (!s) return true;
+  // Reject internal storage/database IDs like modern_lex_0367, custom_vocab_123, spot-conducive, etc.
+  if (/[_]/.test(s)) return true;
+  if (/^(modern|vocab|custom|spot|day|item|card|word)[-_]?\d+/i.test(s)) return true;
+  if (/^\d+$/.test(s)) return true;
+  return false;
+}
+
 function wrapCanvasText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
   maxLines: number
 ): string[] {
-  const words = text.trim().split(/\s+/);
+  const words = nfc(text).trim().split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let current = '';
 
@@ -103,10 +118,13 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
     totalUniqueMasteredWords
   } = useAnalytics();
 
-  const [aspect, setAspect] = useState<ExportAspect>('4:5');
+  const [aspect, setAspect] = useState<ExportAspect>('9:16');
   const [isGeneratingAi, setIsGeneratingAi] = useState<boolean>(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
+
+  // Ensure full VOCAB_DATABASE is loaded so IDs like modern_lex_0367 resolve to real words & meanings
+  const { version: vocabDbVersion } = useVocabDatabase();
 
   const weeklyStats = useMemo(() => {
     const dayLabels = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -126,36 +144,74 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
       });
     }
 
-    const featuredWords = Object.values(wordProgressMap)
-      .filter((w) => w && w.word && (w.status === 'mastered' || w.timesReviewed > 0))
-      .sort((a, b) => (b.lastReviewedAt || 0) - (a.lastReviewedAt || 0))
-      .slice(0, 6)
-      .map((w) => ({
-        word: w.word,
-        ipa: w.ipa || '',
-        level: w.level || 'C1',
-        meaning: w.meaning || 'Thuật ngữ học thuật trọng tâm'
-      }));
+    // Build lookup maps from real VOCAB_DATABASE so we NEVER leak raw IDs or fake levels
+    const byId = new Map<string, (typeof VOCAB_DATABASE)[number]>();
+    const byWord = new Map<string, (typeof VOCAB_DATABASE)[number]>();
+    for (const v of VOCAB_DATABASE) {
+      if (!v) continue;
+      if (v.id) byId.set(v.id.toLowerCase(), v);
+      if (v.word) byWord.set(v.word.trim().toLowerCase(), v);
+    }
 
-    const fallbackWords =
-      featuredWords.length > 0
-        ? featuredWords
-        : [
-            { word: 'conducive', ipa: '/kənˈdjuː.sɪv/', level: 'C1', meaning: 'có lợi, tạo điều kiện cho' },
-            { word: 'mitigate', ipa: '/ˈmɪt.ɪ.ɡeɪt/', level: 'C1', meaning: 'giảm nhẹ rủi ro, tác động' },
-            { word: 'indispensable', ipa: '/ˌɪn.dɪˈspen.sə.bəl/', level: 'C1', meaning: 'không thể thiếu' },
-            { word: 'ubiquitous', ipa: '/juːˈbɪk.wɪ.təs/', level: 'C2', meaning: 'phổ biến khắp mọi nơi' }
-          ];
+    const seenDisplayWords = new Set<string>();
+    const resolvedWords: { word: string; ipa: string; level: string; meaning: string }[] = [];
+
+    const sortedProgress = Object.values(wordProgressMap)
+      .filter((w) => w && (w.status === 'mastered' || w.timesReviewed > 0))
+      .sort((a, b) => (b.lastReviewedAt || 0) - (a.lastReviewedAt || 0));
+
+    for (const w of sortedProgress) {
+      const idKey = (w.wordId || '').trim().toLowerCase();
+      const rawWordKey = (w.word || '').trim().toLowerCase();
+      const matched = byId.get(idKey) || byId.get(rawWordKey) || byWord.get(rawWordKey);
+
+      const displayWord = nfc((matched?.word || w.word || '').trim());
+      if (isInternalCodeToken(displayWord)) continue;
+
+      const dedupeKey = displayWord.toLowerCase();
+      if (seenDisplayWords.has(dedupeKey)) continue;
+
+      const rawMeaning = nfc((matched?.meaning || w.meaning || '').trim());
+      // Skip entries without a real concise Vietnamese meaning so we never show repetitive filler
+      if (!rawMeaning || rawMeaning.toLowerCase() === 'thuật ngữ học thuật trọng tâm') continue;
+
+      seenDisplayWords.add(dedupeKey);
+      resolvedWords.push({
+        word: displayWord,
+        ipa: matched?.ipa || w.ipa || '',
+        level: matched?.level || w.level || 'B2',
+        meaning: rawMeaning
+      });
+
+      if (resolvedWords.length >= 6) break;
+    }
+
+    const curatedFallback = [
+      { word: 'conducive', ipa: '/kənˈdjuː.sɪv/', level: 'C1', meaning: 'có lợi, tạo điều kiện thuận lợi cho' },
+      { word: 'mitigate', ipa: '/ˈmɪt.ɪ.ɡeɪt/', level: 'C1', meaning: 'giảm nhẹ rủi ro, tác động tiêu cực' },
+      { word: 'indispensable', ipa: '/ˌɪn.dɪˈspen.sə.bəl/', level: 'C1', meaning: 'không thể thiếu, thiết yếu' },
+      { word: 'ubiquitous', ipa: '/juːˈbɪk.wɪ.təs/', level: 'C2', meaning: 'phổ biến khắp mọi nơi' },
+      { word: 'impeccable', ipa: '/ɪmˈpek.ə.bəl/', level: 'C2', meaning: 'hoàn hảo, chuẩn mực không tì vết' },
+      { word: 'pragmatic', ipa: '/præɡˈmæt.ɪk/', level: 'C1', meaning: 'thực tế, dựa trên hiệu quả thực tiễn' }
+    ];
+
+    for (const fb of curatedFallback) {
+      if (resolvedWords.length >= 4) break;
+      if (!seenDisplayWords.has(fb.word.toLowerCase())) {
+        seenDisplayWords.add(fb.word.toLowerCase());
+        resolvedWords.push(fb);
+      }
+    }
 
     return {
       bars,
       totalMinutesWeek: Math.round(totalSec / 60),
-      featuredWords: fallbackWords,
+      featuredWords: resolvedWords,
       bestQuote:
         extractBestUserQuote() ||
         'Disciplined daily expression transforms passive vocabulary into effortless academic fluency.'
     };
-  }, [completedSessions, wordProgressMap]);
+  }, [completedSessions, wordProgressMap, vocabDbVersion]);
 
   const studentName = userProfile.name?.trim() || 'Phóng Viên Mastere';
   const targetBand = userProfile.targetBand?.trim() || 'BAND 8.0+';
@@ -215,7 +271,12 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
     }
   };
 
-  const handleExportPng = (overrideAspect?: ExportAspect) => {
+  const handleExportPng = async (overrideAspect?: ExportAspect) => {
+    try {
+      await document.fonts?.ready;
+    } catch {
+      // proceed with loaded fonts
+    }
     const targetAspect = overrideAspect || aspect;
     const width = 1080;
     const height = targetAspect === '9:16' ? 1920 : 1350;
@@ -226,6 +287,9 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
     if (!ctx) return;
 
     const isStory = targetAspect === '9:16';
+    const FONT_SERIF = '"Playfair Display", "Times New Roman", serif';
+    const FONT_VI = '"DM Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif';
+    const FONT_MONO = '"JetBrains Mono", Consolas, monospace';
 
     // 1. Aged Broadsheet Parchment Base + Vignette
     ctx.fillStyle = '#EFE3C8';
@@ -262,75 +326,75 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
 
     const innerX = pad + 38;
     const innerW = width - innerX * 2;
-    let y = pad + (isStory ? 84 : 62);
+    let y = pad + (isStory ? 74 : 58);
 
     // 3. Top Dateline Ribbon
     ctx.fillStyle = '#181614';
     ctx.fillRect(innerX, y - 30, innerW, 38);
     ctx.fillStyle = '#F4EBD7';
-    ctx.font = '700 18px "JetBrains Mono", Consolas, monospace';
+    ctx.font = `700 18px ${FONT_MONO}`;
     ctx.textAlign = 'left';
-    ctx.fillText(`VOL. IV • ISSUE #${String(issueNo).padStart(2, '0')} • ${dateLabel}`, innerX + 16, y - 5);
+    ctx.fillText(nfc(`VOL. IV • ISSUE #${String(issueNo).padStart(2, '0')} • ${dateLabel}`), innerX + 16, y - 5);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#E8C589';
-    ctx.fillText(`TARGET: ${targetBand.toUpperCase()}`, innerX + innerW - 16, y - 5);
+    ctx.fillText(nfc(`TARGET: ${targetBand.toUpperCase()}`), innerX + innerW - 16, y - 5);
 
     // 4. Masthead Title
-    y += isStory ? 88 : 66;
+    y += isStory ? 80 : 64;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#181614';
-    ctx.font = '900 66px Georgia, "Playfair Display", serif';
+    ctx.font = `900 64px ${FONT_SERIF}`;
     ctx.fillText('THE MASTERE CHRONICLE', width / 2, y);
 
     y += 26;
     ctx.fillStyle = '#991B1B';
-    ctx.font = '700 18px "JetBrains Mono", Consolas, monospace';
+    ctx.font = `700 17px ${FONT_MONO}`;
     ctx.fillText('THE ACADEMIC EDITORIAL • OFFICIAL WEEKLY CORRESPONDENT EDITION', width / 2, y);
 
     // Double ink rule
-    y += 18;
+    y += 16;
     ctx.fillStyle = '#181614';
     ctx.fillRect(innerX, y, innerW, 4);
     ctx.fillRect(innerX, y + 8, innerW, 1.5);
 
     // 5. Correspondent Byline Strip
-    y += 40;
+    y += 38;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#51483D';
-    ctx.font = '700 19px "JetBrains Mono", Consolas, monospace';
-    ctx.fillText(`CORRESPONDENT: ${studentName.toUpperCase()}`, innerX, y);
+    ctx.font = `700 18px ${FONT_MONO}`;
+    ctx.fillText(nfc(`CORRESPONDENT: ${studentName.toUpperCase()}`), innerX, y);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#991B1B';
-    ctx.fillText(`LV.${userLevel} • ${pressTitle.toUpperCase()}`, innerX + innerW, y);
+    ctx.fillText(nfc(`LV.${userLevel} • ${pressTitle.toUpperCase()}`), innerX + innerW, y);
 
     y += 14;
     ctx.fillStyle = '#493B2D';
     ctx.fillRect(innerX, y, innerW, 1.5);
 
     // 6. Main Front-Page Headline
-    y += isStory ? 72 : 56;
+    y += isStory ? 62 : 52;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#181614';
-    ctx.font = '900 50px Georgia, "Playfair Display", serif';
+    ctx.font = `900 48px ${FONT_SERIF}`;
     const headlineLines = wrapCanvasText(ctx, copy.headlineEn, innerW - 16, 3);
     for (const line of headlineLines) {
       ctx.fillText(line, width / 2, y);
-      y += 58;
+      y += 56;
     }
 
-    // Subheadline Deck
-    y += 4;
+    // Subheadline Deck (Vietnamese-safe NFC + DM Sans — zero split diacritics)
+    y += 2;
     ctx.fillStyle = '#493B2D';
-    ctx.font = 'italic 600 24px Georgia, serif';
-    const subLines = wrapCanvasText(ctx, copy.subheadlineVi, innerW - 40, 2);
+    ctx.font = `600 22px ${FONT_VI}`;
+    const subLines = wrapCanvasText(ctx, copy.subheadlineVi, innerW - 36, 2);
     for (const line of subLines) {
       ctx.fillText(line, width / 2, y);
-      y += 32;
+      y += 30;
     }
 
     // 7. Key 3 KPI Metric Strip
-    y += isStory ? 28 : 14;
-    const kpiH = 104;
+    y += isStory ? 22 : 12;
+    const kpiH = 100;
     const kpiW = (innerW - 24) / 3;
     const kpis = [
       { label: 'CHUỖI KỶ LUẬT', value: `${realStreak} NGÀY`, accent: '#C92532' },
@@ -347,18 +411,18 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
 
       ctx.textAlign = 'center';
       ctx.fillStyle = '#51483D';
-      ctx.font = '700 15px "JetBrains Mono", Consolas, monospace';
-      ctx.fillText(k.label, kx + kpiW / 2, y + 32);
+      ctx.font = `700 15px ${FONT_MONO}`;
+      ctx.fillText(nfc(k.label), kx + kpiW / 2, y + 32);
 
       ctx.fillStyle = k.accent;
-      ctx.font = '900 36px Georgia, serif';
-      ctx.fillText(k.value, kx + kpiW / 2, y + 78);
+      ctx.font = `900 34px ${FONT_SERIF}`;
+      ctx.fillText(nfc(k.value), kx + kpiW / 2, y + 76);
     });
 
-    y += kpiH + (isStory ? 44 : 26);
+    y += kpiH + (isStory ? 30 : 22);
 
     // 8. Quote of the Issue Box
-    const quoteBoxH = isStory ? 230 : 168;
+    const quoteBoxH = isStory ? 200 : 160;
     ctx.fillStyle = '#E5D5B5';
     ctx.fillRect(innerX, y, innerW, quoteBoxH);
     ctx.fillStyle = '#C92532';
@@ -369,24 +433,24 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#C92532';
-    ctx.font = '700 16px "JetBrains Mono", Consolas, monospace';
-    ctx.fillText('★ QUOTE OF THE ISSUE — TRÍCH DẪN BẢN THẢO', innerX + 28, y + 36);
+    ctx.font = `700 16px ${FONT_MONO}`;
+    ctx.fillText(nfc('★ QUOTE OF THE ISSUE — TRÍCH DẪN BẢN THẢO'), innerX + 28, y + 34);
 
     ctx.fillStyle = '#181614';
-    ctx.font = 'italic 700 28px Georgia, serif';
-    const quoteLines = wrapCanvasText(ctx, `“${copy.quoteHighlight}”`, innerW - 60, isStory ? 4 : 3);
-    let qy = y + 80;
+    ctx.font = `italic 700 26px ${FONT_SERIF}`;
+    const quoteLines = wrapCanvasText(ctx, `“${copy.quoteHighlight}”`, innerW - 60, isStory ? 3 : 3);
+    let qy = y + 76;
     for (const line of quoteLines) {
       ctx.fillText(line, innerX + 28, qy);
-      qy += 38;
+      qy += 36;
     }
 
-    y += quoteBoxH + (isStory ? 44 : 26);
+    y += quoteBoxH + (isStory ? 30 : 22);
 
     // 9. Two-Column Editorial Section: Left = 7-Day Woodcut Chart, Right = Lexicon Dossier
     const colGap = 28;
     const colW = (innerW - colGap) / 2;
-    const sectionH = isStory ? 420 : 280;
+    const sectionH = isStory ? 396 : 268;
 
     // Left Box: 7-Day Activity Bars
     ctx.fillStyle = '#F7EFE0';
@@ -397,12 +461,12 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#181614';
-    ctx.font = '700 16px "JetBrains Mono", Consolas, monospace';
-    ctx.fillText('NHỊP ĐỘ 7 KỲ XUẤT BẢN (PHÚT)', innerX + 20, y + 34);
+    ctx.font = `700 16px ${FONT_MONO}`;
+    ctx.fillText(nfc('NHỊP ĐỘ 7 KỲ XUẤT BẢN (PHÚT)'), innerX + 20, y + 34);
 
     const maxMin = Math.max(15, ...weeklyStats.bars.map((b) => b.minutes));
     const chartTop = y + 66;
-    const chartBottom = y + sectionH - 54;
+    const chartBottom = y + sectionH - 52;
     const chartH = chartBottom - chartTop;
     const barGap = 14;
     const barW = (colW - 40 - barGap * 6) / 7;
@@ -420,16 +484,16 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
 
       ctx.textAlign = 'center';
       ctx.fillStyle = '#51483D';
-      ctx.font = '700 14px "JetBrains Mono", Consolas, monospace';
-      ctx.fillText(b.label, bx + barW / 2, chartBottom + 24);
+      ctx.font = `700 14px ${FONT_MONO}`;
+      ctx.fillText(nfc(b.label), bx + barW / 2, chartBottom + 24);
       if (b.minutes > 0) {
         ctx.fillStyle = '#181614';
-        ctx.font = '700 13px "JetBrains Mono", Consolas, monospace';
+        ctx.font = `700 13px ${FONT_MONO}`;
         ctx.fillText(`${b.minutes}`, bx + barW / 2, by - 8);
       }
     });
 
-    // Right Box: Featured Lexicon Words
+    // Right Box: Featured Lexicon Words (Clean real words + concise Vietnamese meaning)
     const rx = innerX + colW + colGap;
     ctx.fillStyle = '#F7EFE0';
     ctx.fillRect(rx, y, colW, sectionH);
@@ -439,81 +503,101 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#C92532';
-    ctx.font = '700 16px "JetBrains Mono", Consolas, monospace';
-    ctx.fillText('TỪ VỰNG HỌC THUẬT TIÊU BIỂU', rx + 20, y + 34);
+    ctx.font = `700 16px ${FONT_MONO}`;
+    ctx.fillText(nfc('TỪ VỰNG HỌC THUẬT TIÊU BIỂU'), rx + 20, y + 34);
 
-    let wy = y + 72;
+    let wy = y + 70;
     const wordsToShow = weeklyStats.featuredWords.slice(0, isStory ? 6 : 4);
     for (const item of wordsToShow) {
+      ctx.textAlign = 'left';
       ctx.fillStyle = '#181614';
-      ctx.font = '700 22px Georgia, serif';
-      ctx.fillText(`• ${item.word}`, rx + 20, wy);
+      ctx.font = `700 21px ${FONT_SERIF}`;
+      const wordLabel = wrapCanvasText(ctx, `• ${item.word}`, colW - 88, 1)[0] || `• ${item.word}`;
+      ctx.fillText(wordLabel, rx + 20, wy);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#991B1B';
-      ctx.font = '700 14px "JetBrains Mono", Consolas, monospace';
-      ctx.fillText(item.level || 'C1', rx + colW - 20, wy - 2);
+      ctx.font = `700 14px ${FONT_MONO}`;
+      ctx.fillText(nfc(item.level || 'B2'), rx + colW - 20, wy - 2);
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#51483D';
-      ctx.font = 'italic 16px Georgia, serif';
+      ctx.font = `500 15px ${FONT_VI}`;
       const meaningLine = wrapCanvasText(ctx, item.meaning, colW - 44, 1)[0] || '';
-      ctx.fillText(meaningLine, rx + 34, wy + 22);
+      ctx.fillText(meaningLine, rx + 34, wy + 21);
 
-      wy += isStory ? 56 : 50;
+      wy += isStory ? 53 : 48;
     }
 
-    // 10. Chief Editor Note (extra breathing room on 9:16 Story)
+    // 10. Chief Editor Note (on 9:16 Story — cleanly positioned ABOVE the stamp & footer)
     if (isStory) {
-      y += sectionH + 38;
+      y += sectionH + 26;
+      const noteBoxH = 176;
       ctx.fillStyle = '#EFE3C8';
+      ctx.fillRect(innerX, y, innerW, noteBoxH);
       ctx.strokeStyle = '#493B2D';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(innerX, y, innerW, 180);
+      ctx.strokeRect(innerX, y, innerW, noteBoxH);
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#991B1B';
-      ctx.font = '700 16px "JetBrains Mono", Consolas, monospace';
-      ctx.fillText('LỜI BÌNH TỔNG BIÊN TẬP', innerX + 24, y + 34);
+      ctx.font = `700 16px ${FONT_MONO}`;
+      ctx.fillText(nfc('LỜI BÌNH TỔNG BIÊN TẬP'), innerX + 24, y + 34);
 
       ctx.fillStyle = '#181614';
-      ctx.font = '600 22px Georgia, serif';
+      ctx.font = `500 21px ${FONT_VI}`;
       const noteLines = wrapCanvasText(ctx, copy.editorNoteVi, innerW - 48, 4);
-      let ny = y + 72;
+      let ny = y + 68;
       for (const line of noteLines) {
         ctx.fillText(line, innerX + 24, ny);
-        ny += 30;
+        ny += 29;
       }
     }
 
-    // 11. Rotated Crimson Rubber Stamp
+    // 11. Rotated Crimson Rubber Stamp — guaranteed clear of Editor's Note & Footer
+    const footerTopY = height - pad - 88;
+    const stampCenterY = isStory ? footerTopY - 72 : footerTopY - 46;
     ctx.save();
-    ctx.translate(width - 210, height - (isStory ? 185 : 145));
-    ctx.rotate(-0.18);
+    ctx.translate(width - 210, stampCenterY);
+    ctx.rotate(-0.14);
     ctx.strokeStyle = '#C92532';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(-125, -46, 250, 92);
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-117, -38, 234, 76);
+    ctx.lineWidth = 4.5;
+    ctx.strokeRect(-118, -42, 236, 84);
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(-110, -34, 220, 68);
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#C92532';
-    ctx.font = '700 15px "JetBrains Mono", Consolas, monospace';
-    ctx.fillText('VERIFIED BY MASTERE', 0, -14);
-    ctx.font = '900 30px Georgia, serif';
-    ctx.fillText('PUBLISHED', 0, 18);
-    ctx.font = '700 13px "JetBrains Mono", Consolas, monospace';
-    ctx.fillText(dateLabel, 0, 35);
+    ctx.font = `700 14px ${FONT_MONO}`;
+    ctx.fillText('VERIFIED BY MASTERE', 0, -12);
+    ctx.font = `900 28px ${FONT_SERIF}`;
+    ctx.fillText('PUBLISHED', 0, 17);
+    ctx.font = `700 12px ${FONT_MONO}`;
+    ctx.fillText(nfc(dateLabel), 0, 32);
     ctx.restore();
 
-    // 12. Colophon Footer
+    // 12. Prominent Editorial Colophon Footer with unmistakable `mastere.click` badge
+    ctx.fillStyle = '#181614';
+    ctx.fillRect(innerX, footerTopY, innerW, 2);
+
     ctx.textAlign = 'left';
     ctx.fillStyle = '#51483D';
-    ctx.font = '700 17px "JetBrains Mono", Consolas, monospace';
-    ctx.fillText('MASTER ENGLISH • THE ACADEMIC EDITORIAL', innerX, height - pad - 28);
-    ctx.textAlign = 'right';
+    ctx.font = `700 17px ${FONT_MONO}`;
+    ctx.fillText('MASTER ENGLISH • THE ACADEMIC EDITORIAL', innerX, footerTopY + 42);
+
+    const pillW = 248;
+    const pillH = 44;
+    const pillX = innerX + innerW - pillW;
+    const pillY = footerTopY + 14;
     ctx.fillStyle = '#181614';
-    ctx.fillText('mastere.click', innerX + innerW, height - pad - 28);
+    ctx.fillRect(pillX, pillY, pillW, pillH);
+    ctx.strokeStyle = '#8C1D18';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(pillX + 4, pillY + 4, pillW - 8, pillH - 8);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#F3EAD6';
+    ctx.font = `900 22px ${FONT_MONO}`;
+    ctx.fillText('mastere.click', pillX + pillW / 2, pillY + 30);
 
     // Trigger PNG download
     const dataUrl = canvas.toDataURL('image/png');

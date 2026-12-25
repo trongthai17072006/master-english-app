@@ -17,13 +17,17 @@ export interface PressCardStoryExportInput {
   serialId: string;
 }
 
+function nfc(text: string): string {
+  return String(text || '').normalize('NFC');
+}
+
 function wrapLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
   maxLines: number
 ): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
+  const words = nfc(text).trim().split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let current = '';
   for (const w of words) {
@@ -40,7 +44,12 @@ function wrapLines(
   return lines;
 }
 
-export function exportPressCardStoryPng(input: PressCardStoryExportInput): void {
+export async function exportPressCardStoryPng(input: PressCardStoryExportInput): Promise<void> {
+  try {
+    await document.fonts?.ready;
+  } catch {
+    // proceed with loaded fonts
+  }
   const W = 1080;
   const H = 1920;
   const canvas = document.createElement('canvas');
@@ -48,6 +57,10 @@ export function exportPressCardStoryPng(input: PressCardStoryExportInput): void 
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  const FONT_SERIF = '"Playfair Display", "Times New Roman", serif';
+  const FONT_VI = '"DM Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif';
+  const FONT_MONO = '"JetBrains Mono", Consolas, monospace';
 
   // 1. Aged Newsprint Background + Subtle Radial Vignette
   ctx.fillStyle = '#E9DCC2';
@@ -133,7 +146,7 @@ export function exportPressCardStoryPng(input: PressCardStoryExportInput): void 
 
   cy += 64;
   ctx.fillStyle = '#181614';
-  ctx.font = '900 54px Georgia, "Playfair Display", serif';
+  ctx.font = `900 54px ${FONT_SERIF}`;
   const nameLines = wrapLines(ctx, input.displayName || 'Học viên Master English', cardW - 220, 2);
   for (const ln of nameLines) {
     ctx.fillText(ln, cardX + 40, cy);
@@ -141,8 +154,8 @@ export function exportPressCardStoryPng(input: PressCardStoryExportInput): void 
   }
 
   ctx.fillStyle = '#8C1D18';
-  ctx.font = '700 24px "JetBrains Mono", Consolas, monospace';
-  ctx.fillText(`${input.pressRole.toUpperCase()} • ${input.targetBand}`, cardX + 40, cy + 8);
+  ctx.font = `700 24px ${FONT_MONO}`;
+  ctx.fillText(nfc(`${input.pressRole.toUpperCase()} • ${input.targetBand}`), cardX + 40, cy + 8);
 
   // Wax Seal on top-right of card
   const sealCx = cardX + cardW - 115;
@@ -185,7 +198,7 @@ export function exportPressCardStoryPng(input: PressCardStoryExportInput): void 
   ctx.fillText('EDITORIAL MOTTO', cardX + 64, mottoY + 36);
 
   ctx.fillStyle = '#181614';
-  ctx.font = 'italic 600 27px Georgia, serif';
+  ctx.font = `600 26px ${FONT_VI}`;
   const mottoLines = wrapLines(
     ctx,
     `"${input.motto || 'Discipline in language builds clarity of thought.'}"`,
@@ -222,8 +235,8 @@ export function exportPressCardStoryPng(input: PressCardStoryExportInput): void 
     ctx.fillText(st.label, bx + colW / 2, statsY + 46);
 
     ctx.fillStyle = '#F3EAD6';
-    ctx.font = '900 44px Georgia, serif';
-    ctx.fillText(st.value, bx + colW / 2, statsY + 120);
+    ctx.font = `900 42px ${FONT_SERIF}`;
+    ctx.fillText(nfc(st.value), bx + colW / 2, statsY + 120);
 
     ctx.fillStyle = '#E6B85C';
     ctx.font = '700 14px "JetBrains Mono", Consolas, monospace';
@@ -239,8 +252,8 @@ export function exportPressCardStoryPng(input: PressCardStoryExportInput): void 
   // 5. Bottom Editorial Invitation + Watermark
   const footY = cardY + cardH + 115;
   ctx.fillStyle = '#181614';
-  ctx.font = 'italic 700 34px Georgia, serif';
-  ctx.fillText('“Thoát khỏi học vẹt — Rèn sắc thái chuẩn bản xứ mỗi ngày.”', W / 2, footY);
+  ctx.font = `600 30px ${FONT_VI}`;
+  ctx.fillText(nfc('“Thoát khỏi học vẹt — Rèn sắc thái chuẩn bản xứ mỗi ngày.”'), W / 2, footY);
 
   // Watermark Pill Badge
   const pillW = 620;
