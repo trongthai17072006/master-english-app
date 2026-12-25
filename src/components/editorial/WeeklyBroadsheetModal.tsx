@@ -215,16 +215,17 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
     }
   };
 
-  const handleExportPng = () => {
+  const handleExportPng = (overrideAspect?: ExportAspect) => {
+    const targetAspect = overrideAspect || aspect;
     const width = 1080;
-    const height = aspect === '9:16' ? 1920 : 1350;
+    const height = targetAspect === '9:16' ? 1920 : 1350;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const isStory = aspect === '9:16';
+    const isStory = targetAspect === '9:16';
 
     // 1. Aged Broadsheet Parchment Base + Vignette
     ctx.fillStyle = '#EFE3C8';
@@ -518,7 +519,7 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
     const dataUrl = canvas.toDataURL('image/png');
     const a = document.createElement('a');
     a.href = dataUrl;
-    const tag = aspect === '9:16' ? 'story-9x16' : 'post-4x5';
+    const tag = isStory ? 'story-9x16' : 'post-4x5';
     a.download = `mastere-chronicle-${tag}-${getLocalDateString()}.png`;
     document.body.appendChild(a);
     a.click();
@@ -639,14 +640,25 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
               />
             </div>
 
-            <button
-              type="button"
-              onClick={handleExportPng}
-              className="w-full py-3 px-4 bg-[#1E5E3A] hover:bg-[#15442a] text-[#F4EFE6] border-2 border-[#181614] shadow-[4px_4px_0_#181614] font-oswald uppercase tracking-wider text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-all active:translate-x-[1px] active:translate-y-[1px]"
-            >
-              <Download className="w-4 h-4" />
-              <span>Tải Ảnh Ấn Phẩm PNG ({aspect})</span>
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => handleExportPng('9:16')}
+                className="w-full py-3 px-4 bg-[#8C1D18] hover:bg-[#6E1511] text-[#F4EFE6] border-2 border-[#181614] shadow-[4px_4px_0_#181614] font-oswald uppercase tracking-wider text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-all active:translate-x-[1px] active:translate-y-[1px]"
+              >
+                <Download className="w-4 h-4" />
+                <span>Tải Nhanh Ảnh Khoe Story 9:16 (mastere.click)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleExportPng()}
+                className="w-full py-2.5 px-4 bg-[#1E5E3A] hover:bg-[#15442a] text-[#F4EFE6] border-2 border-[#181614] shadow-[3px_3px_0_#181614] font-oswald uppercase tracking-wider text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all active:translate-x-[1px] active:translate-y-[1px]"
+              >
+                <Download className="w-4 h-4" />
+                <span>Tải Ảnh Ấn Phẩm PNG ({aspect})</span>
+              </button>
+            </div>
 
             {exportSuccess && (
               <div className="p-2.5 bg-[#DCE6D5] border border-[#1E5E3A] text-[#1E5E3A] text-xs font-bold flex items-center gap-2">

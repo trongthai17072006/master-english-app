@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { VINTAGE_EDITORIAL_ASSETS } from './VintageNewspaperIllustrations';
 import { CoverCatParticles } from './CoverCatParticles';
+import { CoverGuestTrial } from './CoverGuestTrial';
 
 const ENABLE_COVER_3D_CAT = true;
 
@@ -83,6 +84,9 @@ export const CinematicSplashHero: React.FC<CinematicSplashHeroProps> = ({
             <span aria-hidden="true">→</span>
           </button>
         </div>
+
+        {/* 60-Second Interactive Guest Trial (Zero-login conversion hook for visitors from social media) */}
+        {!isAuthenticated && <CoverGuestTrial onStartFullApp={onEnterWorkspace} />}
       </div>
 
       {/* Editorial Colophon Footer (Only rendered when authenticated) */}

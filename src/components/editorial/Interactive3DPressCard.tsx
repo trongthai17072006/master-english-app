@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Camera, Edit3, Save, RotateCw, Newspaper, Award, Flame, BookOpen } from 'lucide-react';
+import { Camera, Edit3, Save, RotateCw, Newspaper, Award, Flame, BookOpen, Download } from 'lucide-react';
+import { exportPressCardStoryPng } from '../../utils/pressCardStoryExporter';
 
 export interface Interactive3DPressCardProps {
   displayName: string;
@@ -359,6 +360,32 @@ export const Interactive3DPressCard: React.FC<Interactive3DPressCardProps> = ({
                   </button>
                 )}
 
+                {!isEditing && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportPressCardStoryPng({
+                        displayName,
+                        motto,
+                        pressRole,
+                        targetBand,
+                        levelNum,
+                        tierCode: tier.code,
+                        rankEn: tier.rankEn,
+                        streak,
+                        bestStreak,
+                        masteredWords,
+                        serialId
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-none border border-[#1C1917] bg-[#1C1917] hover:bg-[#8C1D18] text-[#F4EFE6] text-[11px] font-mono font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    title="Tải ảnh Thẻ Nhà Báo khổ dọc 9:16 (có watermark mastere.click) để đăng Story"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#E8C589]" />
+                    <span>Tải Story 9:16</span>
+                  </button>
+                )}
+
                 {onOpenBroadsheet && !isEditing && (
                   <button
                     type="button"
@@ -441,16 +468,42 @@ export const Interactive3DPressCard: React.FC<Interactive3DPressCardProps> = ({
               </div>
             </div>
 
-            {onOpenBroadsheet && (
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={onOpenBroadsheet}
-                className="px-3 py-1.5 bg-[#C92532] hover:bg-[#991D27] text-[#F4EFE6] font-mono text-[10px] font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                onClick={() =>
+                  exportPressCardStoryPng({
+                    displayName,
+                    motto,
+                    pressRole,
+                    targetBand,
+                    levelNum,
+                    tierCode: tier.code,
+                    rankEn: tier.rankEn,
+                    streak,
+                    bestStreak,
+                    masteredWords,
+                    serialId
+                  })
+                }
+                className="px-2.5 py-1.5 bg-[#E8C589] hover:bg-[#F4EFE6] text-[#1C1917] font-mono text-[10px] font-bold uppercase inline-flex items-center gap-1 cursor-pointer transition-colors"
+                title="Tải ảnh Story 9:16 (watermark mastere.click)"
               >
-                <Newspaper className="w-3.5 h-3.5" />
-                <span>Xuất Báo Giấy PNG</span>
+                <Download className="w-3.5 h-3.5" />
+                <span>Story 9:16</span>
               </button>
-            )}
+
+              {onOpenBroadsheet && (
+                <button
+                  type="button"
+                  onClick={onOpenBroadsheet}
+                  className="px-3 py-1.5 bg-[#C92532] hover:bg-[#991D27] text-[#F4EFE6] font-mono text-[10px] font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                >
+                  <Newspaper className="w-3.5 h-3.5" />
+                  <span>Xuất Báo Giấy PNG</span>
+                </button>
+              )}
+            </div>
           </div>
         </section>
       </motion.div>
