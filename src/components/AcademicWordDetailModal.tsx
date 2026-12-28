@@ -447,7 +447,7 @@ export const AcademicWordDetailModal: React.FC<AcademicWordDetailModalProps> = (
                           e.stopPropagation();
                           handlePlayAudio(col.phrase);
                         }}
-                        className={`collocation-tag p-3 rounded-[2px] border text-left transition-all flex items-start justify-between gap-2 cursor-pointer ${
+                        className={`collocation-tag p-3 rounded-[2px] border text-left transition-colors flex items-start justify-between gap-2 cursor-pointer ${
                           isPlayingCol
                             ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
                             : 'bg-[#FAF6EE] hover:bg-[#E9DCC2] text-[#181614] border-[#493B2D]'

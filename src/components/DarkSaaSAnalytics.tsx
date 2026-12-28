@@ -1,6 +1,12 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  EDITORIAL_SPRING_TAB,
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_BUTTON_HOVER,
+  EDITORIAL_BUTTON_TAP
+} from '../utils/motionEngine';
+import {
   getLocalStudyActivityLogs,
   StudyActivityLogRecord
 } from '../services/cloudSyncModules';
@@ -165,7 +171,7 @@ const BentoCardToolbar: React.FC<{
         e.stopPropagation();
         onChangeMode('bar');
       }}
-      className={`px-2.5 py-1 rounded-[4px] text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+      className={`px-2.5 py-1 rounded-[4px] text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
         mode === 'bar'
           ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614]'
           : 'text-[#51483D] hover:text-[#181614]'
@@ -181,7 +187,7 @@ const BentoCardToolbar: React.FC<{
         e.stopPropagation();
         onChangeMode('line');
       }}
-      className={`px-2.5 py-1 rounded-[4px] text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+      className={`px-2.5 py-1 rounded-[4px] text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
         mode === 'line'
           ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614]'
           : 'text-[#51483D] hover:text-[#181614]'
@@ -197,7 +203,7 @@ const BentoCardToolbar: React.FC<{
         e.stopPropagation();
         onExpandModal();
       }}
-      className="px-2.5 py-1 rounded-[4px] text-[11px] font-bold text-[#51483D] hover:bg-[#F1E7D3] hover:text-[#C92532] flex items-center gap-1 transition-all cursor-pointer"
+      className="px-2.5 py-1 rounded-[4px] text-[11px] font-bold text-[#51483D] hover:bg-[#F1E7D3] hover:text-[#C92532] flex items-center gap-1 transition-colors cursor-pointer"
       title="Phóng to Modal"
     >
       <Maximize2 className="w-3 h-3" />
@@ -1676,7 +1682,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
         {/* Unified Vintage Newspaper Filter Bar on #F4EFE6 */}
         <div className="rounded-none p-3 space-y-2.5 border border-[#1C1917] bg-[#F4EFE6]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {/* Left Primary Time Filters */}
+            {/* Left Primary Time Filters — 120fps layoutId sliding pill */}
             <div className="flex items-center gap-1.5 flex-wrap">
               {[
                 { id: 'today', label: 'Hôm Nay', icon: Calendar },
@@ -1688,49 +1694,71 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                 const isActive = activeReportTab === tab.id;
                 const TabIcon = tab.icon;
                 return (
-                  <button
+                  <motion.button
                     key={tab.id}
                     type="button"
+                    data-motion-spring="true"
+                    whileTap={EDITORIAL_BUTTON_TAP}
+                    transition={EDITORIAL_SPRING_TACTILE}
                     onClick={() => setActiveReportTab(tab.id as ReportTab)}
-                    className={`px-3.5 py-1.5 rounded-[3px] text-xs font-extrabold transition-all cursor-pointer border inline-flex items-center gap-1.5 ${
+                    className={`relative px-3.5 py-1.5 rounded-[3px] text-xs font-extrabold transition-colors cursor-pointer border inline-flex items-center gap-1.5 ${
                       isActive
-                        ? 'bg-[#991B1B] text-[#F5EBD6] border-[#3E2723] shadow-[0_2px_4px_rgba(0,0,0,0.3)]'
+                        ? 'text-[#F5EBD6] border-[#3E2723]'
                         : 'bg-[#DFC9A6] text-[#181614] border-[#8B7355] hover:bg-[#D5BC93] hover:border-[#991B1B]'
                     }`}
                   >
-                    <TabIcon className={`w-3.5 h-3.5 ${isActive ? 'text-[#F5EBD6]' : 'text-[#991B1B]'}`} />
-                    <span>{tab.label}</span>
-                  </button>
+                    {isActive && (
+                      <motion.span
+                        layoutId="me-analytics-primary-tab"
+                        transition={EDITORIAL_SPRING_TAB}
+                        className="absolute inset-0 rounded-[2px] bg-[#991B1B]"
+                      />
+                    )}
+                    <TabIcon className={`relative z-10 w-3.5 h-3.5 ${isActive ? 'text-[#F5EBD6]' : 'text-[#991B1B]'}`} />
+                    <span className="relative z-10">{tab.label}</span>
+                  </motion.button>
                 );
               })}
             </div>
 
             {/* Right Quick Actions: Xuất Ấn Phẩm Báo Giấy, Sao Lưu Hồ Sơ, Gửi Báo Cáo Gmail & Thẩm Định Chuyên Sâu */}
             <div className="flex items-center gap-2 flex-wrap">
-              <button
+              <motion.button
                 type="button"
+                data-motion-spring="true"
+                whileHover={EDITORIAL_BUTTON_HOVER}
+                whileTap={EDITORIAL_BUTTON_TAP}
+                transition={EDITORIAL_SPRING_TACTILE}
                 onClick={() => setIsBroadsheetOpen(true)}
-                className="px-3.5 py-1.5 rounded-[3px] border border-[#181614] bg-[#C92532] hover:bg-[#991D27] text-xs font-extrabold text-[#F5EBD6] transition-all flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#181614]"
+                className="px-3.5 py-1.5 rounded-[3px] border border-[#181614] bg-[#C92532] hover:bg-[#991D27] text-xs font-extrabold text-[#F5EBD6] transition-colors flex items-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_#181614]"
                 title="Dàn trang Trang Nhất báo giấy cá nhân và tải ảnh PNG (Post 4:5 / Story 9:16)"
               >
                 <Newspaper className="w-3.5 h-3.5 text-[#F5EBD6]" />
                 <span>Xuất Ấn Phẩm Báo Giấy</span>
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
+                data-motion-spring="true"
+                whileHover={EDITORIAL_BUTTON_HOVER}
+                whileTap={EDITORIAL_BUTTON_TAP}
+                transition={EDITORIAL_SPRING_TACTILE}
                 onClick={handleQuickExportBackup}
-                className="px-3 py-1.5 rounded-[3px] border border-[#8B7355] bg-[#DFC9A6] hover:bg-[#D5BC93] text-xs font-bold text-[#181614] transition-all flex items-center gap-1.5 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]"
+                className="px-3 py-1.5 rounded-[3px] border border-[#8B7355] bg-[#DFC9A6] hover:bg-[#D5BC93] text-xs font-bold text-[#181614] transition-colors flex items-center gap-1.5 cursor-pointer"
                 title="Tải toàn bộ hồ sơ tòa soạn về máy dưới dạng file .JSON"
               >
                 <Download className="w-3.5 h-3.5 text-[#1E5631]" />
                 <span>Sao Lưu Hồ Sơ (.JSON)</span>
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
+                data-motion-spring="true"
+                whileHover={EDITORIAL_BUTTON_HOVER}
+                whileTap={EDITORIAL_BUTTON_TAP}
+                transition={EDITORIAL_SPRING_TACTILE}
                 onClick={() => setIsGmailModalOpen(true)}
-                className={`px-3 py-1.5 rounded-[3px] border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[3px] border text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer ${
                   isGmailModalOpen
                     ? 'bg-[#991B1B] text-[#F5EBD6] border-[#3E2723]'
                     : 'bg-[#DFC9A6] text-[#181614] border-[#8B7355] hover:border-[#991B1B]'
@@ -1738,15 +1766,19 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
               >
                 <Mail className={`w-3.5 h-3.5 ${isGmailModalOpen ? 'text-[#F5EBD6]' : 'text-[#991B1B]'}`} />
                 <span>Gửi Báo Cáo Gmail</span>
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
+                data-motion-spring="true"
+                whileHover={EDITORIAL_BUTTON_HOVER}
+                whileTap={EDITORIAL_BUTTON_TAP}
+                transition={EDITORIAL_SPRING_TACTILE}
                 onClick={() => {
                   setIsDeepDiveMode(prev => !prev);
                   setActiveReportTab(prev => (prev === 'all' ? '7days' : 'all'));
                 }}
-                className={`px-3 py-1.5 rounded-[3px] border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[3px] border text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer ${
                   isDeepDiveMode || activeReportTab === 'all'
                     ? 'bg-[#181614] text-[#F1E7D3] border-[#181614] shadow-[2px_2px_0px_#991B1B]'
                     : 'bg-[#DFC9A6] text-[#181614] border-[#8B7355] hover:border-[#991B1B]'
@@ -1754,7 +1786,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#991B1B]" />
                 <span>Thẩm Định Chuyên Sâu</span>
-              </button>
+              </motion.button>
             </div>
           </div>
 
@@ -1771,19 +1803,31 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
               ].map(tab => {
                 const isActive = activeReportTab === tab.id;
                 return (
-                  <button
+                  <motion.button
                     key={tab.id}
                     type="button"
+                    data-motion-spring="true"
+                    whileTap={EDITORIAL_BUTTON_TAP}
+                    transition={EDITORIAL_SPRING_TACTILE}
                     onClick={() => setActiveReportTab(tab.id as ReportTab)}
-                    className={`px-2.5 py-1 rounded-[3px] text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                    className={`relative px-2.5 py-1 rounded-[3px] text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer ${
                       isActive
-                        ? 'bg-[#991B1B] text-[#F5EBD6] border border-[#3E2723] shadow-xs'
+                        ? 'text-[#F5EBD6] border border-[#3E2723]'
                         : 'text-[#2C2520] hover:text-[#991B1B]'
                     }`}
                   >
-                    {tab.icon}
-                    <span>{tab.label}</span>
-                  </button>
+                    {isActive && (
+                      <motion.span
+                        layoutId="me-analytics-secondary-tab"
+                        transition={EDITORIAL_SPRING_TAB}
+                        className="absolute inset-0 rounded-[2px] bg-[#991B1B]"
+                      />
+                    )}
+                    <span className="relative z-10 inline-flex items-center gap-1">
+                      {tab.icon}
+                      <span>{tab.label}</span>
+                    </span>
+                  </motion.button>
                 );
               })}
             </div>
@@ -1929,7 +1973,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
             {/* Card 1: GIỜ LÀM VIỆC TẠI TÒA SOẠN */}
             <div
               onClick={() => handleOpenDayDrawer(todayStr)}
-              className="rounded-none border border-[#1C1917] bg-[#F4EFE6] hover:bg-[#EAE2D1] p-4 transition-all duration-150 ease-out active:scale-[0.98] cursor-pointer relative overflow-hidden"
+              className="rounded-none border border-[#1C1917] bg-[#F4EFE6] hover:bg-[#EAE2D1] p-4 transition-colors duration-150 ease-out active:scale-[0.98] cursor-pointer relative overflow-hidden"
             >
               <div className="min-w-0 relative z-10">
                 <span className="text-xs uppercase tracking-widest font-semibold text-[#1C1917] flex items-center gap-1 leading-snug">
@@ -1957,7 +2001,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
             {/* Card 2: TƯ LIỆU ĐÃ XUẤT BẢN */}
             <div
               onClick={() => handleOpenDayDrawer(todayStr)}
-              className="rounded-none border border-[#1C1917] bg-[#F4EFE6] hover:bg-[#EAE2D1] p-4 transition-all duration-150 ease-out active:scale-[0.98] cursor-pointer relative overflow-hidden"
+              className="rounded-none border border-[#1C1917] bg-[#F4EFE6] hover:bg-[#EAE2D1] p-4 transition-colors duration-150 ease-out active:scale-[0.98] cursor-pointer relative overflow-hidden"
             >
               <div className="min-w-0 relative z-10">
                 <span className="text-xs uppercase tracking-widest font-semibold text-[#1C1917] flex items-center gap-1 leading-snug">
@@ -2287,7 +2331,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                   {hallOfFameData.milestones.map(m => (
                     <div
                       key={m.id}
-                      className={`p-5 rounded-[2px] text-center transition-all flex flex-col items-center justify-center space-y-2 ${
+                      className={`p-5 rounded-[2px] text-center transition-colors flex flex-col items-center justify-center space-y-2 ${
                         m.unlocked
                           ? 'bg-[#E9DCC2] border-2 border-[#C92532] shadow-[2px_2px_0px_#181614]'
                           : 'bg-[#E9DCC2]/65 border border-dashed border-[#493B2D]'
@@ -3116,7 +3160,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
                     </div>
                     <div className="w-full h-2.5 rounded-[2px] bg-[#E9DCC2] overflow-hidden border border-[#493B2D]">
                       <div
-                        className="h-full bg-[#C92532] transition-all duration-500"
+                        className="h-full bg-[#C92532] transition-[width] duration-500"
                         style={{ width: `${item.mastered > 0 ? Math.max(item.percent, 3) : 0}%` }}
                       />
                     </div>
@@ -3140,7 +3184,7 @@ export const DarkSaaSAnalytics: React.FC<DarkSaaSAnalyticsProps> = () => {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setExpandedModalChart(null)}
-              className="fixed inset-0 bg-[#181614]/70 backdrop-blur-xs"
+              className="fixed inset-0 bg-[#181614]/78"
             />
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 12 }}

@@ -25,6 +25,13 @@ import {
   BritishTowerEngraving,
   GoogleColorIcon
 } from './EditorialAccents';
+import {
+  EDITORIAL_SPRING_TAB,
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_SPRING_POP,
+  EDITORIAL_BUTTON_HOVER,
+  EDITORIAL_BUTTON_TAP
+} from '../utils/motionEngine';
 
 export interface EditorialAuthModalProps {
   isOpen: boolean;
@@ -248,14 +255,14 @@ export const EditorialAuthModal: React.FC<EditorialAuthModalProps> = ({
   return (
     <AnimatePresence>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#1c1917]/75 backdrop-blur-xs"
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#1c1917]/82"
         onClick={onClose}
       >
         <motion.div
-          initial={{ opacity: 0, scale: 0.98, y: 8 }}
+          initial={{ opacity: 0, scale: 0.96, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.98, y: 8 }}
-          transition={{ duration: 0.18, ease: 'easeOut' }}
+          exit={{ opacity: 0, scale: 0.96, y: 10 }}
+          transition={EDITORIAL_SPRING_POP}
           onClick={(e) => e.stopPropagation()}
           className="relative w-full max-w-[780px] rounded-[2px] bg-[#f4e8ce] text-[#1c1917] border-2 border-[#1c1917] shadow-[4px_4px_0_#1c1917] overflow-hidden select-none"
         >
@@ -323,34 +330,54 @@ export const EditorialAuthModal: React.FC<EditorialAuthModalProps> = ({
               {/* Broadsheet Mode Tabs */}
               {mode !== 'reset' ? (
                 <div className="flex items-center gap-5 border-b border-[#1c1917]/25 pb-2.5">
-                  <button
+                  <motion.button
                     type="button"
+                    data-motion-spring="true"
+                    whileTap={EDITORIAL_BUTTON_TAP}
+                    transition={EDITORIAL_SPRING_TACTILE}
                     onClick={() => {
                       setMode('signin');
                       setNotice(null);
                     }}
                     className={`relative pb-2 -mb-[11px] font-oswald uppercase tracking-wider text-base font-bold transition-colors cursor-pointer ${
                       mode === 'signin'
-                        ? 'text-[#1c1917] border-b-2 border-[#C8202B]'
+                        ? 'text-[#1c1917]'
                         : 'text-[#6A5A46] hover:text-[#1c1917]'
                     }`}
                   >
-                    Đăng nhập
-                  </button>
-                  <button
+                    <span>Đăng nhập</span>
+                    {mode === 'signin' && (
+                      <motion.span
+                        layoutId="me-auth-mode-tab"
+                        transition={EDITORIAL_SPRING_TAB}
+                        className="absolute left-0 right-0 bottom-0 h-[2.5px] bg-[#C8202B]"
+                      />
+                    )}
+                  </motion.button>
+                  <motion.button
                     type="button"
+                    data-motion-spring="true"
+                    whileTap={EDITORIAL_BUTTON_TAP}
+                    transition={EDITORIAL_SPRING_TACTILE}
                     onClick={() => {
                       setMode('signup');
                       setNotice(null);
                     }}
                     className={`relative pb-2 -mb-[11px] font-oswald uppercase tracking-wider text-base font-bold transition-colors cursor-pointer ${
                       mode === 'signup'
-                        ? 'text-[#1c1917] border-b-2 border-[#C8202B]'
+                        ? 'text-[#1c1917]'
                         : 'text-[#6A5A46] hover:text-[#1c1917]'
                     }`}
                   >
-                    Đăng ký
-                  </button>
+                    <span>Đăng ký</span>
+                    {mode === 'signup' && (
+                      <motion.span
+                        layoutId="me-auth-mode-tab"
+                        transition={EDITORIAL_SPRING_TAB}
+                        className="absolute left-0 right-0 bottom-0 h-[2.5px] bg-[#C8202B]"
+                      />
+                    )}
+                  </motion.button>
                 </div>
               ) : (
                 <div className="border-b border-[#1c1917]/25 pb-2.5">
@@ -477,10 +504,14 @@ export const EditorialAuthModal: React.FC<EditorialAuthModalProps> = ({
                 )}
 
                 {/* Primary Editorial Crimson CTA */}
-                <button
+                <motion.button
                   type="submit"
+                  data-motion-spring="true"
                   disabled={busy}
-                  className="w-full py-2.5 px-4 rounded-[2px] bg-[#C8202B] hover:bg-[#A61B24] disabled:opacity-60 text-[#f4e8ce] border-[1.5px] border-[#1c1917] shadow-[3px_3px_0_#1c1917] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#1c1917] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none font-oswald text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  whileHover={!busy ? EDITORIAL_BUTTON_HOVER : undefined}
+                  whileTap={!busy ? EDITORIAL_BUTTON_TAP : undefined}
+                  transition={EDITORIAL_SPRING_TACTILE}
+                  className="w-full py-2.5 px-4 rounded-[2px] bg-[#C8202B] hover:bg-[#A61B24] disabled:opacity-60 text-[#f4e8ce] border-[1.5px] border-[#1c1917] shadow-[3px_3px_0_#1c1917] font-oswald text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <span>
                     {busy
@@ -492,7 +523,7 @@ export const EditorialAuthModal: React.FC<EditorialAuthModalProps> = ({
                           : 'Gửi liên kết khôi phục'}
                   </span>
                   <ArrowRight className="w-4 h-4" />
-                </button>
+                </motion.button>
 
                 {mode === 'reset' && (
                   <button
@@ -519,15 +550,19 @@ export const EditorialAuthModal: React.FC<EditorialAuthModalProps> = ({
                     <div className="flex-grow border-t border-[#1c1917]/25" />
                   </div>
 
-                  <button
+                  <motion.button
                     type="button"
+                    data-motion-spring="true"
                     disabled={busy}
+                    whileHover={!busy ? EDITORIAL_BUTTON_HOVER : undefined}
+                    whileTap={!busy ? EDITORIAL_BUTTON_TAP : undefined}
+                    transition={EDITORIAL_SPRING_TACTILE}
                     onClick={handleGoogleLogin}
-                    className="w-full py-2.5 px-4 rounded-[2px] bg-[#fbf5e6] hover:bg-[#ead9b7] disabled:opacity-60 text-[#1c1917] border border-[#1c1917] shadow-[2px_2px_0_#1c1917] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[3px_3px_0_#1c1917] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none text-sm font-bold flex items-center justify-center gap-2.5 transition-all cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-[2px] bg-[#fbf5e6] hover:bg-[#ead9b7] disabled:opacity-60 text-[#1c1917] border border-[#1c1917] shadow-[2px_2px_0_#1c1917] text-sm font-bold flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
                   >
                     <GoogleColorIcon className="w-4 h-4 shrink-0" />
                     <span>Tiếp tục với Google</span>
-                  </button>
+                  </motion.button>
                 </div>
               )}
             </div>

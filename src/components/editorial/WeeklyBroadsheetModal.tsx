@@ -1,5 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
+import {
+  EDITORIAL_SPRING_TAB,
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_SPRING_POP,
+  EDITORIAL_BUTTON_HOVER,
+  EDITORIAL_BUTTON_TAP
+} from '../../utils/motionEngine';
 import { X, Download, Sparkles, Loader2, Newspaper, Check, Quote } from 'lucide-react';
 import { useAnalytics } from '../../context/AnalyticsContext';
 import { getLocalDateString } from '../../services/learningStorage';
@@ -625,14 +632,14 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#181614]/80 backdrop-blur-xs overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#181614]/82 overflow-y-auto"
       onClick={onClose}
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 12 }}
-        transition={{ duration: 0.2 }}
+        transition={EDITORIAL_SPRING_POP}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-4xl bg-[#F4EFE6] border-2 border-[#181614] shadow-[8px_8px_0_#181614] overflow-hidden my-auto max-h-[92vh] flex flex-col"
       >
@@ -662,18 +669,30 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {(['4:5', '9:16'] as ExportAspect[]).map((opt) => (
-                  <button
+                  <motion.button
                     key={opt}
                     type="button"
+                    data-motion-spring="true"
+                    whileTap={EDITORIAL_BUTTON_TAP}
+                    transition={EDITORIAL_SPRING_TACTILE}
                     onClick={() => setAspect(opt)}
-                    className={`px-3 py-2 border font-mono text-xs font-bold uppercase cursor-pointer transition-colors ${
+                    className={`relative px-3 py-2 border font-mono text-xs font-bold uppercase cursor-pointer transition-colors ${
                       aspect === opt
-                        ? 'bg-[#181614] text-[#F4EFE6] border-[#181614]'
+                        ? 'text-[#F4EFE6] border-[#181614]'
                         : 'bg-[#F4EFE6] text-[#181614] border-[#493B2D] hover:bg-[#E9DCC2]'
                     }`}
                   >
-                    {opt === '4:5' ? 'Post 4:5 (1080×1350)' : 'Story 9:16 (1080×1920)'}
-                  </button>
+                    {aspect === opt && (
+                      <motion.span
+                        layoutId="me-broadsheet-aspect-tab"
+                        transition={EDITORIAL_SPRING_TAB}
+                        className="absolute inset-0 bg-[#181614]"
+                      />
+                    )}
+                    <span className="relative z-10">
+                      {opt === '4:5' ? 'Post 4:5 (1080×1350)' : 'Story 9:16 (1080×1920)'}
+                    </span>
+                  </motion.button>
                 ))}
               </div>
             </div>
@@ -725,23 +744,31 @@ export const WeeklyBroadsheetModal: React.FC<WeeklyBroadsheetModalProps> = ({
             </div>
 
             <div className="space-y-2">
-              <button
+              <motion.button
                 type="button"
-                onClick={() => handleExportPng('9:16')}
-                className="w-full py-3 px-4 bg-[#8C1D18] hover:bg-[#6E1511] text-[#F4EFE6] border-2 border-[#181614] shadow-[4px_4px_0_#181614] font-oswald uppercase tracking-wider text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-all active:translate-x-[1px] active:translate-y-[1px]"
+                data-motion-spring="true"
+                whileHover={EDITORIAL_BUTTON_HOVER}
+                whileTap={EDITORIAL_BUTTON_TAP}
+                transition={EDITORIAL_SPRING_TACTILE}
+                onClick={() => void handleExportPng('9:16')}
+                className="w-full py-3 px-4 bg-[#8C1D18] hover:bg-[#6E1511] text-[#F4EFE6] border-2 border-[#181614] shadow-[4px_4px_0_#181614] font-oswald uppercase tracking-wider text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 <Download className="w-4 h-4" />
                 <span>Tải Nhanh Ảnh Khoe Story 9:16 (mastere.click)</span>
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
                 type="button"
-                onClick={() => handleExportPng()}
-                className="w-full py-2.5 px-4 bg-[#1E5E3A] hover:bg-[#15442a] text-[#F4EFE6] border-2 border-[#181614] shadow-[3px_3px_0_#181614] font-oswald uppercase tracking-wider text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all active:translate-x-[1px] active:translate-y-[1px]"
+                data-motion-spring="true"
+                whileHover={EDITORIAL_BUTTON_HOVER}
+                whileTap={EDITORIAL_BUTTON_TAP}
+                transition={EDITORIAL_SPRING_TACTILE}
+                onClick={() => void handleExportPng()}
+                className="w-full py-2.5 px-4 bg-[#1E5E3A] hover:bg-[#15442a] text-[#F4EFE6] border-2 border-[#181614] shadow-[3px_3px_0_#181614] font-oswald uppercase tracking-wider text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 <Download className="w-4 h-4" />
                 <span>Tải Ảnh Ấn Phẩm PNG ({aspect})</span>
-              </button>
+              </motion.button>
             </div>
 
             {exportSuccess && (

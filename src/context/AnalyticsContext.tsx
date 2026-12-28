@@ -1701,10 +1701,10 @@ export const AnalyticsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         onClose={closeLevelUpModal}
       />
 
-      {/* Global Real Toast Notification */}
+      {/* Global Real Toast Notification (GPU-only, zero backdrop-blur repaint) */}
       {toastMessage && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-[#1A1A1A]/95 text-white border border-[#C81E1E]/40 shadow-2xl backdrop-blur-md text-xs font-semibold flex items-center gap-2 animate-bounce">
-          <span className="w-2 h-2 rounded-full bg-[#C81E1E] animate-ping" />
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-[#1A1A1A]/95 text-white border border-[#C81E1E]/60 shadow-[3px_3px_0_#181614] text-xs font-semibold flex items-center gap-2 editorial-view-enter">
+          <span className="w-2 h-2 rounded-full bg-[#C81E1E]" />
           <span>{toastMessage}</span>
         </div>
       )}

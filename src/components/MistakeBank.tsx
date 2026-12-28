@@ -1,6 +1,11 @@
 import React, { useState, useRef } from 'react';
 import { motion } from 'motion/react';
 import {
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_OPTION_HOVER,
+  EDITORIAL_OPTION_TAP
+} from '../utils/motionEngine';
+import {
   Trash2, RotateCcw, CheckCircle2,
   XCircle, ArrowLeft, ArrowRight, AlertTriangle, Volume2
 } from 'lucide-react';
@@ -257,12 +262,17 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
                 }
 
                 return (
-                  <button
+                  <motion.button
                     key={idx}
                     type="button"
+                    data-motion-spring="true"
                     disabled={isRetestAnswered}
+                    whileHover={!isRetestAnswered ? EDITORIAL_OPTION_HOVER : undefined}
+                    whileTap={!isRetestAnswered ? EDITORIAL_OPTION_TAP : undefined}
+                    animate={isRetestAnswered && isCorrect ? { scale: [1, 1.022, 1] } : undefined}
+                    transition={EDITORIAL_SPRING_TACTILE}
                     onClick={(e) => handleRetestSelect(opt, e.currentTarget)}
-                    className={`p-4 rounded-[2px] border-[1.5px] text-sm sm:text-base font-medium text-left transition-all flex items-center justify-between cursor-pointer ${style}`}
+                    className={`p-4 rounded-[2px] border-[1.5px] text-sm sm:text-base font-medium text-left transition-colors flex items-center justify-between cursor-pointer ${style}`}
                   >
                     <div className="flex items-center gap-3">
                       <span className="w-6 h-6 font-mono text-xs font-bold border border-[#181614] bg-[#F1E7D3] text-[#181614] flex items-center justify-center shrink-0">
@@ -276,7 +286,7 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
                         {isSelected && !isCorrect && <XCircle className="w-5 h-5 text-[#C92532]" />}
                       </span>
                     )}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
@@ -419,7 +429,7 @@ export const MistakeBank: React.FC<MistakeBankProps> = ({ onMistakeChange, onBac
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: Math.min(index, 8) * 0.02 }}
-              className="newspaper-card border-[1.5px] border-[#181614] hover:border-[#C92532] p-5 shadow-[3px_3px_0px_#181614] transition-all space-y-3.5"
+              className="newspaper-card border-[1.5px] border-[#181614] hover:border-[#C92532] p-5 shadow-[3px_3px_0px_#181614] transition-colors space-y-3.5"
             >
               <div className="flex items-start justify-between gap-3 border-b border-[#493B2D] pb-3">
                 <div>

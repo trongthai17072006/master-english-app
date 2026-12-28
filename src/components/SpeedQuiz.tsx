@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_OPTION_HOVER,
+  EDITORIAL_OPTION_TAP
+} from '../utils/motionEngine';
+import {
   Timer,
   Flame,
   Volume2,
@@ -482,7 +487,7 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
                       key={count}
                       type="button"
                       onClick={() => setQuestionCount(count)}
-                      className={`shrink-0 whitespace-nowrap py-1.5 px-3 text-xs font-mono font-bold uppercase border-[1.5px] rounded-[2px] transition-all cursor-pointer ${
+                      className={`shrink-0 whitespace-nowrap py-1.5 px-3 text-xs font-mono font-bold uppercase border-[1.5px] rounded-[2px] transition-colors cursor-pointer ${
                         active
                           ? 'bg-[#C92532] border-[#181614] text-[#F1E7D3] shadow-[2px_2px_0px_#181614]'
                           : 'bg-[#E9DCC2] border-[#493B2D] text-[#181614] hover:bg-[#DCC9A8] hover:border-[#C92532]'
@@ -512,7 +517,7 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => setDirection(item.id as 'both' | 'en-vi' | 'vi-en')}
-                      className={`shrink-0 whitespace-nowrap py-1.5 px-3 text-xs font-mono font-bold uppercase border-[1.5px] rounded-[2px] transition-all cursor-pointer ${
+                      className={`shrink-0 whitespace-nowrap py-1.5 px-3 text-xs font-mono font-bold uppercase border-[1.5px] rounded-[2px] transition-colors cursor-pointer ${
                         active
                           ? 'bg-[#C92532] border-[#181614] text-[#F1E7D3] shadow-[2px_2px_0px_#181614]'
                           : 'bg-[#E9DCC2] border-[#493B2D] text-[#181614] hover:bg-[#DCC9A8] hover:border-[#C92532]'
@@ -542,7 +547,7 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
                       key={item.time}
                       type="button"
                       onClick={() => setTimeLimit(item.time)}
-                      className={`shrink-0 whitespace-nowrap py-1.5 px-3 text-xs font-mono font-bold uppercase border-[1.5px] rounded-[2px] transition-all cursor-pointer ${
+                      className={`shrink-0 whitespace-nowrap py-1.5 px-3 text-xs font-mono font-bold uppercase border-[1.5px] rounded-[2px] transition-colors cursor-pointer ${
                         active
                           ? 'bg-[#C92532] border-[#181614] text-[#F1E7D3] shadow-[2px_2px_0px_#181614]'
                           : 'bg-[#E9DCC2] border-[#493B2D] text-[#181614] hover:bg-[#DCC9A8] hover:border-[#C92532]'
@@ -864,12 +869,17 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
                 }
 
                 return (
-                  <button
+                  <motion.button
                     key={idx}
                     type="button"
+                    data-motion-spring="true"
                     disabled={isAnswered}
+                    whileHover={!isAnswered ? EDITORIAL_OPTION_HOVER : undefined}
+                    whileTap={!isAnswered ? EDITORIAL_OPTION_TAP : undefined}
+                    animate={isAnswered && isCorrect ? { scale: [1, 1.022, 1] } : undefined}
+                    transition={EDITORIAL_SPRING_TACTILE}
                     onClick={(e) => handleSelect(idx, e.currentTarget)}
-                    className={`w-full p-4 rounded-[2px] border-[1.5px] text-left font-semibold text-base sm:text-lg transition-all flex items-center justify-between group cursor-pointer ${optionStyle}`}
+                    className={`w-full p-4 rounded-[2px] border-[1.5px] text-left font-semibold text-base sm:text-lg transition-colors flex items-center justify-between group cursor-pointer ${optionStyle}`}
                   >
                     <div className="flex items-center gap-3.5">
                       <span
@@ -892,7 +902,7 @@ export const SpeedQuiz: React.FC<SpeedQuizProps> = ({
                         {isSelected && !isCorrect && <XCircle className="w-5 h-5 text-[#C92532]" />}
                       </div>
                     )}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>

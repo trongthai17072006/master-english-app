@@ -1504,7 +1504,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                     type="button"
                     data-sound="major"
                     onClick={handleShuffleWords}
-                    className="btn-newspaper-secondary px-3.5 py-2 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 active:scale-[0.98] transition-all duration-150 ease-out"
+                    className="btn-newspaper-secondary px-3.5 py-2 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 active:scale-[0.98] transition-colors duration-150 ease-out"
                   >
                     <Shuffle className="w-3.5 h-3.5 text-[#C92532]" />
                     <span>Xáo trộn</span>
@@ -1517,7 +1517,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                       setCurrentPage((p) => Math.max(1, p - 1));
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="btn-newspaper-secondary px-3.5 py-2 text-xs font-bold disabled:opacity-45 cursor-pointer inline-flex items-center gap-1 active:scale-[0.98] transition-all duration-150 ease-out"
+                    className="btn-newspaper-secondary px-3.5 py-2 text-xs font-bold disabled:opacity-45 cursor-pointer inline-flex items-center gap-1 active:scale-[0.98] transition-colors duration-150 ease-out"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     <span>Trang trước</span>
@@ -1534,7 +1534,7 @@ export const VocabDirectory: React.FC<VocabDirectoryProps> = ({
                       setCurrentPage((p) => Math.min(totalPages, p + 1));
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="btn-newspaper-red px-4 py-2 text-xs font-bold disabled:opacity-45 cursor-pointer inline-flex items-center gap-1 active:scale-[0.98] transition-all duration-150 ease-out"
+                    className="btn-newspaper-red px-4 py-2 text-xs font-bold disabled:opacity-45 cursor-pointer inline-flex items-center gap-1 active:scale-[0.98] transition-colors duration-150 ease-out"
                   >
                     <span>Trang sau</span>
                     <ArrowRight className="w-3.5 h-3.5" />

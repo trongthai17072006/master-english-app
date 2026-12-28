@@ -1,5 +1,10 @@
 import React, { useEffect } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import {
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_BUTTON_HOVER,
+  EDITORIAL_BUTTON_TAP
+} from '../utils/motionEngine';
 
 export interface MilestoneDispatchModalProps {
   isOpen: boolean;
@@ -50,7 +55,7 @@ export const MilestoneDispatchModal: React.FC<MilestoneDispatchModalProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16, ease: EDITORIAL_EASE }}
             onClick={onClose}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/75 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1A1A]/80"
             role="dialog"
             aria-modal="true"
             aria-labelledby="milestone-dispatch-title"
@@ -181,13 +186,17 @@ export const MilestoneDispatchModal: React.FC<MilestoneDispatchModalProps> = ({
                   {/* Two Sharp Square Editorial Buttons */}
                   <div className="mt-6 flex flex-col sm:flex-row items-stretch gap-2.5">
                     {hasNextDay && (
-                      <button
+                      <motion.button
                         type="button"
+                        data-motion-spring="true"
+                        whileHover={EDITORIAL_BUTTON_HOVER}
+                        whileTap={EDITORIAL_BUTTON_TAP}
+                        transition={EDITORIAL_SPRING_TACTILE}
                         onClick={() => onNextDay(nextDay)}
-                        className="flex-1 py-2.5 px-4 rounded-none bg-[#A61C1C] hover:bg-[#8E1616] text-[#F4EFE6] border border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[3px_3px_0px_#1A1A1A] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none font-mono text-xs font-bold uppercase tracking-[0.14em] flex items-center justify-center whitespace-nowrap transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A1A1A]"
+                        className="flex-1 py-2.5 px-4 rounded-none bg-[#A61C1C] hover:bg-[#8E1616] text-[#F4EFE6] border border-[#1A1A1A] shadow-[2px_2px_0px_#1A1A1A] font-mono text-xs font-bold uppercase tracking-[0.14em] flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A1A1A]"
                       >
                         {`SANG KỲ #${paddedNextDay} →`}
-                      </button>
+                      </motion.button>
                     )}
                     <button
                       type="button"

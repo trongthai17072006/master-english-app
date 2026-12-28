@@ -303,7 +303,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4 overflow-y-auto">
       <div className="w-full max-w-3xl bg-[#FAF7F2] border border-[#E8E0D5] rounded-2xl shadow-2xl overflow-hidden my-auto">
         {/* Header */}
         <div className="bg-gradient-to-r from-[#8B1D1D] via-[#B83226] to-[#9E241A] px-6 py-4 text-white flex items-center justify-between gap-3">
@@ -424,7 +424,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-xs transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-xs transition-colors cursor-pointer"
                 >
                   <Unlock className="w-3.5 h-3.5" />
                   <span>Xác Thực &amp; Mở Khóa Nạp Dữ Liệu</span>
@@ -441,7 +441,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveCategory('vocab')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 activeCategory === 'vocab'
                   ? 'bg-[#B83226] text-white shadow-xs'
                   : 'text-[#5C5346] hover:text-[#1F1A15]'
@@ -453,7 +453,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveCategory('structures')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 activeCategory === 'structures'
                   ? 'bg-[#B83226] text-white shadow-xs'
                   : 'text-[#5C5346] hover:text-[#1F1A15]'
@@ -465,7 +465,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveCategory('challenge_day')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 activeCategory === 'challenge_day'
                   ? 'bg-[#B83226] text-white shadow-xs'
                   : 'text-[#5C5346] hover:text-[#1F1A15]'
@@ -480,7 +480,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
             <button
               type="button"
               onClick={() => setInputMode('form')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                 inputMode === 'form'
                   ? 'bg-[#FFF5F5] text-[#B83226] border-[#F2C4C0]'
                   : 'bg-white text-[#6B5E4C] border-[#E5DDD0] hover:bg-[#FAF7F2]'
@@ -491,7 +491,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
             <button
               type="button"
               onClick={() => setInputMode('bulk')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                 inputMode === 'bulk'
                   ? 'bg-[#FFF5F5] text-[#B83226] border-[#F2C4C0]'
                   : 'bg-white text-[#6B5E4C] border-[#E5DDD0] hover:bg-[#FAF7F2]'
@@ -502,7 +502,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
             <button
               type="button"
               onClick={() => setInputMode('manage')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                 inputMode === 'manage'
                   ? 'bg-[#FFF5F5] text-[#B83226] border-[#F2C4C0]'
                   : 'bg-white text-[#6B5E4C] border-[#E5DDD0] hover:bg-[#FAF7F2]'
@@ -704,7 +704,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   + LƯU TỪ VỰNG VÀO HỆ THỐNG
@@ -831,7 +831,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   Nạp Cấu Trúc Mới Vào Danh Mục
@@ -939,7 +939,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   Cập Nhật Nội Dung Ngày {cDay}/60
@@ -1052,7 +1052,7 @@ export const ContentImporterModal: React.FC<ContentImporterModalProps> = ({
                 <button
                   type="button"
                   onClick={handleBulkImport}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#B83226] hover:bg-[#9E241A] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition-colors cursor-pointer"
                 >
                   <Upload className="w-4 h-4" />
                   + LƯU TỪ VỰNG VÀO HỆ THỐNG

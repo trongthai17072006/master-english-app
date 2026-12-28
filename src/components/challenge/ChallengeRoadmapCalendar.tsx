@@ -58,7 +58,7 @@ export const ChallengeRoadmapCalendar: React.FC<ChallengeRoadmapCalendarProps> =
         <button
           type="button"
           onClick={() => setSelectedWeekFilter('all')}
-          className={`px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer ${
+          className={`px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
             selectedWeekFilter === 'all'
               ? 'bg-[#D42525] text-white shadow-xs'
               : 'bg-[#F4F4F6] text-[#505460] hover:bg-[#E3E7ED]'
@@ -72,7 +72,7 @@ export const ChallengeRoadmapCalendar: React.FC<ChallengeRoadmapCalendarProps> =
             key={meta.week}
             type="button"
             onClick={() => setSelectedWeekFilter(meta.week)}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer ${
+            className={`px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
               selectedWeekFilter === meta.week
                 ? 'bg-[#D42525] text-white shadow-xs'
                 : meta.week >= 10
@@ -100,7 +100,7 @@ export const ChallengeRoadmapCalendar: React.FC<ChallengeRoadmapCalendarProps> =
               key={item.day}
               type="button"
               onClick={() => onSelectDay(item.day)}
-              className={`p-3 rounded-2xl border text-left transition-all relative flex flex-col justify-between h-28 cursor-pointer ${
+              className={`p-3 rounded-2xl border text-left transition-[width] relative flex flex-col justify-between h-28 cursor-pointer ${
                 isCurrent
                   ? 'border-[#D42525] bg-[#FDEDED]/40 ring-2 ring-[#D42525]/20 shadow-sm'
                   : isFullyDone

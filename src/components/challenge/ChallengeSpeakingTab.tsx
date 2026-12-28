@@ -527,7 +527,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
           <button
             type="button"
             onClick={toggleSpeakingCompleted}
-            className={`px-3.5 py-1.5 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-extrabold flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap shrink-0 ${
+            className={`px-3.5 py-1.5 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-extrabold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
               isCompleted
                 ? 'bg-[#2E5A36] text-[#F1E7D3] border-[#181614]'
                 : 'bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] border-[#493B2D]'
@@ -543,7 +543,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
           <button
             type="button"
             onClick={() => setActivePart('part1')}
-            className={`px-3.5 py-1.5 rounded-[2px] font-mono uppercase tracking-wider font-bold text-xs transition-all cursor-pointer whitespace-nowrap ${
+            className={`px-3.5 py-1.5 rounded-[2px] font-mono uppercase tracking-wider font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${
               activePart === 'part1'
                 ? 'bg-[#C92532] text-[#F1E7D3]'
                 : 'text-[#51483D] hover:text-[#181614]'
@@ -554,7 +554,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
           <button
             type="button"
             onClick={() => setActivePart('part2')}
-            className={`px-3.5 py-1.5 rounded-[2px] font-mono uppercase tracking-wider font-bold text-xs transition-all cursor-pointer whitespace-nowrap ${
+            className={`px-3.5 py-1.5 rounded-[2px] font-mono uppercase tracking-wider font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${
               activePart === 'part2'
                 ? 'bg-[#C92532] text-[#F1E7D3]'
                 : 'text-[#51483D] hover:text-[#181614]'
@@ -566,7 +566,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
             <button
               type="button"
               onClick={() => setActivePart('part3')}
-              className={`px-3.5 py-1.5 rounded-[2px] font-mono uppercase tracking-wider font-bold text-xs transition-all cursor-pointer whitespace-nowrap ${
+              className={`px-3.5 py-1.5 rounded-[2px] font-mono uppercase tracking-wider font-bold text-xs transition-colors cursor-pointer whitespace-nowrap ${
                 activePart === 'part3'
                   ? 'bg-[#C92532] text-[#F1E7D3]'
                   : 'text-[#51483D] hover:text-[#181614]'
@@ -623,7 +623,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
                             type="button"
                             onClick={() => speakWord(vw.word)}
                             title={`${vw.word} (${vw.pos}): ${vw.meaning}`}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-mono text-xs font-bold transition-colors cursor-pointer ${
                               isUsed
                                 ? 'bg-[#DCFCE7] border-[#16A34A] text-[#166534]'
                                 : 'bg-[#FAF7F2] border-[#E8DFD5] text-[#374151] hover:border-[#C81E1E]'
@@ -770,7 +770,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
                     key={b}
                     type="button"
                     onClick={() => setPart1Band(b)}
-                    className={`px-2.5 py-1 rounded-[2px] font-mono font-bold cursor-pointer transition-all whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-[2px] font-mono font-bold cursor-pointer transition-colors whitespace-nowrap ${
                       part1Band === b
                         ? 'bg-[#C92532] text-[#F1E7D3]'
                         : 'text-[#51483D] hover:text-[#181614]'
@@ -783,7 +783,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowPart1Vi(!showPart1Vi)}
-                  className={`px-2.5 py-1 rounded-[2px] font-mono font-bold cursor-pointer transition-all flex items-center gap-1 whitespace-nowrap ${
+                  className={`px-2.5 py-1 rounded-[2px] font-mono font-bold cursor-pointer transition-colors flex items-center gap-1 whitespace-nowrap ${
                     showPart1Vi
                       ? 'bg-[#2E5A36] text-[#F1E7D3]'
                       : 'text-[#51483D] hover:text-[#181614]'
@@ -1192,7 +1192,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
                             key={b}
                             type="button"
                             onClick={() => setPart2Band(b)}
-                            className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-all ${
+                            className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-colors ${
                               part2Band === b
                                 ? 'bg-[#C81E1E] text-white shadow-2xs'
                                 : 'text-[#4B5563] hover:text-[#111827]'
@@ -1205,7 +1205,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
                         <button
                           type="button"
                           onClick={() => setShowPart2SampleVi(!showPart2SampleVi)}
-                          className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-all flex items-center gap-1 ${
+                          className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-colors flex items-center gap-1 ${
                             showPart2SampleVi
                               ? 'bg-[#166534] text-white'
                               : 'text-[#4B5563] hover:text-[#111827]'
@@ -1439,7 +1439,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
                       <button
                         type="button"
                         onClick={() => setPart3Band('B1')}
-                        className={`px-3 py-1 rounded-lg font-bold cursor-pointer transition-all ${
+                        className={`px-3 py-1 rounded-lg font-bold cursor-pointer transition-colors ${
                           part3Band === 'B1'
                             ? 'bg-[#C81E1E] text-white shadow-2xs'
                             : 'text-[#4B5563] hover:text-[#111827]'
@@ -1450,7 +1450,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
                       <button
                         type="button"
                         onClick={() => setPart3Band('B2C1')}
-                        className={`px-3 py-1 rounded-lg font-bold cursor-pointer transition-all ${
+                        className={`px-3 py-1 rounded-lg font-bold cursor-pointer transition-colors ${
                           part3Band === 'B2C1'
                             ? 'bg-[#C81E1E] text-white shadow-2xs'
                             : 'text-[#4B5563] hover:text-[#111827]'
@@ -1462,7 +1462,7 @@ export const ChallengeSpeakingTab: React.FC<ChallengeSpeakingTabProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowPart3SampleVi(!showPart3SampleVi)}
-                        className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-all flex items-center gap-1 ${
+                        className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-colors flex items-center gap-1 ${
                           showPart3SampleVi
                             ? 'bg-[#166534] text-white'
                             : 'text-[#4B5563] hover:text-[#111827]'

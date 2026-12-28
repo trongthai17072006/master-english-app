@@ -171,7 +171,7 @@ export const QuizCompletionModal: React.FC<QuizCompletionModalProps> = ({
                 <button
                   type="button"
                   onClick={onGoToMistakes}
-                  className="px-4 py-2.5 bg-[#E8B7AC] hover:bg-[#C92532] text-[#991D27] hover:text-[#F1E7D3] font-bold border-[1.5px] border-[#181614] rounded-[2px] shadow-[2px_2px_0px_#181614] text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2.5 bg-[#E8B7AC] hover:bg-[#C92532] text-[#991D27] hover:text-[#F1E7D3] font-bold border-[1.5px] border-[#181614] rounded-[2px] shadow-[2px_2px_0px_#181614] text-xs sm:text-sm uppercase tracking-wider transition-colors flex items-center gap-2 cursor-pointer"
                 >
                   <AlertTriangle className="w-4 h-4" />
                   <span>Phục Thù {wrongCount} Lỗi Sai</span>
@@ -245,7 +245,7 @@ export const QuizCompletionModal: React.FC<QuizCompletionModalProps> = ({
           {filteredHistory.map((item, idx) => (
             <div
               key={idx}
-              className={`p-4 border-[1.5px] rounded-[2px] transition-all ${
+              className={`p-4 border-[1.5px] rounded-[2px] transition-colors ${
                 item.isCorrect
                   ? 'border-[#2E5A36] bg-[#DCE6D5]/60'
                   : 'border-[#C92532] bg-[#E8B7AC]/55'

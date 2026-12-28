@@ -366,7 +366,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = React.memo(
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={strokeDashoffset}
-            className="transition-all duration-500 ease-out"
+            className="transition-colors duration-500 ease-out"
           />
         </svg>
 
@@ -412,7 +412,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = React.memo(
 
       {/* CLICK-TO-REVEAL DUAL CONTROL BUTTONS (DEFAULT HIDDEN, EXPANDS ON CLICK) */}
       <div
-        className={`flex items-center gap-1.5 mt-2 transition-all duration-200 opacity-100 mix-blend-normal isolate ${
+        className={`flex items-center gap-1.5 mt-2 transition-colors duration-200 opacity-100 mix-blend-normal isolate ${
           showControls
             ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
             : 'opacity-0 -translate-y-2 scale-95 pointer-events-none h-0 overflow-hidden mt-0'
@@ -425,7 +425,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = React.memo(
             e.stopPropagation();
             togglePause(pageId);
           }}
-          className={`text-[11px] font-black px-2.5 py-1 rounded-full border-[1.5px] border-[#1A1917] shadow-[1.5px_1.5px_0px_#1A1917] transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap active:translate-x-0.5 active:translate-y-0.5 active:shadow-none ${
+          className={`text-[11px] font-black px-2.5 py-1 rounded-full border-[1.5px] border-[#1A1917] shadow-[1.5px_1.5px_0px_#1A1917] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap active:translate-x-0.5 active:translate-y-0.5 ${
             isRunning
               ? 'bg-[#FAF5E8] hover:bg-[#E2D6C1] text-[#1A1917]'
               : 'bg-[#D97706] hover:bg-[#B45309] text-white'
@@ -442,7 +442,7 @@ export const BoundedBannerTimer: React.FC<BoundedBannerTimerProps> = React.memo(
             endAndSaveSession();
             setShowControls(false);
           }}
-          className="bg-[#1A1917] hover:bg-[#A61920] text-white text-[11px] font-black px-2.5 py-1 rounded-full border-[1.5px] border-[#1A1917] shadow-[1.5px_1.5px_0px_#1A1917] transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
+          className="bg-[#1A1917] hover:bg-[#A61920] text-white text-[11px] font-black px-2.5 py-1 rounded-full border-[1.5px] border-[#1A1917] shadow-[1.5px_1.5px_0px_#1A1917] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap active:translate-x-0.5 active:translate-y-0.5"
         >
           <span>⊘ Kết thúc</span>
         </button>

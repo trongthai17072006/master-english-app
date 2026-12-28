@@ -74,7 +74,7 @@ export const AnalyticsDetailDrawer: React.FC<AnalyticsDetailDrawerProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 bg-[#181614]/65 backdrop-blur-xs transition-opacity"
+          className="fixed inset-0 bg-[#181614]/65 transition-opacity"
         />
 
         {/* Slide-over panel in Vintage Newspaper Editorial */}

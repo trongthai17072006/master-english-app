@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
 import { Sparkles, CheckCircle2, XCircle, ArrowRight, PenTool, Zap, RotateCcw, Loader2 } from 'lucide-react';
+import {
+  EDITORIAL_SPRING_TAB,
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_BUTTON_HOVER,
+  EDITORIAL_BUTTON_TAP,
+  EDITORIAL_OPTION_HOVER,
+  EDITORIAL_OPTION_TAP
+} from '../utils/motionEngine';
 
 interface CoverGuestTrialProps {
   onStartFullApp: (mode?: string) => void;
@@ -163,30 +172,50 @@ export const CoverGuestTrial: React.FC<CoverGuestTrialProps> = ({ onStartFullApp
           <span>TRẢI NGHIỆM 60 GIÂY • KHÔNG CẦN ĐĂNG NHẬP</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <button
+          <motion.button
             type="button"
+            data-motion-spring="true"
+            whileTap={EDITORIAL_BUTTON_TAP}
+            transition={EDITORIAL_SPRING_TACTILE}
             onClick={() => setActiveTab('quiz')}
-            className={`px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+            className={`relative px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
               activeTab === 'quiz'
-                ? 'bg-[#C8202B] text-[#F3EAD6] border-[#F3EAD6]/40'
+                ? 'text-[#F3EAD6] border-[#F3EAD6]/40'
                 : 'bg-transparent text-[#D6C4A3] border-[#5C5549] hover:text-[#F3EAD6]'
             }`}
           >
-            <Zap className="w-3.5 h-3.5" />
-            <span>3 Câu Sắc Thái C1–C2</span>
-          </button>
-          <button
+            {activeTab === 'quiz' && (
+              <motion.span
+                layoutId="me-cover-trial-tab"
+                transition={EDITORIAL_SPRING_TAB}
+                className="absolute inset-0 bg-[#C8202B]"
+              />
+            )}
+            <Zap className="relative z-10 w-3.5 h-3.5" />
+            <span className="relative z-10">3 Câu Sắc Thái C1–C2</span>
+          </motion.button>
+          <motion.button
             type="button"
+            data-motion-spring="true"
+            whileTap={EDITORIAL_BUTTON_TAP}
+            transition={EDITORIAL_SPRING_TACTILE}
             onClick={() => setActiveTab('redpen')}
-            className={`px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+            className={`relative px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
               activeTab === 'redpen'
-                ? 'bg-[#C8202B] text-[#F3EAD6] border-[#F3EAD6]/40'
+                ? 'text-[#F3EAD6] border-[#F3EAD6]/40'
                 : 'bg-transparent text-[#D6C4A3] border-[#5C5549] hover:text-[#F3EAD6]'
             }`}
           >
-            <PenTool className="w-3.5 h-3.5" />
-            <span>Chấm Bút Đỏ AI</span>
-          </button>
+            {activeTab === 'redpen' && (
+              <motion.span
+                layoutId="me-cover-trial-tab"
+                transition={EDITORIAL_SPRING_TAB}
+                className="absolute inset-0 bg-[#C8202B]"
+              />
+            )}
+            <PenTool className="relative z-10 w-3.5 h-3.5" />
+            <span className="relative z-10">Chấm Bút Đỏ AI</span>
+          </motion.button>
         </div>
       </div>
 
@@ -257,17 +286,22 @@ export const CoverGuestTrial: React.FC<CoverGuestTrialProps> = ({ onStartFullApp
                     }
                   }
                   return (
-                    <button
+                    <motion.button
                       key={opt}
                       type="button"
+                      data-motion-spring="true"
                       disabled={Boolean(picked)}
+                      whileHover={!picked ? EDITORIAL_OPTION_HOVER : undefined}
+                      whileTap={!picked ? EDITORIAL_OPTION_TAP : undefined}
+                      animate={picked && isRight ? { scale: [1, 1.03, 1] } : undefined}
+                      transition={EDITORIAL_SPRING_TACTILE}
                       onClick={() => handlePickOption(opt)}
                       className={`px-3 py-2.5 border-2 font-mono text-xs sm:text-sm font-bold rounded-[2px] transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${cls}`}
                     >
                       <span>{opt}</span>
                       {picked && isRight && <CheckCircle2 className="w-4 h-4 shrink-0" />}
                       {picked && isPicked && !isRight && <XCircle className="w-4 h-4 shrink-0" />}
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
@@ -311,15 +345,19 @@ export const CoverGuestTrial: React.FC<CoverGuestTrialProps> = ({ onStartFullApp
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
+              <motion.button
                 type="button"
+                data-motion-spring="true"
+                whileHover={EDITORIAL_BUTTON_HOVER}
+                whileTap={EDITORIAL_BUTTON_TAP}
+                transition={EDITORIAL_SPRING_TACTILE}
                 onClick={() => void handleRunRedPen()}
                 disabled={isEvaluating || draft.trim().length < 15}
                 className="px-5 py-2 bg-[#C8202B] hover:bg-[#8C1D18] disabled:opacity-60 text-[#F3EAD6] border-2 border-[#181614] shadow-[3px_3px_0px_#181614] font-oswald uppercase tracking-[0.12em] text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
               >
                 {isEvaluating ? <Loader2 className="w-4 h-4 animate-spin" /> : <PenTool className="w-4 h-4" />}
                 <span>{isEvaluating ? 'Biên tập viên đang chấm bút đỏ...' : 'Chấm Bút Đỏ AI Ngay'}</span>
-              </button>
+              </motion.button>
 
               <button
                 type="button"

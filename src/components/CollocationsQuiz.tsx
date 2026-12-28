@@ -1,4 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { motion } from 'motion/react';
+import {
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_OPTION_HOVER,
+  EDITORIAL_OPTION_TAP
+} from '../utils/motionEngine';
 import { CheckCircle2, XCircle, ArrowLeft, ArrowRight, RotateCcw, Volume2, Loader2 } from 'lucide-react';
 import {
   COLLOCATION_QUESTIONS,
@@ -476,7 +482,7 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
                     {part}
                     {index < arr.length - 1 && (
                       <span
-                        className={`inline-block px-3.5 py-0.5 mx-1.5 font-mono font-black border-b-2 transition-all ${
+                        className={`inline-block px-3.5 py-0.5 mx-1.5 font-mono font-black border-b-2 transition-colors ${
                           isAnswered
                             ? selectedOption === currentQ.correctAnswer
                               ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36]'
@@ -519,16 +525,21 @@ export const CollocationsQuiz: React.FC<CollocationsQuizProps> = ({
                 }
 
                 return (
-                  <button
+                  <motion.button
                     key={opt}
                     type="button"
+                    data-motion-spring="true"
                     disabled={isAnswered}
+                    whileHover={!isAnswered ? EDITORIAL_OPTION_HOVER : undefined}
+                    whileTap={!isAnswered ? EDITORIAL_OPTION_TAP : undefined}
+                    animate={isAnswered && isCorrect ? { scale: [1, 1.028, 1] } : undefined}
+                    transition={EDITORIAL_SPRING_TACTILE}
                     onClick={(e) => handleSelect(opt, e.currentTarget)}
-                    className={`py-3.5 px-4 rounded-[2px] border-[1.5px] font-mono text-sm sm:text-base font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${style}`}
+                    className={`py-3.5 px-4 rounded-[2px] border-[1.5px] font-mono text-sm sm:text-base font-bold transition-colors cursor-pointer flex items-center justify-center gap-2 ${style}`}
                   >
                     <span className="text-[10px] opacity-65">[{idx + 1}]</span>
                     <span>{opt}</span>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>

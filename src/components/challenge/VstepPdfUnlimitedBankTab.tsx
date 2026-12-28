@@ -248,7 +248,7 @@ export const VstepPdfUnlimitedBankTab: React.FC<VstepPdfUnlimitedBankTabProps> =
           <button
             type="button"
             onClick={() => toggleFavorite(id)}
-            className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+            className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
               fav
                 ? 'bg-[#DCC9A8] border-[#991D27] text-[#991D27]'
                 : 'bg-[#E9DCC2] border-[#493B2D] text-[#51483D] hover:text-[#C92532]'
@@ -261,7 +261,7 @@ export const VstepPdfUnlimitedBankTab: React.FC<VstepPdfUnlimitedBankTabProps> =
           <button
             type="button"
             onClick={() => setItemStatus(id, st === 'learning' ? 'unlearned' : 'learning')}
-            className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+            className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
               st === 'learning'
                 ? 'bg-[#181614] border-[#181614] text-[#F1E7D3]'
                 : 'bg-[#E9DCC2] border-[#493B2D] text-[#51483D] hover:border-[#181614]'
@@ -274,7 +274,7 @@ export const VstepPdfUnlimitedBankTab: React.FC<VstepPdfUnlimitedBankTabProps> =
           <button
             type="button"
             onClick={() => setItemStatus(id, st === 'completed' ? 'unlearned' : 'completed')}
-            className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+            className={`px-2.5 py-1 rounded-[2px] border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
               st === 'completed'
                 ? 'bg-[#2E5A36] border-[#181614] text-[#F1E7D3]'
                 : 'bg-[#E9DCC2] border-[#493B2D] text-[#51483D] hover:border-[#2E5A36]'
@@ -385,7 +385,7 @@ export const VstepPdfUnlimitedBankTab: React.FC<VstepPdfUnlimitedBankTabProps> =
               key={tab.id}
               type="button"
               onClick={() => setActiveSubTab(tab.id)}
-              className={`px-3.5 py-2 rounded-[2px] text-xs font-extrabold flex items-center gap-1.5 shrink-0 cursor-pointer transition-all border ${
+              className={`px-3.5 py-2 rounded-[2px] text-xs font-extrabold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors border ${
                 activeSubTab === tab.id
                   ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-[2px_2px_0_#181614]'
                   : 'bg-[#E9DCC2] text-[#181614] hover:text-[#C92532] border-[#493B2D]'
@@ -630,7 +630,7 @@ export const VstepPdfUnlimitedBankTab: React.FC<VstepPdfUnlimitedBankTabProps> =
                               key={idx}
                               type="button"
                               onClick={() => selectQuizAnswer(gm.id, opt, gm.id)}
-                              className={`p-2 rounded-[2px] border text-left font-semibold cursor-pointer transition-all ${
+                              className={`p-2 rounded-[2px] border text-left font-semibold cursor-pointer transition-colors ${
                                 isSelected
                                   ? isRight
                                     ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36]'

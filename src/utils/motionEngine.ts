@@ -10,6 +10,37 @@ import { startTransition } from 'react';
 export const SPRING_SUBSTEP_DT = 1 / 240;
 export const MAX_FRAME_DT = 0.032;
 
+/**
+ * Shared 120fps GPU Spring Physics Presets for `motion/react` (free open-source Motion).
+ * Tuned to match FixedStepSpring (stiffness ~480, dampingRatio ~0.86) and strictly limited
+ * to GPU-composited properties (`transform` and `opacity`) — zero layout/box-shadow repaint.
+ */
+export const EDITORIAL_SPRING_TACTILE = {
+  type: 'spring' as const,
+  stiffness: 520,
+  damping: 30,
+  mass: 0.65
+};
+
+export const EDITORIAL_SPRING_TAB = {
+  type: 'spring' as const,
+  stiffness: 460,
+  damping: 32,
+  mass: 0.72
+};
+
+export const EDITORIAL_SPRING_POP = {
+  type: 'spring' as const,
+  stiffness: 420,
+  damping: 26,
+  mass: 0.7
+};
+
+export const EDITORIAL_BUTTON_HOVER = { y: -1.5, scale: 1.015 } as const;
+export const EDITORIAL_BUTTON_TAP = { y: 0.5, scale: 0.962 } as const;
+export const EDITORIAL_OPTION_HOVER = { y: -1.5, scale: 1.008 } as const;
+export const EDITORIAL_OPTION_TAP = { y: 0.5, scale: 0.975 } as const;
+
 export class FixedStepSpring {
   pos: number;
   prevPos: number;

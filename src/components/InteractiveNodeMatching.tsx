@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion } from 'motion/react';
+import {
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_OPTION_HOVER,
+  EDITORIAL_OPTION_TAP
+} from '../utils/motionEngine';
 import { triggerMiniBurst, triggerCompletionFireworks } from '../utils/celebration';
 import {
   Clock, RotateCcw, Award, ArrowLeft
@@ -426,13 +431,24 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
                   const isWrong = wrongAnimationLeft === item.id;
 
                   return (
-                    <button
+                    <motion.button
                       key={item.id}
                       ref={el => { leftRefs.current[item.id] = el; }}
                       type="button"
+                      data-motion-spring="true"
                       disabled={isMatched}
+                      whileHover={!isMatched ? EDITORIAL_OPTION_HOVER : undefined}
+                      whileTap={!isMatched ? EDITORIAL_OPTION_TAP : undefined}
+                      animate={
+                        isWrong
+                          ? { x: [0, -5, 5, -3, 0] }
+                          : isMatched
+                            ? { scale: [1, 1.022, 1], x: 0 }
+                            : { x: 0, scale: 1 }
+                      }
+                      transition={EDITORIAL_SPRING_TACTILE}
                       onClick={() => handleSelectLeft(item.id)}
-                      className={`w-full text-left p-3.5 rounded-[2px] border-[1.5px] transition-all duration-150 cursor-pointer flex items-center justify-between relative ${
+                      className={`w-full text-left p-3.5 rounded-[2px] border-[1.5px] transition-colors cursor-pointer flex items-center justify-between relative ${
                         isMatched
                           ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36] cursor-default shadow-[2px_2px_0px_#2E5A36]'
                           : isWrong
@@ -457,7 +473,7 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
                       </div>
 
                       <div
-                        className={`w-3.5 h-3.5 border-[1.5px] transition-all shrink-0 ${
+                        className={`w-3.5 h-3.5 border-[1.5px] transition-colors shrink-0 ${
                           isMatched
                             ? 'bg-[#2E5A36] border-[#181614]'
                             : isSelected
@@ -465,7 +481,7 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
                               : 'border-[#181614] bg-[#F1E7D3]'
                         }`}
                       />
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
@@ -481,13 +497,24 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
                   const isWrong = wrongAnimationRight === item.id;
 
                   return (
-                    <button
+                    <motion.button
                       key={item.id}
                       ref={el => { rightRefs.current[item.id] = el; }}
                       type="button"
+                      data-motion-spring="true"
                       disabled={isMatched}
+                      whileHover={!isMatched ? EDITORIAL_OPTION_HOVER : undefined}
+                      whileTap={!isMatched ? EDITORIAL_OPTION_TAP : undefined}
+                      animate={
+                        isWrong
+                          ? { x: [0, -5, 5, -3, 0] }
+                          : isMatched
+                            ? { scale: [1, 1.022, 1], x: 0 }
+                            : { x: 0, scale: 1 }
+                      }
+                      transition={EDITORIAL_SPRING_TACTILE}
                       onClick={() => handleSelectRight(item.id)}
-                      className={`w-full text-left p-3.5 rounded-[2px] border-[1.5px] transition-all duration-150 cursor-pointer flex items-center justify-between relative ${
+                      className={`w-full text-left p-3.5 rounded-[2px] border-[1.5px] transition-colors cursor-pointer flex items-center justify-between relative ${
                         isMatched
                           ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36] cursor-default shadow-[2px_2px_0px_#2E5A36]'
                           : isWrong
@@ -498,7 +525,7 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
                       }`}
                     >
                       <div
-                        className={`w-3.5 h-3.5 border-[1.5px] mr-3 shrink-0 transition-all ${
+                        className={`w-3.5 h-3.5 border-[1.5px] mr-3 shrink-0 transition-colors ${
                           isMatched
                             ? 'bg-[#2E5A36] border-[#181614]'
                             : isSelected
@@ -513,7 +540,7 @@ export const InteractiveNodeMatching: React.FC<InteractiveNodeMatchingProps> = (
                           <span className="line-clamp-2">{item.text}</span>
                         </div>
                       </div>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>

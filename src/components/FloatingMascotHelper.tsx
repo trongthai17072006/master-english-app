@@ -72,7 +72,7 @@ export const FloatingMascotHelper: React.FC<FloatingMascotHelperProps> = ({
               <button
                 type="button"
                 onClick={onOpenTutor}
-                className="w-full py-2 px-3 bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border-[1.5px] border-[#181614] rounded-[2px] shadow-[2px_2px_0px_#181614] font-oswald font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2 px-3 bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border-[1.5px] border-[#181614] rounded-[2px] shadow-[2px_2px_0px_#181614] font-oswald font-bold uppercase tracking-wider text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <span>Mở Live AI Tutor Session</span>
                 <ArrowRight className="w-3.5 h-3.5" />

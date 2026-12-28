@@ -17,6 +17,11 @@ import {
   GmailMessageSummary
 } from '../../services/gmailService';
 import { useAnalytics } from '../../context/AnalyticsContext';
+import {
+  EDITORIAL_SPRING_TAB,
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_BUTTON_TAP
+} from '../../utils/motionEngine';
 
 interface GmailWorkspaceModalProps {
   isOpen: boolean;
@@ -286,7 +291,7 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 bg-[#181614]/65 backdrop-blur-xs"
+          className="fixed inset-0 bg-[#181614]/75"
         />
 
         {/* Modal Container in Vintage Newspaper Editorial */}
@@ -389,43 +394,73 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
             {/* Navigation Tabs */}
             <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-[2px] bg-[#DCC9A8] border border-[#493B2D]">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <button
+                <motion.button
                   type="button"
+                  data-motion-spring="true"
+                  whileTap={EDITORIAL_BUTTON_TAP}
+                  transition={EDITORIAL_SPRING_TACTILE}
                   onClick={() => setActiveTab('send-report')}
-                  className={`px-3.5 py-1.5 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`relative px-3.5 py-1.5 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                     activeTab === 'send-report'
-                      ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
+                      ? 'text-[#F1E7D3] border-[#181614]'
                       : 'bg-[#F1E7D3] text-[#51483D] border-[#493B2D] hover:bg-[#E9DCC2]'
                   }`}
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Cấu Hình &amp; Phát Hành Bản Tin</span>
-                </button>
-                <button
+                  {activeTab === 'send-report' && (
+                    <motion.span
+                      layoutId="me-gmail-tab-pill"
+                      transition={EDITORIAL_SPRING_TAB}
+                      className="absolute inset-0 bg-[#C92532] rounded-[1px]"
+                    />
+                  )}
+                  <Send className="relative z-10 w-3.5 h-3.5" />
+                  <span className="relative z-10">Cấu Hình &amp; Phát Hành Bản Tin</span>
+                </motion.button>
+                <motion.button
                   type="button"
+                  data-motion-spring="true"
+                  whileTap={EDITORIAL_BUTTON_TAP}
+                  transition={EDITORIAL_SPRING_TACTILE}
                   onClick={() => setActiveTab('preview')}
-                  className={`px-3.5 py-1.5 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`relative px-3.5 py-1.5 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                     activeTab === 'preview'
-                      ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
+                      ? 'text-[#F1E7D3] border-[#181614]'
                       : 'bg-[#F1E7D3] text-[#51483D] border-[#493B2D] hover:bg-[#E9DCC2]'
                   }`}
                 >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>Xem Trước Bản Tin Báo Chí</span>
-                </button>
+                  {activeTab === 'preview' && (
+                    <motion.span
+                      layoutId="me-gmail-tab-pill"
+                      transition={EDITORIAL_SPRING_TAB}
+                      className="absolute inset-0 bg-[#C92532] rounded-[1px]"
+                    />
+                  )}
+                  <Eye className="relative z-10 w-3.5 h-3.5" />
+                  <span className="relative z-10">Xem Trước Bản Tin Báo Chí</span>
+                </motion.button>
                 {!needsAuth && (
-                  <button
+                  <motion.button
                     type="button"
+                    data-motion-spring="true"
+                    whileTap={EDITORIAL_BUTTON_TAP}
+                    transition={EDITORIAL_SPRING_TACTILE}
                     onClick={() => setActiveTab('inbox')}
-                    className={`px-3.5 py-1.5 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`relative px-3.5 py-1.5 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                       activeTab === 'inbox'
-                        ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
+                        ? 'text-[#F1E7D3] border-[#181614]'
                         : 'bg-[#F1E7D3] text-[#51483D] border-[#493B2D] hover:bg-[#E9DCC2]'
                     }`}
                   >
-                    <Inbox className="w-3.5 h-3.5" />
-                    <span>Hộp Thư Gần Đây</span>
-                  </button>
+                    {activeTab === 'inbox' && (
+                      <motion.span
+                        layoutId="me-gmail-tab-pill"
+                        transition={EDITORIAL_SPRING_TAB}
+                        className="absolute inset-0 bg-[#C92532] rounded-[1px]"
+                      />
+                    )}
+                    <Inbox className="relative z-10 w-3.5 h-3.5" />
+                    <span className="relative z-10">Hộp Thư Gần Đây</span>
+                  </motion.button>
                 )}
               </div>
 
@@ -606,7 +641,7 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
                   <button
                     type="submit"
                     disabled={isSending}
-                    className="px-5 py-2.5 rounded-[2px] bg-[#C92532] hover:bg-[#991D27] border-2 border-[#181614] shadow-[2px_2px_0px_#181614] text-[#F1E7D3] text-xs font-mono uppercase tracking-wider font-bold transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-[2px] bg-[#C92532] hover:bg-[#991D27] border-2 border-[#181614] shadow-[2px_2px_0px_#181614] text-[#F1E7D3] text-xs font-mono uppercase tracking-wider font-bold transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>{isSending ? 'Đang phát hành...' : 'Phát Hành Bản Tin Qua Gmail'}</span>
@@ -672,7 +707,7 @@ export const GmailWorkspaceModal: React.FC<GmailWorkspaceModalProps> = ({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="absolute inset-0 bg-[#181614]/65 backdrop-blur-xs flex items-center justify-center p-4 z-30"
+                className="absolute inset-0 bg-[#181614]/75 flex items-center justify-center p-4 z-30"
               >
                 <div className="bg-[#F1E7D3] border-2 border-[#181614] rounded-[2px] p-6 max-w-md w-full space-y-4 shadow-[6px_6px_0_rgba(24,22,20,0.4)]">
                   <h3 className="text-base font-serif font-extrabold text-[#181614]">

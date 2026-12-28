@@ -1,4 +1,10 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_OPTION_HOVER,
+  EDITORIAL_OPTION_TAP
+} from '../utils/motionEngine';
 import { CheckCircle2, XCircle, ArrowLeft, ArrowRight, RotateCcw, Volume2 } from 'lucide-react';
 import { CONTEXT_QUESTIONS, ContextQuestion } from '../data/vocabularyData';
 import {
@@ -225,7 +231,7 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
                     {part}
                     {index < arr.length - 1 && (
                       <span
-                        className={`inline-block px-3.5 py-0.5 mx-1.5 font-mono font-black border-b-2 transition-all ${
+                        className={`inline-block px-3.5 py-0.5 mx-1.5 font-mono font-black border-b-2 transition-colors ${
                           isAnswered
                             ? selectedOption === currentQ.correctAnswer
                               ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36]'
@@ -305,12 +311,17 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
                 }
 
                 return (
-                  <button
+                  <motion.button
                     key={opt}
                     type="button"
+                    data-motion-spring="true"
                     disabled={isAnswered}
+                    whileHover={!isAnswered ? EDITORIAL_OPTION_HOVER : undefined}
+                    whileTap={!isAnswered ? EDITORIAL_OPTION_TAP : undefined}
+                    animate={isAnswered && isCorrect ? { scale: [1, 1.022, 1] } : undefined}
+                    transition={EDITORIAL_SPRING_TACTILE}
                     onClick={(e) => handleSelect(opt, e.currentTarget)}
-                    className={`p-4 rounded-[2px] border-[1.5px] font-medium text-sm sm:text-base text-left transition-all flex items-center justify-between cursor-pointer ${style}`}
+                    className={`p-4 rounded-[2px] border-[1.5px] font-medium text-sm sm:text-base text-left transition-colors flex items-center justify-between cursor-pointer ${style}`}
                   >
                     <div className="flex items-center gap-3">
                       <span className="w-6 h-6 font-mono text-xs font-bold border border-[#181614] bg-[#F1E7D3] text-[#181614] flex items-center justify-center shrink-0">
@@ -324,7 +335,7 @@ export const ContextQuiz: React.FC<ContextQuizProps> = ({
                         {isSelected && !isCorrect && <XCircle className="w-5 h-5 text-[#C92532]" />}
                       </span>
                     )}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>

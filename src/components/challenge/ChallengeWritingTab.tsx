@@ -591,7 +591,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedSampleBand('band65')}
-                      className={`px-3 py-1 rounded-[2px] font-bold cursor-pointer transition-all whitespace-nowrap ${
+                      className={`px-3 py-1 rounded-[2px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
                         selectedSampleBand === 'band65'
                           ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614]'
                           : 'text-[#51483D] hover:text-[#181614]'
@@ -602,7 +602,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedSampleBand('band80')}
-                      className={`px-3 py-1 rounded-[2px] font-bold cursor-pointer transition-all whitespace-nowrap ${
+                      className={`px-3 py-1 rounded-[2px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
                         selectedSampleBand === 'band80'
                           ? 'bg-[#C92532] text-[#F1E7D3] border border-[#181614]'
                           : 'text-[#51483D] hover:text-[#181614]'
@@ -614,7 +614,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowSampleTranslation(!showSampleTranslation)}
-                      className={`px-3 py-1 rounded-[2px] font-bold cursor-pointer transition-all flex items-center gap-1 whitespace-nowrap ${
+                      className={`px-3 py-1 rounded-[2px] font-bold cursor-pointer transition-colors flex items-center gap-1 whitespace-nowrap ${
                         showSampleTranslation
                           ? 'bg-[#2E5A36] text-[#F1E7D3] border border-[#181614]'
                           : 'text-[#51483D] hover:text-[#181614]'
@@ -755,7 +755,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
                     <div
                       key={vw.id}
                       onClick={() => speakWord(vw.word)}
-                      className={`p-2.5 rounded-[2px] border text-xs transition-all cursor-pointer space-y-1 ${
+                      className={`p-2.5 rounded-[2px] border text-xs transition-colors cursor-pointer space-y-1 ${
                         isUsed
                           ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36]'
                           : 'bg-[#E9DCC2] border-[#493B2D] text-[#181614] hover:border-[#C92532]'
@@ -917,7 +917,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
 
   return (
     <div
-      className={`transition-all duration-300 ${
+      className={`transition-colors duration-300 ${
         isFocusMode
           ? 'max-w-5xl mx-auto py-2 sm:py-4 space-y-5'
           : 'space-y-6'
@@ -957,7 +957,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
 
       {/* MAIN WRITING WORKSPACE SURFACE (Vintage Newspaper Paper #F1E7D3 & Editorial Red #C92532) */}
       <div
-        className={`newspaper-card rounded-[2px] transition-all duration-300 ${
+        className={`newspaper-card rounded-[2px] transition-colors duration-300 ${
           isFocusMode ? 'p-5 sm:p-8' : 'p-5 sm:p-6'
         } space-y-4`}
       >
@@ -981,7 +981,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
               <button
                 type="button"
                 onClick={toggleWritingCompleted}
-                className={`px-3.5 py-1.5 rounded-[2px] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap shrink-0 border ${
+                className={`px-3.5 py-1.5 rounded-[2px] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 border ${
                   isCompleted
                     ? 'bg-[#2E5A36] text-[#F1E7D3] border-[#181614]'
                     : 'bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] border-[#493B2D]'
@@ -1172,7 +1172,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
                   <button
                     type="button"
                     onClick={handleToggleFocus}
-                    className={`px-3 py-1.5 rounded-[2px] text-xs font-extrabold border transition-all flex items-center gap-1.5 cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-[2px] text-xs font-extrabold border transition-colors flex items-center gap-1.5 cursor-pointer ${
                       isFocusMode
                         ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614]'
                         : 'bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] border-[#493B2D]'
@@ -1457,7 +1457,7 @@ export const ChallengeWritingTab: React.FC<ChallengeWritingTabProps> = ({
 
       {/* SLIDE-OVER PANEL / DRAWER CHO TÀI LIỆU THAM KHẢO NGAY TRONG FOCUS MODE */}
       {isFocusMode && showFocusReferenceDrawer && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-[#181614]/55 backdrop-blur-[2px] animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex justify-end bg-[#181614]/55 animate-fadeIn">
           <div className="relative w-full max-w-2xl bg-[#F1E7D3] h-full shadow-2xl border-l-2 border-[#493B2D] flex flex-col overflow-hidden">
             {/* Drawer Header */}
             <div className="px-5 py-4 bg-[#E9DCC2] border-b border-[#493B2D] flex items-center justify-between gap-3">

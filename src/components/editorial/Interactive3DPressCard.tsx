@@ -278,7 +278,7 @@ export const Interactive3DPressCard: React.FC<Interactive3DPressCardProps> = ({
               <button
                 type="button"
                 onClick={onToggleAvatarPicker}
-                className="group relative block p-1 border-2 border-[#1C1917] bg-[#F4EFE6] rounded-none cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out shadow-[2px_2px_0_#B08A42]"
+                className="group relative block p-1 border-2 border-[#1C1917] bg-[#F4EFE6] rounded-none cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out shadow-[2px_2px_0_#B08A42]"
                 title="Đổi chân dung học thuật"
               >
                 <div className="relative w-26 h-26 sm:w-28 sm:h-28 aspect-square border border-[#1C1917] overflow-hidden bg-[#F4EFE6] rounded-none">
@@ -335,7 +335,7 @@ export const Interactive3DPressCard: React.FC<Interactive3DPressCardProps> = ({
                       onStartEdit();
                     }
                   }}
-                  className="px-3.5 py-1.5 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] text-[11px] font-semibold uppercase tracking-widest inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all"
+                  className="px-3.5 py-1.5 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] text-[11px] font-semibold uppercase tracking-widest inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-colors"
                 >
                   {isEditing ? (
                     <>

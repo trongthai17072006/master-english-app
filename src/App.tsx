@@ -1129,7 +1129,7 @@ function AppContent() {
       {showScrollTop && (
         <button
           onClick={scrollToTop}
-          className="fixed bottom-6 right-6 z-40 w-10 h-10 rounded-[5px] bg-[#C92532] border-2 border-[#181614] text-[#F1E7D3] shadow-[2px_2px_0px_#181614] flex items-center justify-center hover:bg-[#991D27] transition-all cursor-pointer"
+          className="fixed bottom-6 right-6 z-40 w-10 h-10 rounded-[5px] bg-[#C92532] border-2 border-[#181614] text-[#F1E7D3] shadow-[2px_2px_0px_#181614] flex items-center justify-center hover:bg-[#991D27] transition-colors cursor-pointer"
           aria-label="Lên đầu trang"
         >
           <ArrowUp className="w-5 h-5" />

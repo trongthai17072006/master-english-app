@@ -113,7 +113,7 @@ export const CinematicSplashHero: React.FC<CinematicSplashHeroProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="about-project-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1c1917]/75 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1c1917]/75"
           onClick={() => setIsAboutOpen(false)}
         >
           <div

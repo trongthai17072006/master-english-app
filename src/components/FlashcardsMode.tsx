@@ -617,7 +617,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
                     type="button"
                     data-sound="stamp"
                     onClick={handleToggleMastery}
-                    className={`p-2 border-[1.5px] transition-all cursor-pointer ${
+                    className={`p-2 border-[1.5px] transition-colors cursor-pointer ${
                       isMastered
                         ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36]'
                         : 'bg-[#E9DCC2] border-[#181614] text-[#51483D] hover:border-[#2E5A36] hover:text-[#2E5A36]'
@@ -727,7 +727,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
                     type="button"
                     data-sound="stamp"
                     onClick={handleToggleMastery}
-                    className={`p-2 border-[1.5px] transition-all cursor-pointer ${
+                    className={`p-2 border-[1.5px] transition-colors cursor-pointer ${
                       isMastered
                         ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36]'
                         : 'bg-[#E9DCC2] border-[#181614] text-[#51483D] hover:border-[#2E5A36] hover:text-[#2E5A36]'
@@ -1052,7 +1052,7 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
           type="button"
           data-sound="stamp"
           onClick={handleToggleMastery}
-          className={`px-5 py-2.5 text-xs sm:text-sm font-mono font-bold uppercase tracking-wider border-[1.5px] rounded-[2px] transition-all flex items-center gap-2 cursor-pointer shadow-[2px_2px_0px_#181614] ${
+          className={`px-5 py-2.5 text-xs sm:text-sm font-mono font-bold uppercase tracking-wider border-[1.5px] rounded-[2px] transition-colors flex items-center gap-2 cursor-pointer shadow-[2px_2px_0px_#181614] ${
             isMastered
               ? 'bg-[#2E5A36] text-[#F1E7D3] border-[#181614]'
               : 'bg-[#F1E7D3] hover:bg-[#DCE6D5] text-[#181614] border-[#181614]'

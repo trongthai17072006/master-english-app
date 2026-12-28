@@ -409,7 +409,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng hồ sơ"
-            className="p-1 text-[#F4EFE6]/80 hover:text-[#F4EFE6] hover:bg-[#991B1B] rounded-none border border-transparent hover:border-[#F4EFE6]/40 transition-all duration-150 ease-out active:scale-[0.98] cursor-pointer"
+            className="p-1 text-[#F4EFE6]/80 hover:text-[#F4EFE6] hover:bg-[#991B1B] rounded-none border border-transparent hover:border-[#F4EFE6]/40 transition-colors duration-150 ease-out active:scale-[0.98] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -467,7 +467,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                         key={item.pose}
                         type="button"
                         onClick={() => handleSelectAvatar(item.pose)}
-                        className={`p-1.5 rounded-none border flex flex-col items-center cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out ${
+                        className={`p-1.5 rounded-none border flex flex-col items-center cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out ${
                           selected
                             ? 'border-[#991B1B] bg-[#EAE2D1]'
                             : 'border-[#1C1917]/40 bg-[#F4EFE6] hover:border-[#1C1917]'
@@ -513,7 +513,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                     <button
                       type="button"
                       onClick={handleSave}
-                      className="px-3 py-1 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                      className="px-3 py-1 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>Lưu thay đổi</span>
@@ -884,7 +884,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                 <button
                   type="button"
                   onClick={handleExportBackup}
-                  className="w-full py-2.5 px-3 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                  className="w-full py-2.5 px-3 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
                 >
                   <Download className="w-3.5 h-3.5 shrink-0" />
                   <span>TẢI SAO LƯU (.JSON)</span>
@@ -893,7 +893,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-2.5 px-3 rounded-none bg-[#F4EFE6] hover:bg-[#DDD3BE] text-[#1C1917] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                  className="w-full py-2.5 px-3 rounded-none bg-[#F4EFE6] hover:bg-[#DDD3BE] text-[#1C1917] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
                 >
                   <Upload className="w-3.5 h-3.5 text-[#991B1B] shrink-0" />
                   <span>KHÔI PHỤC TỪ FILE (.JSON)</span>
@@ -957,21 +957,21 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleConfirmRestore('merge')}
-                      className="py-1.5 px-2 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-wider text-[11px] cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                      className="py-1.5 px-2 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-wider text-[11px] cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
                     >
                       Hợp nhất an toàn
                     </button>
                     <button
                       type="button"
                       onClick={() => handleConfirmRestore('overwrite')}
-                      className="py-1.5 px-2 rounded-none bg-[#F4EFE6] hover:bg-[#EAE2D1] text-[#1C1917] border border-[#1C1917] font-semibold uppercase tracking-wider text-[11px] cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                      className="py-1.5 px-2 rounded-none bg-[#F4EFE6] hover:bg-[#EAE2D1] text-[#1C1917] border border-[#1C1917] font-semibold uppercase tracking-wider text-[11px] cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
                     >
                       Ghi đè
                     </button>
                     <button
                       type="button"
                       onClick={() => setInspectedFile(null)}
-                      className="py-1.5 px-2 rounded-none bg-[#EAE2D1] hover:bg-[#DDD3BE] text-[#57534E] border border-[#1C1917] font-semibold uppercase tracking-wider text-[11px] cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                      className="py-1.5 px-2 rounded-none bg-[#EAE2D1] hover:bg-[#DDD3BE] text-[#57534E] border border-[#1C1917] font-semibold uppercase tracking-wider text-[11px] cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
                     >
                       Đóng
                     </button>
@@ -1029,7 +1029,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                       type="button"
                       disabled={authBusy || repoSnapshot.syncStatus === 'syncing'}
                       onClick={handleSyncAllWithCloud}
-                      className="py-2 px-3.5 rounded-none bg-[#1C1917] hover:bg-[#991B1B] disabled:opacity-60 text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                      className="py-2 px-3.5 rounded-none bg-[#1C1917] hover:bg-[#991B1B] disabled:opacity-60 text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
                     >
                       <RefreshCw
                         className={`w-3.5 h-3.5 ${
@@ -1096,7 +1096,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                         <button
                           type="submit"
                           disabled={authBusy}
-                          className="w-full py-2 px-3 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] disabled:opacity-60 text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                          className="w-full py-2 px-3 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] disabled:opacity-60 text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
                         >
                           <LogIn className="w-3.5 h-3.5 shrink-0" />
                           <span>{authBusy ? 'ĐANG XỬ LÝ...' : 'XÁC NHẬN'}</span>
@@ -1106,7 +1106,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
                           type="button"
                           disabled={authBusy}
                           onClick={handleGoogleSignIn}
-                          className="w-full py-2 px-3 rounded-none bg-[#EAE2D1] hover:bg-[#DDD3BE] disabled:opacity-60 text-[#1C1917] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                          className="w-full py-2 px-3 rounded-none bg-[#EAE2D1] hover:bg-[#DDD3BE] disabled:opacity-60 text-[#1C1917] border border-[#1C1917] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
                         >
                           <GoogleColorIcon className="w-3.5 h-3.5 shrink-0" />
                           <span>GOOGLE</span>
@@ -1135,7 +1135,7 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => setIsContentImporterOpen(true)}
-                className="w-full py-2 px-3 rounded-none bg-[#F4EFE6] hover:bg-[#DDD3BE] text-[#1C1917] border border-[#1C1917] text-[11px] font-semibold uppercase tracking-widest inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                className="w-full py-2 px-3 rounded-none bg-[#F4EFE6] hover:bg-[#DDD3BE] text-[#1C1917] border border-[#1C1917] text-[11px] font-semibold uppercase tracking-widest inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
               >
                 <Plus className="w-3.5 h-3.5 text-[#991B1B]" />
                 <span>NẠP / MỞ RỘNG TƯ LIỆU HỌC TẬP</span>
@@ -1170,14 +1170,14 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="w-full py-2.5 rounded-none bg-[#F4EFE6] hover:bg-[#DDD3BE] border border-[#1C1917] text-[#1C1917] text-xs font-semibold uppercase tracking-widest cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                className="w-full py-2.5 rounded-none bg-[#F4EFE6] hover:bg-[#DDD3BE] border border-[#1C1917] text-[#1C1917] text-xs font-semibold uppercase tracking-widest cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
               >
                 HỦY CHỈNH SỬA
               </button>
               <button
                 type="button"
                 onClick={handleSave}
-                className="w-full py-2.5 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                className="w-full py-2.5 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>LƯU THAY ĐỔI</span>
@@ -1188,14 +1188,14 @@ export const UserProfileDrawer: React.FC<UserProfileDrawerProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-2.5 rounded-none bg-[#F4EFE6] hover:bg-[#DDD3BE] border border-[#1C1917] text-[#1C1917] text-xs font-semibold uppercase tracking-widest cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                className="w-full py-2.5 rounded-none bg-[#F4EFE6] hover:bg-[#DDD3BE] border border-[#1C1917] text-[#1C1917] text-xs font-semibold uppercase tracking-widest cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
               >
                 ĐÓNG HỒ SƠ
               </button>
               <button
                 type="button"
                 onClick={handleSignOutCloud}
-                className="w-full py-2.5 rounded-none bg-[#1C1917] hover:bg-[#991B1B] text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-widest flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
+                className="w-full py-2.5 rounded-none bg-[#1C1917] hover:bg-[#991B1B] text-[#F4EFE6] border border-[#1C1917] text-xs font-semibold uppercase tracking-widest flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>ĐĂNG XUẤT</span>

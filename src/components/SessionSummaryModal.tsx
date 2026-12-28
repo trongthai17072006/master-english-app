@@ -56,7 +56,7 @@ export const SessionSummaryModal: React.FC<SessionSummaryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#1C1917]/75 backdrop-blur-xs"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#1C1917]/75"
       onClick={onClose}
     >
       <motion.div

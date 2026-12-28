@@ -621,7 +621,7 @@ export const ChallengeVocabularyTab: React.FC<ChallengeVocabularyTabProps> = ({
                       playTier4Stamp();
                       toggleMastery(currentCard.id);
                     }}
-                    className={`p-2 border-[1.5px] transition-all cursor-pointer ${
+                    className={`p-2 border-[1.5px] transition-colors cursor-pointer ${
                       masteredIds.includes(currentCard.id)
                         ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36]'
                         : 'bg-[#E9DCC2] border-[#181614] text-[#51483D] hover:border-[#2E5A36] hover:text-[#2E5A36]'

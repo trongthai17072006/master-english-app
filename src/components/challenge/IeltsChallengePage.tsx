@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  EDITORIAL_SPRING_TAB,
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_BUTTON_TAP
+} from '../../utils/motionEngine';
+import {
   Trophy,
   Calendar,
   CheckCircle2,
@@ -749,7 +754,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                 }
               }}
               title="Nhấn để ẩn/hiện Bản đồ 60 ngày"
-              className="w-36 h-20 rounded-none newspaper-red-grunge border border-[#181614] relative overflow-hidden cursor-pointer flex flex-col items-center justify-center p-2 select-none active:scale-[0.98] transition-all duration-150 ease-out"
+              className="w-36 h-20 rounded-none newspaper-red-grunge border border-[#181614] relative overflow-hidden cursor-pointer flex flex-col items-center justify-center p-2 select-none active:scale-[0.98] transition-[width] duration-150 ease-out"
             >
               <div className="absolute inset-1 border border-dashed border-[#E9DCC2]/45 pointer-events-none" />
               <span className="font-oswald text-[10px] uppercase tracking-widest text-[#E9DCC2]/90 font-bold">
@@ -793,7 +798,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                 setActiveSection(skill.section);
                 practiceWorkspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
-              className="newspaper-card text-left p-4 rounded-[10px] hover:border-[#C92532] transition-all cursor-pointer group space-y-2.5"
+              className="newspaper-card text-left p-4 rounded-[10px] hover:border-[#C92532] transition-colors cursor-pointer group space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="w-8 h-8 rounded-[6px] bg-[#E9DCC2] border border-[#493B2D]/60 flex items-center justify-center shrink-0">
@@ -815,7 +820,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
 
               <div className="w-full h-1.5 bg-[#DCC9A8] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#C92532] rounded-full transition-all duration-300"
+                  className="h-full bg-[#C92532] rounded-full transition-[width] duration-300"
                   style={{ width: `${Math.max(4, skill.percent)}%` }}
                 />
               </div>
@@ -899,83 +904,133 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
           </div>
         </div>
 
-        {/* 5 Skill & Knowledge Bank Section Tabs matching Reference Image 3 */}
+        {/* 5 Skill & Knowledge Bank Section Tabs — 120fps layoutId spring sliding indicator */}
         <div className="pt-2.5 border-t border-[#493B2D]/35 flex items-center gap-2 overflow-x-auto scrollbar-none">
-          <button
+          <motion.button
             type="button"
+            data-motion-spring="true"
+            whileTap={EDITORIAL_BUTTON_TAP}
+            transition={EDITORIAL_SPRING_TACTILE}
             onClick={() => setActiveSection('vocab')}
-            className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 border ${
+            className={`relative px-4 py-2 rounded-full text-xs font-extrabold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 border ${
               activeSection === 'vocab'
-                ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-xs'
+                ? 'text-[#F1E7D3] border-[#181614]'
                 : 'bg-[#E9DCC2] text-[#181614] hover:border-[#C92532] border-[#493B2D]'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>1. Từ Vựng Học Thuật (15 Từ)</span>
-            {currentDayStatus.vocab && <span className="text-[10px] font-bold">✓</span>}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSection('reading-listening')}
-            className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 border ${
-              activeSection === 'reading-listening'
-                ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-xs'
-                : 'bg-[#E9DCC2] text-[#181614] hover:border-[#C92532] border-[#493B2D]'
-            }`}
-          >
-            <Headphones className="w-3.5 h-3.5" />
-            <span>2. Reading &amp; Listening Ngữ Cảnh</span>
-            {isListeningDoneToday && isReadingDoneToday && (
-              <span className="text-[10px] font-bold">✓</span>
+            {activeSection === 'vocab' && (
+              <motion.span
+                layoutId="me-challenge-section-pill"
+                transition={EDITORIAL_SPRING_TAB}
+                className="absolute inset-0 rounded-full bg-[#C92532]"
+              />
             )}
-          </button>
+            <BookOpen className="relative z-10 w-3.5 h-3.5" />
+            <span className="relative z-10">1. Từ Vựng Học Thuật (15 Từ)</span>
+            {currentDayStatus.vocab && <span className="relative z-10 text-[10px] font-bold">✓</span>}
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            data-motion-spring="true"
+            whileTap={EDITORIAL_BUTTON_TAP}
+            transition={EDITORIAL_SPRING_TACTILE}
+            onClick={() => setActiveSection('reading-listening')}
+            className={`relative px-4 py-2 rounded-full text-xs font-extrabold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 border ${
+              activeSection === 'reading-listening'
+                ? 'text-[#F1E7D3] border-[#181614]'
+                : 'bg-[#E9DCC2] text-[#181614] hover:border-[#C92532] border-[#493B2D]'
+            }`}
+          >
+            {activeSection === 'reading-listening' && (
+              <motion.span
+                layoutId="me-challenge-section-pill"
+                transition={EDITORIAL_SPRING_TAB}
+                className="absolute inset-0 rounded-full bg-[#C92532]"
+              />
+            )}
+            <Headphones className="relative z-10 w-3.5 h-3.5" />
+            <span className="relative z-10">2. Reading &amp; Listening Ngữ Cảnh</span>
+            {isListeningDoneToday && isReadingDoneToday && (
+              <span className="relative z-10 text-[10px] font-bold">✓</span>
+            )}
+          </motion.button>
+
+          <motion.button
+            type="button"
+            data-motion-spring="true"
+            whileTap={EDITORIAL_BUTTON_TAP}
+            transition={EDITORIAL_SPRING_TACTILE}
             onClick={() => {
               setActiveSection('writing');
               requestAnimationFrame(() => {
                 (window as unknown as { refreshWritingStudioLayout?: () => void }).refreshWritingStudioLayout?.();
               });
             }}
-            className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 border ${
+            className={`relative px-4 py-2 rounded-full text-xs font-extrabold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 border ${
               activeSection === 'writing'
-                ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-xs'
+                ? 'text-[#F1E7D3] border-[#181614]'
                 : 'bg-[#E9DCC2] text-[#181614] hover:border-[#C92532] border-[#493B2D]'
             }`}
           >
-            <PenTool className="w-3.5 h-3.5" />
-            <span>3. Writing (IELTS Task 2)</span>
-            {currentDayStatus.writing && <span className="text-[10px] font-bold">✓</span>}
-          </button>
+            {activeSection === 'writing' && (
+              <motion.span
+                layoutId="me-challenge-section-pill"
+                transition={EDITORIAL_SPRING_TAB}
+                className="absolute inset-0 rounded-full bg-[#C92532]"
+              />
+            )}
+            <PenTool className="relative z-10 w-3.5 h-3.5" />
+            <span className="relative z-10">3. Writing (IELTS Task 2)</span>
+            {currentDayStatus.writing && <span className="relative z-10 text-[10px] font-bold">✓</span>}
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            data-motion-spring="true"
+            whileTap={EDITORIAL_BUTTON_TAP}
+            transition={EDITORIAL_SPRING_TACTILE}
             onClick={() => setActiveSection('speaking')}
-            className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 border ${
+            className={`relative px-4 py-2 rounded-full text-xs font-extrabold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 border ${
               activeSection === 'speaking'
-                ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-xs'
+                ? 'text-[#F1E7D3] border-[#181614]'
                 : 'bg-[#E9DCC2] text-[#181614] hover:border-[#C92532] border-[#493B2D]'
             }`}
           >
-            <Mic className="w-3.5 h-3.5" />
-            <span>4. Speaking (Part 1, 2 &amp; 3)</span>
-            {currentDayStatus.speaking && <span className="text-[10px] font-bold">✓</span>}
-          </button>
+            {activeSection === 'speaking' && (
+              <motion.span
+                layoutId="me-challenge-section-pill"
+                transition={EDITORIAL_SPRING_TAB}
+                className="absolute inset-0 rounded-full bg-[#C92532]"
+              />
+            )}
+            <Mic className="relative z-10 w-3.5 h-3.5" />
+            <span className="relative z-10">4. Speaking (Part 1, 2 &amp; 3)</span>
+            {currentDayStatus.speaking && <span className="relative z-10 text-[10px] font-bold">✓</span>}
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            data-motion-spring="true"
+            whileTap={EDITORIAL_BUTTON_TAP}
+            transition={EDITORIAL_SPRING_TACTILE}
             onClick={() => setActiveSection('pdf-knowledge-bank')}
-            className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 border ${
+            className={`relative px-4 py-2 rounded-full text-xs font-extrabold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 border ${
               activeSection === 'pdf-knowledge-bank'
-                ? 'bg-[#C92532] text-[#F1E7D3] border-[#181614] shadow-xs'
+                ? 'text-[#F1E7D3] border-[#181614]'
                 : 'bg-[#F1E7D3] text-[#C92532] hover:bg-[#E9DCC2] border-[#C92532]/60'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>5. Ngân Hàng Kiến Thức PDF (83 Trang)</span>
-          </button>
+            {activeSection === 'pdf-knowledge-bank' && (
+              <motion.span
+                layoutId="me-challenge-section-pill"
+                transition={EDITORIAL_SPRING_TAB}
+                className="absolute inset-0 rounded-full bg-[#C92532]"
+              />
+            )}
+            <Sparkles className="relative z-10 w-3.5 h-3.5" />
+            <span className="relative z-10">5. Ngân Hàng Kiến Thức PDF (83 Trang)</span>
+          </motion.button>
         </div>
       </div>
 
@@ -1016,7 +1071,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                   <button
                     type="button"
                     onClick={(e) => toggleReadingDay(currentDayData.day, e.currentTarget)}
-                    className={`px-3.5 py-2 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold flex items-center gap-1.5 cursor-pointer transition-all shrink-0 ${
+                    className={`px-3.5 py-2 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
                       isReadingDoneToday
                         ? 'bg-[#2E5A36] text-[#F1E7D3] border-[#181614]'
                         : 'bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] border-[#493B2D]'
@@ -1107,7 +1162,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                                   }
                                   setSelectedQuizAnswers(prev => ({ ...prev, [qIdx]: opt }));
                                 }}
-                                className={`p-2.5 rounded-[2px] text-left text-xs font-semibold border transition-all cursor-pointer ${
+                                className={`p-2.5 rounded-[2px] text-left text-xs font-semibold border transition-colors cursor-pointer ${
                                   isPicked
                                     ? isCorrect
                                       ? 'bg-[#DCE6D5] border-[#2E5A36] text-[#2E5A36] font-bold'
@@ -1154,7 +1209,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                   <button
                     type="button"
                     onClick={(e) => toggleListeningDay(currentDayData.day, e.currentTarget)}
-                    className={`px-3.5 py-2 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                    className={`px-3.5 py-2 rounded-[2px] border text-xs font-mono uppercase tracking-wider font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
                       isListeningDoneToday
                         ? 'bg-[#2E5A36] text-[#F1E7D3] border-[#181614]'
                         : 'bg-[#E9DCC2] hover:bg-[#DCC9A8] text-[#181614] hover:text-[#C92532] border-[#493B2D]'
@@ -1200,7 +1255,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                   {currentDayData.vocab.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="p-3.5 rounded-[2px] bg-[#E9DCC2] border border-[#493B2D] hover:border-[#C92532] transition-all flex items-start justify-between gap-3"
+                      className="p-3.5 rounded-[2px] bg-[#E9DCC2] border border-[#493B2D] hover:border-[#C92532] transition-colors flex items-start justify-between gap-3"
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1410,7 +1465,7 @@ export const IeltsChallengePage: React.FC<IeltsChallengePageProps> = ({
                 handleSelectDay(item.day);
                 practiceWorkspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
-              className={`p-4 rounded-[2px] border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+              className={`p-4 rounded-[2px] border text-left transition-colors cursor-pointer flex flex-col justify-between gap-3 ${
                 item.day === activeDayNumber
                   ? 'bg-[#DCC9A8] border-2 border-[#C92532]'
                   : item.isFullyDone

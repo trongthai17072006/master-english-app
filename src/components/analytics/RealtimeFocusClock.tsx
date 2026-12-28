@@ -133,7 +133,7 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
             type="button"
             onClick={() => setShowTooltip(!showTooltip)}
             aria-label="Giải thích cơ chế đồng hồ"
-            className="w-6 h-6 rounded-none border border-[#1C1917] bg-[#EAE2D1] text-[#1C1917] hover:bg-[#991B1B] hover:text-[#F4EFE6] transition-all duration-150 ease-out active:scale-[0.98] flex items-center justify-center cursor-pointer"
+            className="w-6 h-6 rounded-none border border-[#1C1917] bg-[#EAE2D1] text-[#1C1917] hover:bg-[#991B1B] hover:text-[#F4EFE6] transition-colors duration-150 ease-out active:scale-[0.98] flex items-center justify-center cursor-pointer"
             title="Giải thích cơ chế đồng hồ đếm xuôi & đếm ngược đồng bộ"
           >
             <Info className="w-3.5 h-3.5" />
@@ -196,7 +196,7 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={strokeDashoffset}
-              className="transition-all duration-500 ease-out"
+              className="transition-colors duration-500 ease-out"
             />
 
             {/* Inner subtle ring */}
@@ -303,7 +303,7 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
                 key={mins}
                 type="button"
                 onClick={() => setTargetMinutes(mins)}
-                className={`font-mono py-1.5 px-2 rounded-none text-xs font-bold border border-[#1C1917] cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out ${
+                className={`font-mono py-1.5 px-2 rounded-none text-xs font-bold border border-[#1C1917] cursor-pointer active:scale-[0.98] transition-colors duration-150 ease-out ${
                   isSelected
                     ? 'bg-[#991B1B] text-[#F4EFE6]'
                     : 'bg-[#EAE2D1] text-[#1C1917] hover:bg-[#DDD3BE]'
@@ -322,7 +322,7 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
           <button
             type="button"
             onClick={() => startSession('Academic Focus', targetMinutes)}
-            className="w-full py-2.5 px-4 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-widest text-xs transition-all duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-widest text-xs transition-colors duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
           >
             <Play className="w-3.5 h-3.5 fill-[#F4EFE6] shrink-0" />
             <span>BẮT ĐẦU PHIÊN HỌC MỚI</span>
@@ -333,7 +333,7 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
               <button
                 type="button"
                 onClick={pauseSession}
-                className="py-2.5 px-3 rounded-none bg-[#1C1917] hover:bg-[#2E2924] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-wider text-xs transition-all duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2.5 px-3 rounded-none bg-[#1C1917] hover:bg-[#2E2924] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-wider text-xs transition-colors duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Pause className="w-3.5 h-3.5 fill-[#F4EFE6] shrink-0" />
                 <span>TẠM DỪNG</span>
@@ -342,7 +342,7 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
               <button
                 type="button"
                 onClick={resumeSession}
-                className="py-2.5 px-3 rounded-none bg-[#1C1917] hover:bg-[#2E2924] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-wider text-xs transition-all duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2.5 px-3 rounded-none bg-[#1C1917] hover:bg-[#2E2924] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-wider text-xs transition-colors duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-[#F4EFE6] shrink-0" />
                 <span>TIẾP TỤC</span>
@@ -352,7 +352,7 @@ export const RealtimeFocusClock: React.FC<RealtimeFocusClockProps> = React.memo(
             <button
               type="button"
               onClick={handleEndAndSave}
-              className="py-2.5 px-3 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-wider text-xs transition-all duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
+              className="py-2.5 px-3 rounded-none bg-[#991B1B] hover:bg-[#7F1D1D] text-[#F4EFE6] border border-[#1C1917] font-semibold uppercase tracking-wider text-xs transition-colors duration-150 ease-out active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Square className="w-3.5 h-3.5 fill-[#F4EFE6] shrink-0" />
               <span>KẾT THÚC &amp; LƯU</span>

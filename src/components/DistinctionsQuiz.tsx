@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import {
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_OPTION_HOVER,
+  EDITORIAL_OPTION_TAP
+} from '../utils/motionEngine';
 import { CheckCircle2, XCircle, BookOpen, ArrowLeft, ArrowRight, RotateCcw, Volume2 } from 'lucide-react';
 import { TRICKY_DISTINCTIONS, DistinctionPair, VOCAB_DATABASE, VocabItem } from '../data/vocabularyData';
 import { EXTRA_TRICKY_DISTINCTIONS } from '../data/doubledWorkspaceData';
@@ -519,12 +524,17 @@ export const DistinctionsQuiz: React.FC<DistinctionsQuizProps> = ({
                   }
 
                   return (
-                    <button
+                    <motion.button
                       key={idx}
                       type="button"
+                      data-motion-spring="true"
                       disabled={isAnswered}
+                      whileHover={!isAnswered ? EDITORIAL_OPTION_HOVER : undefined}
+                      whileTap={!isAnswered ? EDITORIAL_OPTION_TAP : undefined}
+                      animate={isAnswered && isCorrect ? { scale: [1, 1.022, 1] } : undefined}
+                      transition={EDITORIAL_SPRING_TACTILE}
                       onClick={(e) => handleSelect(idx, e.currentTarget)}
-                      className={`p-4 rounded-[2px] border-[1.5px] text-left font-semibold text-base sm:text-lg transition-all flex items-center justify-between cursor-pointer ${btnStyle}`}
+                      className={`p-4 rounded-[2px] border-[1.5px] text-left font-semibold text-base sm:text-lg transition-colors flex items-center justify-between cursor-pointer ${btnStyle}`}
                     >
                       <div className="flex items-center gap-3.5">
                         <span className="w-7 h-7 font-mono text-xs sm:text-sm font-bold border border-[#181614] bg-[#F1E7D3] text-[#181614] flex items-center justify-center shrink-0">
@@ -538,7 +548,7 @@ export const DistinctionsQuiz: React.FC<DistinctionsQuizProps> = ({
                           {isSelected && !isCorrect && <XCircle className="w-5 h-5 text-[#C92532]" />}
                         </span>
                       )}
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
