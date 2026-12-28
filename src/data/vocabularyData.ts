@@ -167,7 +167,8 @@ export function getVocabDatabaseVersion(): number {
 }
 
 /**
- * Dynamically imports the 5,213-word `vocabDatabase.json` chunk once, caches it in RAM,
+ * Streams the 5,213-word `/data/vocabDatabase.json` dataset via native browser C++ JSON parser
+ * (instead of bundling a 4.7 MB JS AST module on the main thread), caches it in RAM,
  * updates `VOCAB_DATABASE` & `RAW_VOCAB_EXTRA_MAP` in-place, and notifies active subscribers.
  */
 export function ensureVocabDatabaseLoaded(): Promise<VocabItem[]> {
@@ -178,9 +179,12 @@ export function ensureVocabDatabaseLoaded(): Promise<VocabItem[]> {
     return vocabDbLoadPromise;
   }
 
-  vocabDbLoadPromise = import('./vocabDatabase.json')
-    .then((mod) => {
-      const rawData = (mod.default ?? mod) as any[];
+  vocabDbLoadPromise = fetch('/data/vocabDatabase.json')
+    .then(async (res) => {
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const rawData = (await res.json()) as any[];
       const rawList = Array.isArray(rawData) ? rawData : [];
 
       for (const entry of rawList) {

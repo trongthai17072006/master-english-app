@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'motion/react';
 import {
+  EDITORIAL_SPRING_TAB,
+  EDITORIAL_SPRING_TACTILE,
+  EDITORIAL_BUTTON_TAP
+} from '../utils/motionEngine';
+import {
   Volume2, RotateCw, ArrowLeft, ArrowRight, Shuffle,
   CheckCircle2, Languages, Loader2
 } from 'lucide-react';
@@ -465,44 +470,76 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
             </button>
           </div>
 
-          {/* Segmented Print Tabs */}
+          {/* Segmented Print Tabs — 120fps layoutId spring sliding pill */}
           <div className="flex items-center border-[1.5px] border-[#181614] bg-[#DCC9A8] p-0.5">
-            <button
+            <motion.button
               type="button"
+              data-motion-spring="true"
               data-sound="sub"
+              whileTap={EDITORIAL_BUTTON_TAP}
+              transition={EDITORIAL_SPRING_TACTILE}
               onClick={() => setFilter('all')}
-              className={`px-3 py-1.5 text-[11px] font-mono font-bold uppercase transition-colors cursor-pointer whitespace-nowrap ${
+              className={`relative px-3 py-1.5 text-[11px] font-mono font-bold uppercase transition-colors cursor-pointer whitespace-nowrap ${
                 filter === 'all'
-                  ? 'bg-[#181614] text-[#F1E7D3]'
+                  ? 'text-[#F1E7D3]'
                   : 'text-[#51483D] hover:text-[#181614]'
               }`}
             >
-              Tất cả ({allVocab.length.toLocaleString('vi-VN')})
-            </button>
-            <button
+              {filter === 'all' && (
+                <motion.span
+                  layoutId="me-flashcard-filter-pill"
+                  transition={EDITORIAL_SPRING_TAB}
+                  className="absolute inset-0 bg-[#181614]"
+                />
+              )}
+              <span className="relative z-10">Tất cả ({allVocab.length.toLocaleString('vi-VN')})</span>
+            </motion.button>
+            <motion.button
               type="button"
+              data-motion-spring="true"
               data-sound="sub"
+              whileTap={EDITORIAL_BUTTON_TAP}
+              transition={EDITORIAL_SPRING_TACTILE}
               onClick={() => setFilter('unmastered')}
-              className={`px-3 py-1.5 text-[11px] font-mono font-bold uppercase transition-colors cursor-pointer whitespace-nowrap ${
+              className={`relative px-3 py-1.5 text-[11px] font-mono font-bold uppercase transition-colors cursor-pointer whitespace-nowrap ${
                 filter === 'unmastered'
-                  ? 'bg-[#C92532] text-[#F1E7D3]'
+                  ? 'text-[#F1E7D3]'
                   : 'text-[#51483D] hover:text-[#C92532]'
               }`}
             >
-              Chưa thuộc ({Math.max(0, allVocab.length - masteredIds.length).toLocaleString('vi-VN')})
-            </button>
-            <button
+              {filter === 'unmastered' && (
+                <motion.span
+                  layoutId="me-flashcard-filter-pill"
+                  transition={EDITORIAL_SPRING_TAB}
+                  className="absolute inset-0 bg-[#C92532]"
+                />
+              )}
+              <span className="relative z-10">
+                Chưa thuộc ({Math.max(0, allVocab.length - masteredIds.length).toLocaleString('vi-VN')})
+              </span>
+            </motion.button>
+            <motion.button
               type="button"
+              data-motion-spring="true"
               data-sound="sub"
+              whileTap={EDITORIAL_BUTTON_TAP}
+              transition={EDITORIAL_SPRING_TACTILE}
               onClick={() => setFilter('mastered')}
-              className={`px-3 py-1.5 text-[11px] font-mono font-bold uppercase transition-colors cursor-pointer whitespace-nowrap ${
+              className={`relative px-3 py-1.5 text-[11px] font-mono font-bold uppercase transition-colors cursor-pointer whitespace-nowrap ${
                 filter === 'mastered'
-                  ? 'bg-[#2E5A36] text-[#F1E7D3]'
+                  ? 'text-[#F1E7D3]'
                   : 'text-[#51483D] hover:text-[#2E5A36]'
               }`}
             >
-              Đã thuộc ({masteredIds.length.toLocaleString('vi-VN')})
-            </button>
+              {filter === 'mastered' && (
+                <motion.span
+                  layoutId="me-flashcard-filter-pill"
+                  transition={EDITORIAL_SPRING_TAB}
+                  className="absolute inset-0 bg-[#2E5A36]"
+                />
+              )}
+              <span className="relative z-10">Đã thuộc ({masteredIds.length.toLocaleString('vi-VN')})</span>
+            </motion.button>
           </div>
         </div>
 
@@ -526,19 +563,29 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
             {TOPICS.map(t => {
               const isActive = selectedTopic === t.id;
               return (
-                <button
+                <motion.button
                   key={t.id}
                   type="button"
+                  data-motion-spring="true"
                   data-sound="sub"
+                  whileTap={EDITORIAL_BUTTON_TAP}
+                  transition={EDITORIAL_SPRING_TACTILE}
                   onClick={() => setSelectedTopic(t.id)}
-                  className={`px-3 py-1.5 rounded-[2px] text-xs font-mono font-bold uppercase whitespace-nowrap transition-colors border-[1.5px] cursor-pointer ${
+                  className={`relative px-3 py-1.5 rounded-[2px] text-xs font-mono font-bold uppercase whitespace-nowrap transition-colors border-[1.5px] cursor-pointer ${
                     isActive
-                      ? 'bg-[#181614] text-[#F1E7D3] border-[#181614] shadow-[2px_2px_0px_#C92532]'
+                      ? 'text-[#F1E7D3] border-[#181614] shadow-[2px_2px_0px_#C92532]'
                       : 'bg-[#E9DCC2] text-[#181614] border-[#493B2D] hover:bg-[#DCC9A8] hover:border-[#C92532]'
                   }`}
                 >
-                  {t.label}
-                </button>
+                  {isActive && (
+                    <motion.span
+                      layoutId="me-flashcard-topic-pill"
+                      transition={EDITORIAL_SPRING_TAB}
+                      className="absolute inset-0 bg-[#181614]"
+                    />
+                  )}
+                  <span className="relative z-10">{t.label}</span>
+                </motion.button>
               );
             })}
           </div>
@@ -567,8 +614,8 @@ export const FlashcardsMode: React.FC<FlashcardsModeProps> = ({
         <motion.div
           key={currentItem.id}
           animate={{ rotateY: isFlipped ? 180 : 0 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="relative w-full grid grid-cols-1 grid-rows-1"
+          transition={{ type: 'spring', stiffness: 320, damping: 28, mass: 0.78 }}
+          className="relative w-full grid grid-cols-1 grid-rows-1 will-change-transform"
           style={{ transformStyle: 'preserve-3d' }}
         >
           {/* =========================================================

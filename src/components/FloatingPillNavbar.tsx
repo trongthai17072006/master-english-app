@@ -7,6 +7,7 @@ import {
   EDITORIAL_BUTTON_HOVER,
   EDITORIAL_BUTTON_TAP
 } from '../utils/motionEngine';
+import { preloadAppViewChunk, preloadWorkspaceModeChunk } from '../utils/routePreloader';
 import {
   BookOpen,
   BarChart3,
@@ -292,6 +293,8 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
                             whileHover={{ x: 2 }}
                             whileTap={{ scale: 0.985 }}
                             transition={EDITORIAL_SPRING_TACTILE}
+                            onPointerEnter={() => preloadWorkspaceModeChunk(item.id)}
+                            onFocus={() => preloadWorkspaceModeChunk(item.id)}
                             onClick={() => {
                               setIsDropdownOpen(false);
                               if (onSelectWorkspaceMode) {
@@ -336,6 +339,8 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
               whileHover={EDITORIAL_BUTTON_HOVER}
               whileTap={EDITORIAL_BUTTON_TAP}
               transition={EDITORIAL_SPRING_TACTILE}
+              onPointerEnter={() => preloadWorkspaceModeChunk('challenge-60')}
+              onFocus={() => preloadWorkspaceModeChunk('challenge-60')}
               onClick={() => {
                 if (onSelectWorkspaceMode) {
                   onSelectWorkspaceMode('challenge-60');
@@ -367,6 +372,8 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
               whileHover={EDITORIAL_BUTTON_HOVER}
               whileTap={EDITORIAL_BUTTON_TAP}
               transition={EDITORIAL_SPRING_TACTILE}
+              onPointerEnter={() => preloadAppViewChunk('analytics')}
+              onFocus={() => preloadAppViewChunk('analytics')}
               onClick={() => onSelectView('analytics')}
               className={`relative px-3.5 py-1.5 rounded-[5px] text-xs font-oswald font-bold uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                 activeView === 'analytics'
@@ -414,6 +421,8 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
                 whileHover={EDITORIAL_BUTTON_HOVER}
                 whileTap={EDITORIAL_BUTTON_TAP}
                 transition={EDITORIAL_SPRING_TACTILE}
+                onPointerEnter={() => preloadAppViewChunk('tutor')}
+                onFocus={() => preloadAppViewChunk('tutor')}
                 onClick={onOpenAiTutor}
                 className="px-3 py-1.5 rounded-[5px] bg-[#C92532] hover:bg-[#991D27] text-[#F1E7D3] border border-[#181614] text-xs font-oswald font-bold uppercase tracking-wider shadow-[2px_2px_0px_#000000] flex items-center gap-1.5 transition-colors cursor-pointer"
               >
@@ -428,6 +437,8 @@ export const FloatingPillNavbar: React.FC<FloatingPillNavbarProps> = React.memo(
                 whileHover={EDITORIAL_BUTTON_HOVER}
                 whileTap={EDITORIAL_BUTTON_TAP}
                 transition={EDITORIAL_SPRING_TACTILE}
+                onPointerEnter={() => preloadAppViewChunk('profile')}
+                onFocus={() => preloadAppViewChunk('profile')}
                 onClick={onOpenProfile}
                 className="flex items-center gap-2 px-2.5 py-1 rounded-[5px] bg-[#F1E7D3] hover:bg-[#E9DCC2] text-[#181614] border border-[#181614] shadow-[2px_2px_0px_#000000] transition-colors cursor-pointer"
               >

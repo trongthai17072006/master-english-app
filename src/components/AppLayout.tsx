@@ -1,4 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { motion } from 'motion/react';
+import {
+  EDITORIAL_SPRING_TAB,
+  EDITORIAL_SPRING_TACTILE
+} from '../utils/motionEngine';
+import { preloadAppViewChunk, preloadWorkspaceModeChunk } from '../utils/routePreloader';
 import {
   Newspaper,
   Feather,
@@ -292,37 +298,55 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 
     if (slim) {
       return (
-        <button
+        <motion.button
           key={item.id}
           type="button"
+          data-motion-spring="true"
+          whileTap={{ scale: 0.95 }}
+          transition={EDITORIAL_SPRING_TACTILE}
           onClick={() => handleSidebarItemClick(item)}
           onMouseEnter={(e) => {
+            if (item.id === 'profile-Action') preloadAppViewChunk('profile');
+            else if (item.id === 'analytics-Action') preloadAppViewChunk('analytics');
+            else preloadWorkspaceModeChunk(item.id);
             closeSlimFlyout();
             handleShowTooltip(e, item.label, undefined, item.badgeCount);
           }}
           onMouseLeave={handleHideTooltip}
-          onFocus={(e) => handleShowTooltip(e, item.label, undefined, item.badgeCount)}
+          onFocus={(e) => {
+            if (item.id === 'profile-Action') preloadAppViewChunk('profile');
+            else if (item.id === 'analytics-Action') preloadAppViewChunk('analytics');
+            else preloadWorkspaceModeChunk(item.id);
+            handleShowTooltip(e, item.label, undefined, item.badgeCount);
+          }}
           onBlur={handleHideTooltip}
           title={item.label}
           aria-label={item.label}
-          className={`relative w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[2px] active:scale-[0.98] transition-[transform,background-color,color,border-color] duration-150 ease-out cursor-pointer ${
+          className={`relative w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-[2px] transition-colors cursor-pointer ${
             isItemActive
-              ? 'bg-[#B32624] text-[#F1E7D3] font-bold shadow-[2px_2px_0px_#000000] border border-[#181513]'
+              ? 'text-[#F1E7D3] font-bold'
               : 'text-[#F1E7D3]/90 hover:bg-[#51483D]/40 hover:text-[#F1E7D3] font-medium border border-transparent'
           }`}
-          style={isItemActive ? { backgroundImage: 'var(--grain)' } : undefined}
         >
+          {isItemActive && (
+            <motion.span
+              layoutId="me-sidebar-slim-active-pill"
+              transition={EDITORIAL_SPRING_TAB}
+              className="absolute inset-0 rounded-[2px] bg-[#B32624] shadow-[2px_2px_0px_#000000] border border-[#181513]"
+              style={{ backgroundImage: 'var(--grain)' }}
+            />
+          )}
           <Icon
-            className={`w-[17px] h-[17px] shrink-0 ${
+            className={`relative z-10 w-[17px] h-[17px] shrink-0 ${
               isItemActive ? 'text-[#F1E7D3]' : 'text-[#DCC9A8]'
             }`}
           />
-          <span className="w-full text-center font-dm text-[9px] leading-[1.15] tracking-tight truncate">
+          <span className="relative z-10 w-full text-center font-dm text-[9px] leading-[1.15] tracking-tight truncate">
             {item.slimLabel}
           </span>
           {item.badgeCount !== undefined && item.badgeCount > 0 && (
             <span
-              className={`absolute top-0.5 right-0.5 min-w-[15px] h-[14px] px-1 text-[9px] font-mono font-bold rounded-[2px] flex items-center justify-center leading-none ${
+              className={`z-10 absolute top-0.5 right-0.5 min-w-[15px] h-[14px] px-1 text-[9px] font-mono font-bold rounded-[2px] flex items-center justify-center leading-none ${
                 isItemActive
                   ? 'bg-[#181513] text-[#F1E7D3] border border-[#F1E7D3]/30'
                   : 'bg-[#B32624] text-[#F1E7D3] shadow-[1px_1px_0px_#000000]'
@@ -331,25 +355,46 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               {item.badgeCount}
             </span>
           )}
-        </button>
+        </motion.button>
       );
     }
 
     return (
-      <button
+      <motion.button
         key={item.id}
         type="button"
+        data-motion-spring="true"
+        whileHover={{ x: 1.5 }}
+        whileTap={{ scale: 0.975 }}
+        transition={EDITORIAL_SPRING_TACTILE}
+        onPointerEnter={() => {
+          if (item.id === 'profile-Action') preloadAppViewChunk('profile');
+          else if (item.id === 'analytics-Action') preloadAppViewChunk('analytics');
+          else preloadWorkspaceModeChunk(item.id);
+        }}
+        onFocus={() => {
+          if (item.id === 'profile-Action') preloadAppViewChunk('profile');
+          else if (item.id === 'analytics-Action') preloadAppViewChunk('analytics');
+          else preloadWorkspaceModeChunk(item.id);
+        }}
         onClick={() => handleSidebarItemClick(item)}
-        className={`w-full flex items-center justify-between rounded-[2px] active:scale-[0.98] transition-[transform,background-color,color,border-color] duration-150 ease-out cursor-pointer text-left ${
+        className={`relative w-full flex items-center justify-between rounded-[2px] transition-colors cursor-pointer text-left ${
           compactSubItem ? 'px-2 py-[6px] text-[12.5px]' : 'px-2.5 py-[7px] text-[13px]'
         } ${
           isItemActive
-            ? 'bg-[#B32624] text-[#F1E7D3] font-bold shadow-[2px_2px_0px_#000000] border border-[#181513]'
+            ? 'text-[#F1E7D3] font-bold'
             : 'text-[#F1E7D3]/90 hover:bg-[#51483D]/35 hover:text-[#F1E7D3] font-medium border border-transparent'
         }`}
-        style={isItemActive ? { backgroundImage: 'var(--grain)' } : undefined}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        {isItemActive && (
+          <motion.span
+            layoutId="me-sidebar-expanded-active-pill"
+            transition={EDITORIAL_SPRING_TAB}
+            className="absolute inset-0 rounded-[2px] bg-[#B32624] shadow-[2px_2px_0px_#000000] border border-[#181513]"
+            style={{ backgroundImage: 'var(--grain)' }}
+          />
+        )}
+        <div className="relative z-10 flex items-center gap-2.5 min-w-0">
           <Icon
             className={`${compactSubItem ? 'w-[15px] h-[15px]' : 'w-4 h-4'} shrink-0 ${
               isItemActive ? 'text-[#F1E7D3]' : 'text-[#DCC9A8]'
@@ -359,7 +404,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         </div>
         {item.badgeCount !== undefined && item.badgeCount > 0 && (
           <span
-            className={`h-[18px] px-[6px] text-[10px] font-mono font-bold rounded-[2px] flex items-center justify-center shrink-0 ml-auto ${
+            className={`relative z-10 h-[18px] px-[6px] text-[10px] font-mono font-bold rounded-[2px] flex items-center justify-center shrink-0 ml-auto ${
               isItemActive
                 ? 'bg-[#181513] text-[#F1E7D3]'
                 : 'bg-[#B32624] text-[#F1E7D3]'
@@ -368,7 +413,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             {item.badgeCount}
           </span>
         )}
-      </button>
+      </motion.button>
     );
   };
 
